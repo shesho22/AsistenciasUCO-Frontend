@@ -319,7 +319,8 @@ export class GroupSessionsOverviewComponent {
     if (!cancelada) {
       items.push({ id: 'ajustar', label: 'Ajustar horario', testid: `accion-ajustar-${n}` });
     }
-    if (this.cancelacionHabilitada() && !cancelada) {
+    // H-46: con asistencia ya registrada no se cancela (ausente = backend anterior, se ofrece).
+    if (this.cancelacionHabilitada() && !cancelada && s.tieneAsistencia !== true) {
       items.push({ id: 'cancelar', label: 'Cancelar sesión', testid: `accion-cancelar-${n}`, danger: true });
     }
     return items;

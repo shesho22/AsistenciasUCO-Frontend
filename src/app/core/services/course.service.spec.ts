@@ -117,6 +117,12 @@ describe('CourseService', () => {
     expect(courses[0].enrolledStudentsCount).toBe(7);
   });
 
+  it('H-56: nombreDocente de la asignación llena docenteName; si viene null o falta, queda sin definir', () => {
+    const { courses } = loadCourses([asignacion({ nombreDocente: 'Ana Pérez' })], []);
+    expect(courses[0].docenteName).toBe('Ana Pérez');
+    expect(loadCourses([asignacion({ nombreDocente: null })], []).courses[0].docenteName).toBeUndefined();
+  });
+
   it('HU058: conserva el tipo de programa (nivel formativo) de la asignación', () => {
     const { courses } = loadCourses([asignacion({ idTipoPrograma: 'TP-PRE', nombreTipoPrograma: 'pregrado' })], []);
 

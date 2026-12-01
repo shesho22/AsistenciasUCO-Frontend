@@ -243,6 +243,9 @@ export class CourseService {
         course.idTipoPrograma = asignacion.idTipoPrograma;
         course.nombreTipoPrograma = asignacion.nombreTipoPrograma ?? undefined;
       }
+      if (asignacion.nombreDocente) {
+        course.docenteName = asignacion.nombreDocente;
+      }
       if (primero) {
         course.code = primero.codigoMateria;
         course.enrolledStudentsCount = primero.totalEstudiantes;

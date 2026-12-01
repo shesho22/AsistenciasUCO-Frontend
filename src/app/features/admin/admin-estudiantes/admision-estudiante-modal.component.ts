@@ -466,7 +466,7 @@ export class AdmisionEstudianteModalComponent implements OnInit, OnDestroy {
           this.toast.success(mensajeUi('UI_ADMISION_ESTUDIANTE_MODAL_001', { aviso: this.avisoSinGrupo }));
         } else {
           this.toast.warning(
-            mensajeUi('UI_ADMISION_ESTUDIANTE_MODAL_002', { estado: dto.estadoCuenta, aviso: this.avisoSinGrupo })
+            mensajeUi('UI_ADMISION_ESTUDIANTE_MODAL_002', { estado: dto.nombreEstadoCuenta ?? dto.estadoCuenta, aviso: this.avisoSinGrupo })
           );
         }
         this.admitido.emit(dto);

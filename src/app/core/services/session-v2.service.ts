@@ -145,6 +145,7 @@ export class SessionV2Service {
       cancelacion: session.cancelacion ?? null,
       estadoSolicitud: session.estadoSolicitud ?? null,
       pendienteAprobacion: session.pendienteAprobacion ?? false,
+      tieneAsistencia: session.tieneAsistencia,
     };
   }
 }
