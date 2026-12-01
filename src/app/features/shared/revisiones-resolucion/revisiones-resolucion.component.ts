@@ -3,11 +3,15 @@ import {
   Component,
   OnInit,
   ChangeDetectionStrategy,
+  DestroyRef,
   input,
   signal,
   computed,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
@@ -18,7 +22,7 @@ import {
   FiltroRevisionesCancelacion,
   RevisionCancelacion,
 } from '../../../core/models/revision-cancelacion.model';
-import { nombreEstudianteRevision, porcentajeRevision } from '../../../core/models/revision-cancelacion.util';
+import { esEventoRevisionCancelacion, nombreEstudianteRevision, porcentajeRevision } from '../../../core/models/revision-cancelacion.util';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import { BadgeComponent } from '../../../shared/components/badge/badge.component';
 import { SemaforoAsistenciaComponent } from '../../../shared/components/semaforo-asistencia/semaforo-asistencia.component';
@@ -282,6 +286,8 @@ export const ESTADOS_FILTRABLES: ReadonlyArray<{ codigo: EstadoRevisionCancelaci
 export class RevisionesResolucionComponent implements OnInit {
   private readonly service = inject(RevisionCancelacionService);
   private readonly toast = inject(ToastService, { optional: true });
+  private readonly realtime = inject(RealtimeService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   rol = input<'COORDINADOR' | 'DECANO'>('COORDINADOR');
   protected readonly esDecano = computed(() => this.rol() === 'DECANO');
@@ -331,6 +337,12 @@ export class RevisionesResolucionComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargarRevisiones();
+    // H-01 (E2E 2026-11-30): las revisiones llegan al coordinador (o decano) por el canal del usuario, que abre el layout.
+    // Se recarga la página actual con cualquier cambio de revisión, sin polling.
+    this.realtime
+      ?.allEvents()
+      .pipe(filter(esEventoRevisionCancelacion), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.cargarRevisiones());
   }
 
   onTogglePendientes(valor: boolean): void {

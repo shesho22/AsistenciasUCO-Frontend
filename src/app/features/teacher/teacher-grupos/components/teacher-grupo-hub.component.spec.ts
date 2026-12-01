@@ -41,7 +41,7 @@ describe('TeacherGrupoHubComponent', () => {
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: RealtimeService, useValue: { startForGroup: () => undefined, stop: () => undefined, events: () => NEVER, connectionState$: NEVER } },
+        { provide: RealtimeService, useValue: { startForGroup: () => undefined, stop: () => undefined, events: () => NEVER, allEvents: () => NEVER, connectionState$: NEVER } },
         // La planilla del hub pide su pagina al servidor: aqui no llega nada (estas pruebas no la verifican).
         { provide: TeacherMatrizAsistenciaService, useValue: { consultarMatriz: () => NEVER, consultarResumenSesiones: () => NEVER } },
       ],
