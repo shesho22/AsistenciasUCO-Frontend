@@ -66,6 +66,10 @@ describe('RevisionDecisionModalComponent (CULM-001 C.1 §4.4, §4.8)', () => {
 
     expect(component.requiereConfirmacion()).toBeTrue();
     expect(serviceMock.decidir).not.toHaveBeenCalled();
+    // H-49: decide el coordinador; el texto de confirmación no nombra al decano como decisor.
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('al coordinador para que evalúe y decida');
+    expect(texto).not.toContain('decano');
   });
 
   it('C-F-29 al confirmar registra la decisión y muestra el mensaje del backend (RCN_015)', () => {

@@ -114,6 +114,19 @@ describe('DeanGrupoDetalleComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('2 sesiones');
   });
 
+  it('H-78: la etiqueta del cupo queda encima del número y dice que es matriculados sobre cupo máximo', () => {
+    crear();
+    http.expectOne(peticionSesiones).flush({ exitoso: true, totalElementos: 0, numeroPagina: 1, tamanoPagina: 50, totalPaginas: 1, elementos: [] });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const etiqueta = el.querySelector('[data-testid="aforo-etiqueta"]');
+    expect(etiqueta?.textContent?.trim()).toBe('Matriculados / cupo máximo');
+    expect(etiqueta?.nextElementSibling?.textContent).toContain('/ 35');
+    expect(el.textContent).not.toContain('Cupo Ofertado Facultad');
+    expect(el.textContent).not.toContain('Sin cupo definido');
+  });
+
   it('F3-DEC-01: pinta las 13 sesiones aunque el backend entregue fecha-hora sin zona (LocalDateTime)', () => {
     crear();
     const trece = Array.from({ length: 13 }, (_, i): SesionFacultadItem => ({

@@ -143,7 +143,7 @@ const MAXIMO_RETARDO_MS = 2_147_483_647;
             />
           </div>
         } @empty {
-          <p class="text-sm text-warm-600" data-testid="sin-tomas">Aún no hay tomas abiertas en esta sesión.</p>
+          <p class="text-sm text-warm-600" data-testid="sin-tomas">Aún no hay tomas en esta sesión.</p>
         }
 
         @if (activa() === resumenId) {

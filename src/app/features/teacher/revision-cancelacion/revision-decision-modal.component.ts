@@ -50,7 +50,7 @@ export interface RevisionDecisionEntrada {
           <div class="p-4 rounded-xl bg-warning-50 border border-warning-200 text-xs text-warning-900 space-y-2">
             <p class="font-bold">¿Confirmas la propuesta de cancelación?</p>
             <p>
-              Esta acción enviará la solicitud al coordinador o decano para que evalúe y decida sobre la cancelación de la matrícula de este estudiante en la asignatura.
+              Esta acción enviará la solicitud al coordinador para que evalúe y decida sobre la cancelación de la matrícula de este estudiante en la asignatura.
             </p>
           </div>
 

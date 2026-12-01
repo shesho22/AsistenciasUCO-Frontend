@@ -9,7 +9,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { mount, MessageAdminHandle, MessageAdminOptions } from 'minifront-mensajes';
+import { mount, MessageAdminErrorDetail, MessageAdminHandle, MessageAdminOptions } from 'minifront-mensajes';
+import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { AuthService } from '../../../core/services/auth.service';
 import { ComponentesExternosService } from '../../../core/services/componentes-externos.service';
 import { hasAnyRole } from '../../../core/models/user.model';
@@ -28,6 +29,9 @@ export const MESSAGE_ADMIN_MOUNT = new InjectionToken<MessageAdminMount>('MESSAG
 type ViewState = 'loading' | 'ready' | 'error' | 'unauthorized' | 'forbidden';
 
 const ROUTE = '/app/admin/mensajes';
+
+/** Respuestas del proxy cuando MessageUcoLab no responde; el estado 0 es red caída o tiempo agotado. */
+const ESTADOS_COMPONENTE_CAIDO: ReadonlySet<number> = new Set([0, 502, 503, 504]);
 
 @Component({
   selector: 'app-message-administration',
@@ -122,17 +126,30 @@ export class MessageAdministrationComponent implements AfterViewInit, OnDestroy 
         lockContext: true,
         allowApplicationCreation: false,
         theme: { accent: readDesignToken('--color-primary-700'), radius: '12px' },
+        onEvent: (name, detail) => this.onWidgetEvent(name, detail),
         onUnauthorized: () => this.fail('unauthorized', 'La sesión institucional no está activa o venció. Inicia sesión para continuar.'),
       });
       this.state.set('ready');
       this.externos.marcarDisponible('mensajes');
     } catch {
-      this.fail('error', 'No se pudo cargar la administración de mensajes. El servicio no está disponible por ahora; avisa al administrador técnico.');
+      this.fail('error', mensajeUi('UI_MESSAGE_ADMINISTRATION_001'));
     }
   }
 
   signIn(): void {
     this.authService.startBaselineLogin(ROUTE);
+  }
+
+  /**
+   * Si el proxy de MessageUcoLab responde 502/503/504 (o no hay red) el widget pinta el texto crudo del gateway: se
+   * reemplaza por el estado de error institucional. Se decide solo por el código HTTP, sin leer el texto del error.
+   */
+  private onWidgetEvent(name: string, detail?: unknown): void {
+    if (name !== 'error') return;
+    const status = (detail as Partial<MessageAdminErrorDetail> | undefined)?.status;
+    if (status === undefined || !ESTADOS_COMPONENTE_CAIDO.has(status)) return;
+    this.unmountAdmin();
+    this.fail('error', mensajeUi('UI_MESSAGE_ADMINISTRATION_001'));
   }
 
   private unmountAdmin(): void {

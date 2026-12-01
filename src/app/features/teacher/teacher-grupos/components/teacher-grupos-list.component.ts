@@ -47,7 +47,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
           </div>
           <div>
             <span class="text-xs text-warm-500 font-medium">Grupos Habilitados</span>
-            <p class="text-xl font-serif font-bold text-warm-900">{{ courses().length }}</p>
+            <p class="text-xl font-serif font-bold text-warm-900" data-testid="total-grupos" [attr.aria-busy]="isLoading()">{{ isLoading() ? '—' : courses().length }}</p>
           </div>
         </div>
 

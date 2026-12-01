@@ -23,8 +23,19 @@ import { mensajeUi } from '../../../../core/messages/mensajes-ui';
           (cancelar)="volver()"
         />
       } @else {
-        <div class="superficie p-12 text-center">
-          <p class="text-sm text-warm-500">Cargando información del plan de estudio...</p>
+        <div class="superficie p-12 text-center space-y-3">
+          @if (planNoDisponible(); as motivo) {
+            <p role="alert" data-testid="plan-no-disponible" class="text-sm text-danger-700">{{ motivo }}</p>
+            <button
+              type="button"
+              (click)="volver()"
+              class="px-3.5 py-2 rounded-xl bg-warm-100 hover:bg-warm-200 text-xs font-semibold text-warm-800 transition-colors"
+            >
+              ← Volver a Planes de Estudio
+            </button>
+          } @else {
+            <p class="text-sm text-warm-500">Cargando información del plan de estudio...</p>
+          }
         </div>
       }
     </div>
@@ -52,11 +63,31 @@ export class CoordinatorStudyPlanFormPageComponent implements OnInit {
     return this.planes().find((p) => p.id === id) || null;
   });
 
+  /** H-58: la lista de planes ya respondió; si el plan no está en ella (p. ej. de otro programa) no se queda en «Cargando». */
+  private readonly planesRespondidos = signal(false);
+  private readonly errorPlanes = signal<string | null>(null);
+
+  planNoDisponible = computed<string | null>(() => {
+    if (this.selectedPlan()) return null;
+    if (this.errorPlanes()) return this.errorPlanes();
+    return this.planesRespondidos()
+      ? 'No se encontró el plan de estudio solicitado o no pertenece a su programa.'
+      : null;
+  });
+
   ngOnInit(): void {
     if (this.modo() === 'EDITAR' && !this.selectedPlan()) {
       this.coordService.getPlanesEstudio().subscribe({
-        next: (res) => this.planes.set(res.datos || []),
-        error: (err) => this.toast.error(getApiErrorMessage(err)),
+        next: (res) => {
+          this.planes.set(res.datos || []);
+          this.planesRespondidos.set(true);
+        },
+        error: (err) => {
+          const mensaje = getApiErrorMessage(err);
+          this.errorPlanes.set(mensaje);
+          this.planesRespondidos.set(true);
+          this.toast.error(mensaje);
+        },
       });
     }
   }

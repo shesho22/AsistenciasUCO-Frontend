@@ -59,6 +59,18 @@ describe('TeacherGruposListComponent', () => {
       expect(total()).toBe('0');
     });
 
+    it('H-76: mientras carga, "Grupos Habilitados" muestra «—» y no un 0 inventado', () => {
+      const grupos = (): string =>
+        ((fixture.nativeElement as HTMLElement).querySelector('[data-testid="total-grupos"]')?.textContent ?? '').trim();
+      fixture.componentRef.setInput('courses', []);
+      fixture.componentRef.setInput('isLoading', true);
+      fixture.detectChanges();
+      expect(grupos()).toBe('—');
+      fixture.componentRef.setInput('isLoading', false);
+      fixture.detectChanges();
+      expect(grupos()).toBe('0');
+    });
+
     it('mientras no llega o si falla muestra «—» y no una suma local', () => {
       fixture.componentRef.setInput('courses', [course]);
       fixture.componentRef.setInput('totalEstudiantes', null);

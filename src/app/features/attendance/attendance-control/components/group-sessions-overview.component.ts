@@ -159,17 +159,19 @@ export interface AccionSesionEvento {
             </h2>
           </div>
 
-          <div class="flex items-center gap-2 w-full sm:w-auto" data-testid="acciones-grupo">
-            <app-button variant="primary" size="sm" (clicked)="openNewSession.emit()">
-              + Nueva Sesión
-            </app-button>
-            <app-action-menu
-              label="Más acciones del grupo"
-              [texto]="textoMenu()"
-              [items]="accionesGrupo()"
-              (selected)="alElegirAccion($event)"
-            />
-          </div>
+          @if (course()) {
+            <div class="flex items-center gap-2 w-full sm:w-auto" data-testid="acciones-grupo">
+              <app-button variant="primary" size="sm" (clicked)="openNewSession.emit()">
+                + Nueva Sesión
+              </app-button>
+              <app-action-menu
+                label="Más acciones del grupo"
+                [texto]="textoMenu()"
+                [items]="accionesGrupo()"
+                (selected)="alElegirAccion($event)"
+              />
+            </div>
+          }
         </div>
 
         <!-- 3. TABLA PANORÁMICA DE SESIONES -->
@@ -179,9 +181,11 @@ export interface AccionSesionEvento {
               title="No hay sesiones registradas"
               description="Crea la primera sesión de clase para comenzar a registrar la asistencia académica del grupo."
             >
-              <app-button empty-action variant="primary" size="sm" (clicked)="openNewSession.emit()">
-                Programar Primera Sesión
-              </app-button>
+              @if (course()) {
+                <app-button empty-action variant="primary" size="sm" (clicked)="openNewSession.emit()">
+                  Programar Primera Sesión
+                </app-button>
+              }
             </app-empty-state>
           </div>
         } @else {
@@ -297,22 +301,24 @@ export class GroupSessionsOverviewComponent {
 
   /**
    * Acciones de la sesion. Tomar asistencia y QR no aplican a una sesion cancelada o pendiente de aprobacion;
-   * una sesion cancelada no se reprograma ni se vuelve a cancelar.
+   * una sesion cancelada no se reprograma ni se vuelve a cancelar. Lo que no aplica no se muestra.
    */
   accionesDe(s: ClassSession): ActionMenuItem[] {
     const cancelada = estaCancelada(s);
     const bloqueada = cancelada || estaPendienteAprobacion(s);
     const n = s.sessionNumber;
-    const items: ActionMenuItem[] = [
-      { id: 'tomar', label: 'Tomar asistencia', testid: `accion-tomar-${n}`, disabled: bloqueada },
-    ];
-    if (this.qrHabilitado()) {
-      items.push({ id: 'proyectar', label: 'Proyectar QR / PIN', testid: `accion-proyectar-${n}`, disabled: bloqueada });
+    const items: ActionMenuItem[] = [];
+    // H-46: solo se ofrece lo que aplica al estado; una sesión cancelada solo admite ver detalles.
+    if (!bloqueada) {
+      items.push({ id: 'tomar', label: 'Tomar asistencia', testid: `accion-tomar-${n}` });
+      if (this.qrHabilitado()) {
+        items.push({ id: 'proyectar', label: 'Proyectar QR / PIN', testid: `accion-proyectar-${n}` });
+      }
     }
-    items.push(
-      { id: 'detalle', label: 'Ver detalles', testid: `accion-detalle-${n}` },
-      { id: 'ajustar', label: 'Ajustar horario', testid: `accion-ajustar-${n}`, disabled: cancelada }
-    );
+    items.push({ id: 'detalle', label: 'Ver detalles', testid: `accion-detalle-${n}` });
+    if (!cancelada) {
+      items.push({ id: 'ajustar', label: 'Ajustar horario', testid: `accion-ajustar-${n}` });
+    }
     if (this.cancelacionHabilitada() && !cancelada) {
       items.push({ id: 'cancelar', label: 'Cancelar sesión', testid: `accion-cancelar-${n}`, danger: true });
     }

@@ -51,6 +51,7 @@ import { mensajeUi } from '../../../core/messages/mensajes-ui';
               [(ngModel)]="periodoSeleccionadoCierre"
               class="w-full max-w-full min-w-0 px-4 py-2 rounded-lg bg-white text-warm-900 text-xs font-bold focus:outline-none"
             >
+              <option value="">Seleccione un período</option>
               @for (p of periodos(); track p.id) {
                 <option [value]="p.id">{{ etiquetaPeriodo(p) }}</option>
               }
@@ -202,12 +203,9 @@ export class AdminCierreMasivoComponent implements OnInit {
     this.pagina.set(1);
   }
 
+  /** H-70: no se preselecciona ningún período (cierre irreversible); solo se descarta una selección que ya no existe. */
   private actualizarPeriodoSeleccionado(): void {
-    const lista = this.periodos();
-    if (lista.length > 0) {
-      const vigente = lista.find((p) => (p as { esVigente?: boolean }).esVigente === true);
-      this.periodoSeleccionadoCierre = vigente ? vigente.id : lista[0].id;
-    } else {
+    if (!this.periodos().some((p) => p.id === this.periodoSeleccionadoCierre)) {
       this.periodoSeleccionadoCierre = '';
     }
   }
@@ -234,6 +232,8 @@ export class AdminCierreMasivoComponent implements OnInit {
   }
 
   iniciarCierreSemestral(): void {
+    // H-70: sin período elegido no se abre la confirmación (el botón también está deshabilitado).
+    if (!this.periodoSeleccionadoCierre) return;
     this.cierrePendiente.set(true);
   }
 

@@ -6,6 +6,7 @@ import {
   defer,
   finalize,
   from,
+  NEVER,
   of,
   shareReplay,
   switchMap,
@@ -45,6 +46,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return from(authService.getValidAccessToken(30)).pipe(
     switchMap((token) => {
+      // H-72: con el token vencido y la página yendo al IdP a renovarlo, la petición no sale: respondería 401 y la
+      // pantalla se recarga de todos modos con la sesión renovada.
+      if (!token && authService.tokenVencidoConRenovacionEnCurso()) {
+        return NEVER;
+      }
       const activeToken = token || authService.token();
       if (!activeToken) {
         return next(req);

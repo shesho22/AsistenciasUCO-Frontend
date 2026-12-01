@@ -269,6 +269,41 @@ describe('AdminEmailManagementComponent', () => {
       expect(toastServiceSpy.success).toHaveBeenCalledWith('Versión v2 guardada y activada con éxito.');
     });
 
+    it('H-69: tras activar una versión anterior el editor muestra el texto activo que devuelve el servicio', () => {
+      component.seleccionarPlantilla(mockPlantillas[0]);
+      component.asuntoEditado.set('texto de la versión cargada');
+      component.cuerpoEditado.set('cuerpo de la versión cargada');
+      const activada = { ...mockPlantillas[0], asuntoActivo: 'Asunto v1 restaurado', cuerpoActivo: 'Cuerpo v1 restaurado' };
+      notificationServiceSpy.activarVersionPlantilla.and.returnValue(of({ exitoso: true }));
+      notificationServiceSpy.listarPlantillas.and.returnValue(of([activada, mockPlantillas[1]]));
+
+      component.activarVersionExistente(mockPlantillas[0].tipo, 1);
+
+      expect(component.asuntoEditado()).toBe('Asunto v1 restaurado');
+      expect(component.cuerpoEditado()).toBe('Cuerpo v1 restaurado');
+    });
+
+    it('H-69: activar una versión de otra plantilla no pisa el texto que se está editando', () => {
+      component.seleccionarPlantilla(mockPlantillas[0]);
+      component.asuntoEditado.set('borrador propio');
+      notificationServiceSpy.activarVersionPlantilla.and.returnValue(of({ exitoso: true }));
+
+      component.activarVersionExistente(mockPlantillas[1].tipo, 1);
+
+      expect(component.asuntoEditado()).toBe('borrador propio');
+    });
+
+    it('H-69: si la plantilla seleccionada ya no viene en la lista, el editor no cambia', () => {
+      component.seleccionarPlantilla(mockPlantillas[0]);
+      component.asuntoEditado.set('borrador propio');
+      notificationServiceSpy.activarVersionPlantilla.and.returnValue(of({ exitoso: true }));
+      notificationServiceSpy.listarPlantillas.and.returnValue(of([mockPlantillas[1]]));
+
+      component.activarVersionExistente(mockPlantillas[0].tipo, 1);
+
+      expect(component.asuntoEditado()).toBe('borrador propio');
+    });
+
     it('activarVersionExistente activa una versión histórica', () => {
       notificationServiceSpy.activarVersionPlantilla.and.returnValue(of({ exitoso: true }));
       component.activarVersionExistente('VERIFICACION_CORREO', 1);

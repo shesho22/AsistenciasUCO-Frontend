@@ -934,6 +934,13 @@ describe('OverviewComponent', () => {
       expect(perfil?.getAttribute('href')).toBe('/app/coordinador/programa/docentes?busqueda=789');
     });
 
+    it('COORDINADOR (H-75): la columna de créditos del dashboard aclara que es el total del plan', async () => {
+      await createComponentWithRole('COORDINADOR');
+
+      const encabezados = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-overview-coordinator th')).map((th) => th.textContent?.trim());
+      expect(encabezados).toContain('Créditos totales');
+    });
+
     it('DECANO: «Administrar Coordinación» filtra la lista por el correo del coordinador de la fila', async () => {
       await createComponentWithRole('DECANO');
 

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { ProfileComponent } from './profile.component';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../shared/components/toast/toast.component';
@@ -95,5 +95,44 @@ describe('ProfileComponent', () => {
     expect(component.getRoleBadgeVariant('ADMINISTRADOR')).toBe('danger');
     expect(component.getRoleBadgeVariant('COORDINADOR')).toBe('warning');
     expect(component.getRoleBadgeVariant('DECANO')).toBe('info');
+  });
+});
+
+describe('ProfileComponent H-76: nombre mientras carga el perfil', () => {
+  function crear(nombre: string, consulta: Subject<unknown>): ProfileComponent {
+    const marcador: User = {
+      id: 'usr-2', name: nombre, email: 'adm@uco.edu.co', role: 'ADMINISTRADOR',
+      primerNombre: nombre.split(' ')[0], primerApellido: nombre.split(' ')[1] ?? '',
+      institutionName: 'Universidad Católica de Oriente', status: 'active',
+    };
+    const auth = jasmine.createSpyObj('AuthService', ['fetchProfileFromBackend'], {
+      currentUser: signal(marcador).asReadonly(),
+      isMockMode: signal(true).asReadonly(),
+    });
+    auth.fetchProfileFromBackend.and.returnValue(Promise.resolve(marcador));
+    TestBed.configureTestingModule({
+      imports: [ProfileComponent],
+      providers: [
+        { provide: AuthService, useValue: auth },
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['show', 'success', 'error', 'info', 'warning']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+        { provide: Location, useValue: jasmine.createSpyObj('Location', ['back']) },
+        { provide: PerfilService, useValue: { consultar: () => consulta.asObservable() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ProfileComponent);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  it('con el marcador de sesión y el perfil en consulta muestra «Cargando…» y no «Usuario Institucional»', () => {
+    const consulta = new Subject<unknown>();
+    const c = crear('Usuario Institucional', consulta);
+    expect(c.computedFullName()).toBe('Cargando…');
+  });
+
+  it('con un nombre real no lo reemplaza aunque el perfil siga en consulta', () => {
+    const c = crear('Ana Torres', new Subject<unknown>());
+    expect(c.computedFullName()).toBe('Ana Torres');
   });
 });

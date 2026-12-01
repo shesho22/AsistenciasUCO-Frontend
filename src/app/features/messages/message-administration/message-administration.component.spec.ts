@@ -4,6 +4,7 @@ import { MessageAdminHandle, MessageAdminOptions } from 'minifront-mensajes';
 import { AuthService } from '../../../core/services/auth.service';
 import { User } from '../../../core/models/user.model';
 import { ComponentesExternosService } from '../../../core/services/componentes-externos.service';
+import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { MESSAGE_ADMIN_MOUNT, MessageAdministrationComponent } from './message-administration.component';
 
 describe('MessageAdministrationComponent', () => {
@@ -197,6 +198,47 @@ describe('MessageAdministrationComponent', () => {
       expect(component.state()).toBe('ready');
       expect(el.querySelector('app-empty-state')).toBeNull();
       expect(TestBed.inject(ComponentesExternosService).disponible('mensajes')).toBeTrue();
+    });
+
+    describe('H-68: componente de mensajes caído tras el montaje (el proxy responde 502/503/504 o no hay red)', () => {
+      function emitirError(status: number | undefined, code = ''): void {
+        lastOptions().onEvent?.('error', { message: 'Bad Gateway', status, code, where: 'start' });
+        fixture.detectChanges();
+      }
+
+      for (const status of [502, 503, 504, 0]) {
+        it(`HTTP ${status}: reemplaza al widget por el estado de error institucional en español`, async () => {
+          await createComponent();
+          expect(component.state()).toBe('ready');
+
+          emitirError(status, status === 0 ? 'NETWORK' : '');
+
+          const el = fixture.nativeElement as HTMLElement;
+          expect(component.state()).toBe('error');
+          expect(unmountSpy).toHaveBeenCalledTimes(1);
+          expect(el.textContent).toContain(mensajeUi('UI_MESSAGE_ADMINISTRATION_001'));
+          expect(el.textContent).not.toContain('Bad Gateway');
+          expect(TestBed.inject(ComponentesExternosService).disponible('mensajes')).toBeFalse();
+        });
+      }
+
+      it('un error con otro código (p. ej. 409 de una edición) no reemplaza al widget', async () => {
+        await createComponent();
+
+        emitirError(409);
+
+        expect(component.state()).toBe('ready');
+        expect(unmountSpy).not.toHaveBeenCalled();
+      });
+
+      it('eventos que no son de error (contexto, importación) se ignoran', async () => {
+        await createComponent();
+
+        lastOptions().onEvent?.('context', { applicationId: 'a' });
+        lastOptions().onEvent?.('error', undefined);
+
+        expect(component.state()).toBe('ready');
+      });
     });
 
     it('al montar correctamente el componente queda disponible para el menu', async () => {
