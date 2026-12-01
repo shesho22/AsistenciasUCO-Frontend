@@ -544,6 +544,21 @@ describe('AttendanceControlComponent contract corrections', () => {
     expect(component.toastMessage()).toBe('Reporte de asistencia (Excel) descargado.');
   });
 
+  it('descargarPlanillaExcel sin código de grupo nombra el archivo Reporte_Asistencia_Curso.xlsx', () => {
+    const component = createComponent([activeStudent], []);
+    component.courses.update((cursos) => cursos.map((c) => ({ ...c, code: '' })));
+    spyOn(window.URL, 'createObjectURL').and.returnValue('blob:http://localhost/test');
+    spyOn(window.URL, 'revokeObjectURL');
+    let nombreArchivo = '';
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      nombreArchivo = this.download;
+    });
+
+    component.descargarPlanillaExcel();
+
+    expect(nombreArchivo).toBe('Reporte_Asistencia_Curso.xlsx');
+  });
+
   it('descargarPlanillaExcel con error presenta el mensaje del backend', () => {
     const component = createComponent([activeStudent], []);
     groupService.descargarPlanillaExcel.and.returnValue(

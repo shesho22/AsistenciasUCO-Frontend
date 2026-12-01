@@ -1550,9 +1550,8 @@ export class AttendanceControlComponent {
       },
       error: (err: unknown) => {
         this.toastType.set('error');
-        this.toastMessage.set(
-          getApiErrorMessage(err) || 'No fue posible descargar el reporte de asistencia (Excel).'
-        );
+        // getApiErrorMessage siempre devuelve un texto (el del backend o el mensaje por defecto del catalogo UI).
+        this.toastMessage.set(getApiErrorMessage(err));
         this.showToast.set(true);
       },
     });
