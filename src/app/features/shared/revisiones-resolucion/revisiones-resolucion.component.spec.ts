@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { RevisionesResolucionComponent } from './revisiones-resolucion.component';
 import { RevisionCancelacionService } from '../../../core/services/revision-cancelacion.service';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { RealtimeEvent } from '../../../core/realtime/model/realtime-event.model';
 import { RevisionCancelacion } from '../../../core/models/revision-cancelacion.model';
 import { apiHttpError } from '../../../core/testing/api-error.fixture';
 
@@ -9,6 +11,8 @@ describe('RevisionesResolucionComponent (CULM-001 C.1 §4.5, §4.8)', () => {
   let fixture: ComponentFixture<RevisionesResolucionComponent>;
   let component: RevisionesResolucionComponent;
   let serviceMock: jasmine.SpyObj<RevisionCancelacionService>;
+  let realtimeMock: jasmine.SpyObj<RealtimeService>;
+  let eventos$: Subject<RealtimeEvent>;
 
   const mockRevision: RevisionCancelacion = {
     id: 'rev-1',
@@ -61,10 +65,49 @@ describe('RevisionesResolucionComponent (CULM-001 C.1 §4.5, §4.8)', () => {
       of({ exitoso: true, elementos: [mockEscalada], numeroPagina: 1, tamanoPagina: 20, totalElementos: 1, totalPaginas: 1 })
     );
 
+    eventos$ = new Subject<RealtimeEvent>();
+    realtimeMock = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['allEvents']);
+    realtimeMock.allEvents.and.returnValue(eventos$.asObservable());
+
     TestBed.configureTestingModule({
       imports: [RevisionesResolucionComponent],
-      providers: [{ provide: RevisionCancelacionService, useValue: serviceMock }],
+      providers: [
+        { provide: RevisionCancelacionService, useValue: serviceMock },
+        { provide: RealtimeService, useValue: realtimeMock },
+      ],
     });
+  });
+
+  const evento = (type: string): RealtimeEvent => ({
+    eventId: 'ev-' + type, type, occurredAt: '2026-12-01T10:00:00Z', correlationId: null, payload: { grupo: 'grp-1', revision: 'rev-1' },
+  });
+
+  // H-01 (E2E 2026-11-30): el coordinador no veía la propuesta del docente hasta recargar.
+  for (const tipo of ['REVISION_CANCELACION_DECIDIDA', 'REVISION_CANCELACION_RESUELTA', 'REVISION_CANCELACION_REASIGNADA', 'REVISION_CANCELACION_CREADA']) {
+    it(`H-01 recarga la lista sin intervención al llegar ${tipo} por el canal del usuario`, () => {
+      inicializar('COORDINADOR');
+      serviceMock.consultarCoordinador.calls.reset();
+      eventos$.next(evento(tipo));
+      expect(serviceMock.consultarCoordinador).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('H-01 ignora eventos que no son de revisiones y deja de escuchar al destruirse', () => {
+    inicializar('COORDINADOR');
+    serviceMock.consultarCoordinador.calls.reset();
+    eventos$.next(evento('SESION_CANCELADA'));
+    eventos$.next(null as unknown as RealtimeEvent);
+    expect(serviceMock.consultarCoordinador).not.toHaveBeenCalled();
+    fixture.destroy();
+    eventos$.next(evento('REVISION_CANCELACION_DECIDIDA'));
+    expect(serviceMock.consultarCoordinador).not.toHaveBeenCalled();
+  });
+
+  it('H-01 el decano también recarga con los eventos de revisión', () => {
+    inicializar('DECANO');
+    serviceMock.consultarDecano.calls.reset();
+    eventos$.next(evento('REVISION_CANCELACION_RESUELTA'));
+    expect(serviceMock.consultarDecano).toHaveBeenCalledTimes(1);
   });
 
   function inicializar(rol: 'COORDINADOR' | 'DECANO') {

@@ -14,6 +14,7 @@ import { REALTIME_EVENT_TYPE } from '../../core/realtime/model/realtime-event.mo
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { RealtimeConnectionState } from '../../core/realtime/model/realtime-connection-state.model';
 import { RevisionCancelacionService } from '../../core/services/revision-cancelacion.service';
+import { esEventoRevisionCancelacion } from '../../core/models/revision-cancelacion.util';
 import { SolicitudesSesionMenuService } from '../../core/services/solicitudes-sesion-menu.service';
 import { ComponentesExternosService, ComponenteExterno } from '../../core/services/componentes-externos.service';
 import { environment } from '../../../environments/environment';
@@ -380,7 +381,7 @@ export class DashboardLayoutComponent {
       });
     });
 
-    effect(() => {
+    effect((onCleanup) => {
       const role = this.currentRole();
       const cancelacionEnabled = Boolean(environment.features?.cancelacionInasistenciaEnabled);
 
@@ -393,15 +394,16 @@ export class DashboardLayoutComponent {
           next: (count) => this.alertasVigentesCount.set(count),
           error: () => this.alertasVigentesCount.set(0),
         });
-      } else if (role === 'DOCENTE') {
-        this.revisionService?.contarPendientes('DOCENTE').subscribe({
-          next: (count) => this.revisionesPendientesCount.set(count),
-          error: () => this.revisionesPendientesCount.set(0),
-        });
-      } else if (role === 'COORDINADOR') {
-        this.revisionService?.contarPendientes('COORDINADOR').subscribe({
-          next: (count) => this.revisionesPendientesCount.set(count),
-          error: () => this.revisionesPendientesCount.set(0),
+      } else if (role === 'DOCENTE' || role === 'COORDINADOR') {
+        untracked(() => {
+          this.recargarRevisionesPendientes();
+          // H-01 (E2E 2026-11-30): el contador «Revisiones de Cancelación» se recuenta con los eventos de revisión, que el
+          // backend publica a sus destinatarios por el canal del usuario (sin polling).
+          const suscripcion = this.realtime
+            ?.allEvents()
+            .pipe(filter(esEventoRevisionCancelacion))
+            .subscribe(() => this.recargarRevisionesPendientes());
+          onCleanup(() => suscripcion?.unsubscribe());
         });
       }
     }, { allowSignalWrites: true });
@@ -413,6 +415,19 @@ export class DashboardLayoutComponent {
     if (this.currentRole() === 'ESTUDIANTE' && environment.features?.cancelacionInasistenciaEnabled) {
       this.recargarFaltasReclamables();
     }
+    this.recargarRevisionesPendientes();
+  }
+
+  /** Revisiones de cancelación pendientes del docente o del coordinador en sesión (otros roles no tienen ese contador). */
+  private recargarRevisionesPendientes(): void {
+    const role = this.currentRole();
+    if ((role !== 'DOCENTE' && role !== 'COORDINADOR') || !environment.features?.cancelacionInasistenciaEnabled) {
+      return;
+    }
+    this.revisionService?.contarPendientes(role).subscribe({
+      next: (count) => this.revisionesPendientesCount.set(count),
+      error: () => this.revisionesPendientesCount.set(0),
+    });
   }
 
   private recargarFaltasReclamables(): void {

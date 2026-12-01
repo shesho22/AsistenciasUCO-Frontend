@@ -15,7 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { RevisionCancelacionService } from '../../../../core/services/revision-cancelacion.service';
 import { RevisionCancelacion } from '../../../../core/models/revision-cancelacion.model';
-import { nombreEstudianteRevision, porcentajeRevision } from '../../../../core/models/revision-cancelacion.util';
+import { grupoDelEvento, nombreEstudianteRevision, porcentajeRevision } from '../../../../core/models/revision-cancelacion.util';
 import { RealtimeService } from '../../../../core/realtime/realtime.service';
 import { REALTIME_EVENT_TYPE } from '../../../../core/realtime/model/realtime-event.model';
 import { ToastService } from '../../../../shared/components/toast/toast.component';
@@ -225,8 +225,12 @@ export class TeacherGrupoDecisionesComponent {
 
   private escucharRealtime(): void {
     if (!this.realtime) return;
-    this.realtime.events().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((evt) => {
+    // H-01 (E2E 2026-11-30): el backend publica las revisiones a sus destinatarios por el canal del usuario; se escuchan
+    // ambos canales (allEvents, sin duplicados) y se descartan los avisos que traen otro grupo en el payload.
+    this.realtime.allEvents().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((evt) => {
       if (!evt || !this.grupoId()) return;
+      const grupoEvento = grupoDelEvento(evt);
+      if (grupoEvento !== null && grupoEvento !== this.grupoId()) return;
       if (evt.type === REALTIME_EVENT_TYPE.REVISION_CANCELACION_CREADA) {
         this.cargar();
         this.toast?.info(mensajeUi('UI_TEACHER_GRUPO_DECISIONES_001'));
