@@ -1523,7 +1523,7 @@ export class AttendanceControlComponent {
       });
   }
 
-  /** Descarga de la planilla Excel en curso (estado de carga del botón del encabezado). */
+  /** Descarga en curso del reporte de asistencia en Excel (solo lectura; estado de carga del botón del encabezado). */
   readonly descargandoPlanilla = signal(false);
 
   descargarPlanillaExcel(): void {
@@ -1537,7 +1537,7 @@ export class AttendanceControlComponent {
         const a = document.createElement('a');
         a.href = url;
         const course = this.currentCourse();
-        const fileName = `Planilla_Asistencias_${course?.code || 'Curso'}.xlsx`;
+        const fileName = `Reporte_Asistencia_${course?.code || 'Curso'}.xlsx`;
         a.download = fileName;
         document.body.appendChild(a);
         a.click();
@@ -1545,14 +1545,13 @@ export class AttendanceControlComponent {
         window.URL.revokeObjectURL(url);
 
         this.toastType.set('success');
-        this.toastMessage.set('Planilla Excel descargada correctamente.');
+        this.toastMessage.set('Reporte de asistencia (Excel) descargado.');
         this.showToast.set(true);
       },
       error: (err: unknown) => {
         this.toastType.set('error');
-        this.toastMessage.set(
-          getApiErrorMessage(err) || 'Error al descargar la planilla Excel de asistencia.'
-        );
+        // getApiErrorMessage siempre devuelve un texto (el del backend o el mensaje por defecto del catalogo UI).
+        this.toastMessage.set(getApiErrorMessage(err));
         this.showToast.set(true);
       },
     });

@@ -526,17 +526,49 @@ describe('AttendanceControlComponent contract corrections', () => {
     expect(component.studentFieldErrors()['correo']).toBeTruthy();
   });
 
-  it('descargarPlanillaExcel invoca servicio y muestra toast exitoso', () => {
+  it('descargarPlanillaExcel invoca servicio, nombra el archivo como reporte y muestra toast exitoso', () => {
     const component = createComponent([activeStudent], []);
     spyOn(window.URL, 'createObjectURL').and.returnValue('blob:http://localhost/test');
     spyOn(window.URL, 'revokeObjectURL');
+    let nombreArchivo = '';
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      nombreArchivo = this.download;
+    });
 
     component.descargarPlanillaExcel();
 
     expect(groupService.descargarPlanillaExcel).toHaveBeenCalledWith('group-1');
+    expect(nombreArchivo).toMatch(/^Reporte_Asistencia_.+\.xlsx$/);
     expect(component.showToast()).toBeTrue();
     expect(component.toastType()).toBe('success');
-    expect(component.toastMessage()).toContain('descargada');
+    expect(component.toastMessage()).toBe('Reporte de asistencia (Excel) descargado.');
+  });
+
+  it('descargarPlanillaExcel sin código de grupo nombra el archivo Reporte_Asistencia_Curso.xlsx', () => {
+    const component = createComponent([activeStudent], []);
+    component.courses.update((cursos) => cursos.map((c) => ({ ...c, code: '' })));
+    spyOn(window.URL, 'createObjectURL').and.returnValue('blob:http://localhost/test');
+    spyOn(window.URL, 'revokeObjectURL');
+    let nombreArchivo = '';
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      nombreArchivo = this.download;
+    });
+
+    component.descargarPlanillaExcel();
+
+    expect(nombreArchivo).toBe('Reporte_Asistencia_Curso.xlsx');
+  });
+
+  it('descargarPlanillaExcel con error presenta el mensaje del backend', () => {
+    const component = createComponent([activeStudent], []);
+    groupService.descargarPlanillaExcel.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { mensajeUsuario: 'El grupo no tiene sesiones.' } }))
+    );
+
+    component.descargarPlanillaExcel();
+
+    expect(component.toastType()).toBe('error');
+    expect(component.toastMessage()).toBe('El grupo no tiene sesiones.');
   });
 
   it('descargarPlanillaExcel marca la descarga en curso y la libera al terminar o fallar', () => {
