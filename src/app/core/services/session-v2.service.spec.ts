@@ -109,6 +109,23 @@ describe('SessionV2Service', () => {
     expect(result.datos[1]).toEqual(jasmine.objectContaining({ estadoSolicitud: null, pendienteAprobacion: false }));
   });
 
+  it('H-46 mapea tieneAsistencia; si el backend no lo envía queda sin definir', () => {
+    let result!: ObservedValueOf<ReturnType<typeof service.getSessionsByGroup>>;
+    service.getSessionsByGroup('grupo-1').subscribe((response) => (result = response));
+    const base = {
+      grupo: 'grupo-1', numero: 1, codigo: 'SES-01', numeroSemana: 1, codigoGrupo: 'G1', nombreGrupo: 'Grupo 1',
+      fechaHoraInicio: '2026-03-02T13:00:00Z', fechaHoraFin: '2026-03-02T15:00:00Z',
+      estadoTemporal: 'CONFIRMADA', procedenciaTemporal: 'UTC_V2',
+    };
+    http.expectOne(`${environment.apiV2Url}/sesiones/grupo/grupo-1`).flush({ exitoso: true, total: 2, datos: [
+      { ...base, sesion: 'a', nombre: 'A', tieneAsistencia: true },
+      { ...base, sesion: 'b', nombre: 'B' },
+    ] });
+
+    expect(result.datos[0].tieneAsistencia).toBeTrue();
+    expect(result.datos[1].tieneAsistencia).toBeUndefined();
+  });
+
   it('B1-F-23 mapea estado y cancelación de la sesión v2; sin ellos asume PROGRAMADA sin cancelación', () => {
     let result!: ObservedValueOf<ReturnType<typeof service.getSessionsByGroup>>;
     service.getSessionsByGroup('grupo-1').subscribe((response) => (result = response));

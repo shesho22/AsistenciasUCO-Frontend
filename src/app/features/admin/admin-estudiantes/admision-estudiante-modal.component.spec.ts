@@ -217,6 +217,29 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
     );
   });
 
+  it('H-53: el aviso usa nombreEstadoCuenta; si viene null cae al código', () => {
+    const intentar = (nombreEstadoCuenta: string | null): void => {
+      adminService.admitirEstudiante.and.returnValue(of({
+        exitoso: true,
+        datos: {
+          idEstudiante: 'est-12', idUsuario: 'usr-12', esUsuarioNuevo: true,
+          estadoCuenta: 'PENDIENTE_SINCRONIZACION', nombreEstadoCuenta, cuentaReparada: false,
+        } as AdmisionEstudianteDto,
+      }));
+      component.numeroIdentificacion.set('1017000444');
+      component.primerNombre.set('Laura');
+      component.primerApellido.set('Ramírez');
+      component.correo.set('laura.ramirez@uco.edu.co');
+      component.idPrograma.set('prog-2');
+      component.onGuardar();
+    };
+    intentar('Pendiente de sincronización');
+    expect(toastService.warning).toHaveBeenCalledWith(jasmine.stringContaining('quedó en estado Pendiente de sincronización.'));
+    toastService.warning.calls.reset();
+    intentar(null);
+    expect(toastService.warning).toHaveBeenCalledWith(jasmine.stringContaining('quedó en estado PENDIENTE_SINCRONIZACION.'));
+  });
+
   it('IDENT-002: no hay campo de contraseña y el formulario explica la activación por correo', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;

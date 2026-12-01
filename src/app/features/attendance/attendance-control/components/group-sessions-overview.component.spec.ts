@@ -266,6 +266,15 @@ describe('GroupSessionsOverviewComponent', () => {
       expect(items.map((i) => i.id)).toEqual(['detalle', 'ajustar', 'cancelar']);
     });
 
+    it('H-46: una sesión con asistencia registrada no ofrece cancelar; sin el dato (backend viejo) sí', () => {
+      const comp = renderConBanderas([session(1)]);
+      const conAsistencia = comp.accionesDe({ ...session(1), tieneAsistencia: true });
+      expect(conAsistencia.map((i) => i.id)).toEqual(['tomar', 'proyectar', 'detalle', 'ajustar']);
+      const sinAsistencia = comp.accionesDe({ ...session(1), tieneAsistencia: false });
+      expect(sinAsistencia.map((i) => i.id)).toContain('cancelar');
+      expect(comp.accionesDe(session(1)).map((i) => i.id)).toContain('cancelar');
+    });
+
     it('DEC-065 (2): una sesión pendiente explica por qué no se puede tomar todavía', () => {
       renderConBanderas([{ ...session(1), pendienteAprobacion: true }, session(2)]);
       const el = fixture.nativeElement as HTMLElement;

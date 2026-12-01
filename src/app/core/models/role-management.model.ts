@@ -601,6 +601,8 @@ export interface AdmisionEstudianteDto {
   idUsuario: string;
   esUsuarioNuevo: boolean;
   estadoCuenta: EstadoCuentaAdmision;
+  /** H-53: nombre legible del estado de la cuenta (catálogo del backend); null = usar el código. */
+  nombreEstadoCuenta?: string | null;
   cuentaReparada?: boolean;
 }
 
