@@ -30,7 +30,7 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
         <div class="superficie px-3 py-2 sm:px-4 sm:py-3 flex flex-col justify-between h-full">
           <span class="rotulo-uco">Asignaturas a Cargo</span>
-          <p class="text-xl font-serif font-bold text-warm-900 mt-0.5">{{ courses().length }}</p>
+          <p class="text-xl font-serif font-bold text-warm-900 mt-0.5" data-testid="kpi-asignaturas" [attr.aria-busy]="isLoading()">{{ isLoading() ? '—' : courses().length }}</p>
           <span class="text-[11px] text-primary-700 font-medium">Semestre 2026-II</span>
         </div>
         <div class="superficie px-3 py-2 sm:px-4 sm:py-3 flex flex-col justify-between h-full">

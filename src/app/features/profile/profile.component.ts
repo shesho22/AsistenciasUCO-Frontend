@@ -1,7 +1,8 @@
 import { Component, OnInit, inject, signal, computed, effect, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { Location } from '@angular/common';
 import { Router } from '@angular/router';
-import { AuthService } from '../../core/services/auth.service';
+import { AuthService, NOMBRE_MARCADOR_SESION } from '../../core/services/auth.service';
+import { TEXTO_CARGANDO } from '../../core/utils/cifra-indicador';
 import { UserRole } from '../../core/models/user.model';
 import { BadgeComponent, BadgeVariant } from '../../shared/components/badge/badge.component';
 import { ButtonComponent } from '../../shared/components/button/button.component';
@@ -208,7 +209,9 @@ export class ProfileComponent implements OnInit {
   computedFullName = computed(() => {
     const n = this.nombresVisibles();
     const fn = [n.primerNombre, n.segundoNombre, n.primerApellido, n.segundoApellido].filter(Boolean).join(' ');
-    return fn.trim() || this.perfilStore.perfil()?.nombreCompleto || this.user()?.name || 'Usuario';
+    const nombre = fn.trim() || this.perfilStore.perfil()?.nombreCompleto || this.user()?.name || 'Usuario';
+    // H-76: el marcador de la sesión («Usuario Institucional») no es un nombre real; mientras llega el perfil se dice que carga.
+    return nombre === NOMBRE_MARCADOR_SESION && !this.perfilStore.perfil() && this.perfilStore.cargando() ? TEXTO_CARGANDO : nombre;
   });
 
   correoVisible = computed(() => {

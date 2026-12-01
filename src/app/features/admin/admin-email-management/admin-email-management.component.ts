@@ -487,7 +487,8 @@ export class AdminEmailManagementComponent implements OnInit {
   }
 
   // ================= PLANTILLAS =================
-  cargarPlantillas(): void {
+  /** @param sincronizarEditor H-69: tras activar una versión, el editor pasa a mostrar el texto activo que devuelve el servicio. */
+  cargarPlantillas(sincronizarEditor = false): void {
     this.notificationService
       .listarPlantillas('es')
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -501,6 +502,9 @@ export class AdminEmailManagementComponent implements OnInit {
           }
           if (items.length > 0 && !this.selectedTipo()) {
             this.seleccionarPlantilla(items[0]);
+          } else if (sincronizarEditor) {
+            const activa = items.find((p) => p.tipo === this.selectedTipo());
+            if (activa) this.seleccionarPlantilla(activa);
           }
         },
         error: (err: unknown) => {
@@ -610,7 +614,7 @@ export class AdminEmailManagementComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toast.success(mensajeUi('UI_ADMIN_EMAIL_MANAGEMENT_012', { version }));
-          this.cargarPlantillas();
+          this.cargarPlantillas(tipo === this.selectedTipo());
         },
         error: (err: unknown) => {
           this.toast.error(getBackendUserMessage(err, mensajeUi('UI_ADMIN_EMAIL_MANAGEMENT_013', { version })));

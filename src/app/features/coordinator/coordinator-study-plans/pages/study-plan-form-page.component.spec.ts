@@ -93,4 +93,43 @@ describe('CoordinatorStudyPlanFormPageComponent', () => {
 
     expect(toastSpy.error).toHaveBeenCalled();
   });
+
+  describe('H-58 plan que no es del programa del coordinador', () => {
+    const urlPlanes = `${environment.apiUrl}/coordinador/planes-estudio`;
+    const crearEnEdicion = () => {
+      const nuevo = TestBed.createComponent(CoordinatorStudyPlanFormPageComponent);
+      nuevo.componentRef.setInput('planId', 'plan-de-otro-programa');
+      nuevo.detectChanges();
+      return nuevo;
+    };
+
+    it('mientras la lista carga muestra Cargando', () => {
+      const nuevo = crearEnEdicion();
+      expect((nuevo.nativeElement as HTMLElement).textContent).toContain('Cargando información del plan');
+      http.match(porUrl(urlPlanes)).forEach((r) => r.flush(paginaApi([])));
+    });
+
+    it('si el plan no está en su lista muestra que no se encontró y permite volver', () => {
+      const nuevo = crearEnEdicion();
+      http.match(porUrl(urlPlanes)).forEach((r) => r.flush(paginaApi([])));
+      nuevo.detectChanges();
+
+      const el = nuevo.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="plan-no-disponible"]')?.textContent).toContain('No se encontró el plan de estudio');
+      expect(el.textContent).not.toContain('Cargando información del plan');
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Volver'))!.click();
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/app/coordinador/planes-estudio']);
+    });
+
+    it('si la lista falla muestra el mensaje del backend', () => {
+      const nuevo = crearEnEdicion();
+      http.match(porUrl(urlPlanes)).forEach((r) =>
+        r.flush({ mensajeUsuario: 'Sin acceso a este plan.' }, { status: 403, statusText: 'Forbidden' })
+      );
+      nuevo.detectChanges();
+
+      expect((nuevo.nativeElement as HTMLElement).querySelector('[data-testid="plan-no-disponible"]')?.textContent).toContain('Sin acceso a este plan.');
+      expect(toastSpy.error).toHaveBeenCalledWith('Sin acceso a este plan.');
+    });
+  });
 });

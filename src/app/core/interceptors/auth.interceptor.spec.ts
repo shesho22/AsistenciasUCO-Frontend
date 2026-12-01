@@ -34,6 +34,7 @@ describe('authInterceptor 401 recovery', () => {
         'refreshAccessToken',
         'notifySessionExpired',
         'clearSession',
+        'tokenVencidoConRenovacionEnCurso',
       ]
     );
     Object.defineProperties(authService, {
@@ -153,6 +154,33 @@ describe('authInterceptor 401 recovery', () => {
       const pending = http.expectOne(`${environment.apiUrl}/probe`);
       expect(pending.request.headers.has('Authorization')).toBeFalse();
       expect(pending.request.withCredentials).toBeFalse();
+      pending.flush({});
+    }));
+  });
+
+  describe('H-72: renovación silenciosa de página completa con el access token vencido', () => {
+    it('no envía la petición con un token vencido mientras el navegador va al IdP (evita el 401 en consola)', fakeAsync(() => {
+      authService.getValidAccessToken.and.resolveTo(null);
+      authService.tokenVencidoConRenovacionEnCurso.and.returnValue(true);
+      let completada = false;
+
+      client.get(`${environment.apiUrl}/probe`).subscribe({ complete: () => (completada = true) });
+      tick();
+
+      http.expectNone(`${environment.apiUrl}/probe`);
+      expect(authService.notifySessionExpired).not.toHaveBeenCalled();
+      expect(completada).toBeFalse();
+    }));
+
+    it('si el token aún no vence (renovación anticipada) la petición sale con él', fakeAsync(() => {
+      authService.getValidAccessToken.and.resolveTo(null);
+      authService.tokenVencidoConRenovacionEnCurso.and.returnValue(false);
+
+      client.get(`${environment.apiUrl}/probe`).subscribe();
+      tick();
+
+      const pending = http.expectOne(`${environment.apiUrl}/probe`);
+      expect(pending.request.headers.get('Authorization')).toBe('Bearer old-token');
       pending.flush({});
     }));
   });

@@ -664,6 +664,32 @@ describe('AdminFacultadesComponent', () => {
     });
   });
 
+  describe('H-60 límite de 50 caracteres', () => {
+    it('un nombre de más de 50 caracteres no se corta en silencio: avisa y no guarda', () => {
+      inicializar();
+      component.abrirFormularioCrear();
+      component.formFacultad.nombre = 'F'.repeat(51);
+      component.formFacultad.idDecano = 'dec-1';
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const campo = el.querySelector('[id="fac-nombre"]') as HTMLInputElement;
+      expect(campo.hasAttribute('maxlength')).toBeFalse();
+      expect(campo.getAttribute('aria-invalid')).toBe('true');
+      expect(el.querySelector('[id="fac-nombre-error"]')?.textContent).toContain('no puede superar los 50 caracteres (tiene 51)');
+
+      const crear = spyOn(adminService, 'crearFacultad');
+      component.guardar();
+      expect(crear).not.toHaveBeenCalled();
+    });
+
+    it('un nombre de exactamente 50 caracteres es válido', () => {
+      inicializar();
+      component.abrirFormularioCrear();
+      component.formFacultad.nombre = 'F'.repeat(50);
+      expect(component.errorNombre()).toBe('');
+    });
+  });
+
   describe('UX densidad: tarjeta de facultad con una accion primaria', () => {
     function iniciar(): HTMLElement {
       fixture.detectChanges();

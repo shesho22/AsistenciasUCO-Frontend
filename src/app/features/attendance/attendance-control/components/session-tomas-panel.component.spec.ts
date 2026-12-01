@@ -160,6 +160,8 @@ describe('SessionTomasPanelComponent (CULM-001 B.2 + UX toma)', () => {
   it('UX-toma sin tomas explica que aun no hay ninguna', () => {
     render(tomasSesion({ tomas: [] }));
     expect(el('sin-tomas')).not.toBeNull();
+    // H-44: el vacío cuenta todas las tomas, no solo las abiertas.
+    expect(texto('sin-tomas')).toBe('Aún no hay tomas en esta sesión.');
     expect(el('tabs-tomas')).toBeNull();
   });
 

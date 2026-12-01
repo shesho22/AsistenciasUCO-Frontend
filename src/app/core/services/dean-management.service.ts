@@ -38,6 +38,9 @@ interface CoordinadoresPageDto {
 
 const FILTRO_COORDINADORES_POR_DEFECTO: FiltroCoordinadores = { pagina: 1, tamano: 100 };
 
+/** Texto que toma `programaAcademico` cuando el coordinador aún no tiene programa (no es un programa real). */
+export const SIN_PROGRAMA_ASIGNADO = 'Sin Programa Asignado';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -70,7 +73,7 @@ export class DeanManagementService {
         const normalizados: CoordinadorItem[] = crudos.filter((raw) => !!raw?.id).map((raw) => {
           const nombres = raw.nombres ?? '';
           const apellidos = raw.apellidos ?? '';
-          const programaResuelto = raw.programaAcademico || raw.nombrePrograma || 'Sin Programa Asignado';
+          const programaResuelto = raw.programaAcademico || raw.nombrePrograma || SIN_PROGRAMA_ASIGNADO;
           return {
             id: raw.id as string,
             idUsuario: raw.idUsuario,

@@ -55,6 +55,25 @@ describe('OverviewTeacherComponent (F-DOC-S02)', () => {
     expect(el.querySelector('[data-testid="tabla-datos-vacia"]')?.textContent).toContain('No tienes asignaturas programadas');
   });
 
+  it('H-76: mientras carga, "Asignaturas a Cargo" muestra «—» y no un 0 inventado', () => {
+    TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(OverviewTeacherComponent);
+    fixture.componentRef.setInput('courses', []);
+    fixture.componentRef.setInput('isLoading', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const kpi = (): string => (el.querySelector('[data-testid="kpi-asignaturas"]')?.textContent ?? '').trim();
+    expect(kpi()).toBe('—');
+
+    fixture.componentRef.setInput('isLoading', false);
+    fixture.detectChanges();
+    expect(kpi()).toBe('0');
+
+    fixture.componentRef.setInput('courses', [curso({}), curso({ id: 'g-2' })]);
+    fixture.detectChanges();
+    expect(kpi()).toBe('2');
+  });
+
   it('DEC-065: muestra el KPI de revisiones pendientes de decisión con enlace a los grupos', () => {
     TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(OverviewTeacherComponent);

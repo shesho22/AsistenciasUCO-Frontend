@@ -148,6 +148,9 @@ function isValidUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value);
 }
 
+/** Marcador neutro del nombre mientras no se hidrata el perfil (el token no trae nombre); no es un dato real. */
+export const NOMBRE_MARCADOR_SESION = 'Usuario Institucional';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -301,6 +304,16 @@ export class AuthService implements OnDestroy {
   /** Indica que el arranque ya inició una redirección OIDC silenciosa de página completa. */
   hasPendingAuthenticationRedirect(): boolean {
     return this.authenticationRedirectPending;
+  }
+
+  /**
+   * H-72: true cuando el access token ya venció y la re-autenticación silenciosa de página completa está en marcha. Las
+   * peticiones HTTP no deben salir con ese token (responderían 401 en consola): la página está por recargarse.
+   */
+  tokenVencidoConRenovacionEnCurso(): boolean {
+    if (!this.authenticationRedirectPending) return false;
+    const exp = parseJwt(this.token() ?? '')?.exp;
+    return typeof exp === 'number' && exp <= Math.floor(Date.now() / 1000);
   }
 
   private async initializeSession(): Promise<boolean> {
@@ -481,11 +494,12 @@ export class AuthService implements OnDestroy {
   private async redirectToBaselineAuthorize(silent: boolean, returnUrl: string): Promise<void> {
     const state = randomUrlSafe(16);
     const verifier = randomUrlSafe(48);
+    // La bandera se arma antes del primer await: así el interceptor ya sabe que el navegador está por salir hacia el IdP.
+    if (silent) this.authenticationRedirectPending = true;
     const challenge = await pkceChallenge(verifier);
     // La URL del QR (con su token) solo se conserva en sessionStorage; nunca viaja al IdP.
     if (esRutaAsistenciaQr(returnUrl)) guardarRetornoQr(returnUrl);
     savePending({ state, verifier, returnUrl: safeInternalPath(returnUrl), silent, createdAt: Date.now() });
-    if (silent) this.authenticationRedirectPending = true;
     this.navigator.assign(buildAuthorizeUrl(this.baselineConfig(), { state, challenge, silent }));
   }
 
@@ -704,7 +718,11 @@ export class AuthService implements OnDestroy {
       // retorno `login_required` deja al usuario en el login.
       if (!this.baselineRenewalStarted) {
         this.baselineRenewalStarted = true;
-        void this.redirectToBaselineAuthorize(true, this.currentReturnPath());
+        void this.redirectToBaselineAuthorize(true, this.currentReturnPath()).catch(() => {
+          // La navegación no pudo iniciar: se libera la bandera para que la próxima petición reintente la renovación.
+          this.authenticationRedirectPending = false;
+          this.baselineRenewalStarted = false;
+        });
       }
       return null;
     }
@@ -960,7 +978,7 @@ export class AuthService implements OnDestroy {
     const fullName = [payload.given_name, payload.family_name].filter(Boolean).join(' ') ||
       payload.name ||
       // Nunca el usuario tecnico (preferred_username): hasta hidratar el perfil se muestra un marcador neutro.
-      'Usuario Institucional';
+      NOMBRE_MARCADOR_SESION;
 
     return {
       id,

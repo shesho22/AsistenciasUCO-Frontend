@@ -438,6 +438,15 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
       expect(texto('aviso-por-validar')).toContain('2 estudiante(s) por validar');
     });
 
+    it('H-44: en una toma manual cerrada ni el aviso ni las filas hablan de QR o PIN', () => {
+      tomas.consultarFaltantes.and.returnValue(paginaFaltantes([faltante('c')]));
+      crear({ toma: toma({ modo: 'MANUAL', estado: 'CERRADA' }) });
+      expect(texto('por-validar-c')).toBe('Sin registro · por validar');
+      const aviso = texto('aviso-por-validar');
+      expect(aviso).toContain('1 estudiante(s) por validar');
+      expect(aviso).not.toMatch(/QR|PIN/);
+    });
+
     it('ATA D4: con la sesión terminada no pide corregir: sin aviso "por validar" y las filas solo dicen el motivo', () => {
       tomas.consultarFaltantes.and.returnValue(paginaFaltantes([
         faltante('b', { tieneRegistro: true, estado: 'SJC', marcadoAlCerrar: true }), faltante('c'),

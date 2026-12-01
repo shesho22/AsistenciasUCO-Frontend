@@ -174,7 +174,11 @@ const OPCIONES_ESTADO: readonly EstadoRegistroToma[] = ['AN', 'SJC', 'EX'];
           data-testid="aviso-por-validar"
         >
           <p class="text-xs font-medium text-warning-900">
-            {{ totalPorValidar() }} estudiante(s) por validar: no lograron registrarse con el QR o el PIN.
+            @if (toma().modo === 'QR') {
+              {{ totalPorValidar() }} estudiante(s) por validar: no lograron registrarse con el QR o el PIN.
+            } @else {
+              {{ totalPorValidar() }} estudiante(s) por validar: quedaron sin registro al cerrar la toma.
+            }
             Corrige su estado en la lista con Presente, Falta o Excusa y pulsa Guardar.
           </p>
           @if (filtro() !== 'POR_VALIDAR') {
@@ -463,7 +467,8 @@ export class TomaAsistenciasComponent {
     const sufijo = this.toma().esEditable ? ' · por validar' : '';
     if (faltante.marcadoAlCerrar) return `Falta al cerrar${sufijo}`;
     if (faltante.tieneRegistro) return this.toma().esEditable ? 'Por validar' : null;
-    return `Sin lectura QR/PIN${sufijo}`;
+    // H-44: el texto de QR/PIN solo se usa en tomas QR; en una manual el vocabulario es el de los estados.
+    return `${this.toma().modo === 'QR' ? 'Sin lectura QR/PIN' : ETIQUETA_ESTADO_TOMA.SIN}${sufijo}`;
   }
 
   private origenDe(registro: AsistenciaToma): string | null {

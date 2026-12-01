@@ -3,7 +3,7 @@ import { Component, signal, inject, computed, effect, ChangeDetectionStrategy, E
 import { filter, skip } from 'rxjs';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
-import { UserRole, effectiveRoles } from '../../core/models/user.model';
+import { UserRole, effectiveRoles, sinEntidadAsignada } from '../../core/models/user.model';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
 import { ToastComponent, ToastService } from '../../shared/components/toast/toast.component';
@@ -625,6 +625,7 @@ export class DashboardLayoutComponent {
     }
     const roles = effectiveRoles(user);
     const cancelacionEnabled = Boolean(environment.features?.cancelacionInasistenciaEnabled);
+    const sinPrograma = sinEntidadAsignada(user, 'COORDINADOR');
 
     return this.allNavItems
       .filter((item) => {
@@ -640,7 +641,9 @@ export class DashboardLayoutComponent {
         return true;
       })
       .filter((item) => !item.externo || this.externos.habilitado(item.externo))
-      .filter((item) => item.roles.some((role) => roles.includes(role)));
+      .filter((item) => item.roles.some((role) => roles.includes(role)))
+      // H-61: el coordinador sin programa asignado solo conserva lo que no depende del programa (esas rutas redirigen al aviso).
+      .filter((item) => !(sinPrograma && item.roles.every((role) => role === 'COORDINADOR')));
   });
 
   /** Pendientes que se anuncian junto a la entrada del menú (alertas del estudiante, revisiones del docente y del coordinador). */

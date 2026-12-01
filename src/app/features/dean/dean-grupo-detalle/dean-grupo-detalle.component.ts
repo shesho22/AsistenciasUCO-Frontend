@@ -87,14 +87,16 @@ function adaptarGrupoACurso(dto: GrupoDetalleDecanoApiDto): Course {
 
           <div class="p-4 rounded-xl bg-warm-50 border border-warm-100 flex flex-col justify-between text-center">
             <div>
-              <span class="text-xs text-warm-500 font-medium">Aforo Ocupado</span>
+              <span class="text-xs text-warm-500 font-medium" data-testid="aforo-etiqueta">{{ curso.cupoMaximo ? 'Matriculados / cupo máximo' : 'Matriculados' }}</span>
               <p class="text-3xl font-serif font-bold text-primary-800 my-1">
                 @if (curso.cupoMaximo) { {{ curso.enrolledStudentsCount }} / {{ curso.cupoMaximo }} } @else { {{ curso.enrolledStudentsCount ?? 0 }} }
               </p>
             </div>
-            <div class="text-[11px] text-warm-500 pt-2 border-t border-warm-200/80">
-              <span>{{ curso.cupoMaximo ? 'Cupo Ofertado Facultad' : 'Sin cupo definido' }}</span>
-            </div>
+            @if (!curso.cupoMaximo) {
+              <div class="text-[11px] text-warm-500 pt-2 border-t border-warm-200/80">
+                <span>Sin cupo definido</span>
+              </div>
+            }
           </div>
         </div>
       }

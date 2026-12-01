@@ -182,6 +182,7 @@ export const MENSAJES_UI = {
   UI_TEACHER_GRUPOS_005: 'El campo Fecha de la Sesión es obligatorio.',
   UI_TEACHER_GRUPOS_006: 'Los campos Hora Inicio y Hora Fin de la sesión son obligatorios.',
   UI_TEACHER_GRUPOS_007: 'La zona horaria cambió mientras editabas. Se recargó el horario original; revísalo antes de guardar.',
+  UI_MESSAGE_ADMINISTRATION_001: 'No se pudo cargar la administración de mensajes. Avisa al administrador técnico.',
   UI_TEACHER_GRUPOS_008: 'Sesión actualizada.',
   UI_TEACHER_GRUPOS_009: 'No se pudo identificar al estudiante a retirar.',
   UI_TEACHER_GRUPOS_011: 'Sesión cancelada. Estudiantes notificados: {notificados}.',
