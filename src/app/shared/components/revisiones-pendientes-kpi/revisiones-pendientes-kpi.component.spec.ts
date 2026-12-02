@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { RevisionesPendientesKpiComponent } from './revisiones-pendientes-kpi.component';
 import { RevisionCancelacionService } from '../../../core/services/revision-cancelacion.service';
 import { environment } from '../../../../environments/environment';
@@ -46,6 +46,14 @@ describe('RevisionesPendientesKpiComponent', () => {
     expect(el.querySelector('[data-testid="kpi-etiqueta"]')?.textContent).toContain('Revisiones por resolver');
     expect(el.querySelector('[data-testid="kpi-valor"]')?.textContent).toContain('0');
     expect(el.querySelector('[data-testid="revisiones-pendientes-enlace"]')?.getAttribute('href')).toBe('/app/coordinador/revisiones-cancelacion');
+  });
+
+  it('H-76: mientras el conteo no responde muestra "Cargando…", no "Sin datos"', () => {
+    servicio.contarPendientes.and.returnValue(new Subject<number>());
+    const fixture = crear('DOCENTE');
+    const valor = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="kpi-valor"]')?.textContent ?? '';
+    expect(valor).toContain('Cargando…');
+    expect(valor).not.toContain('Sin datos');
   });
 
   it('si el conteo falla (500) muestra "Sin datos" y conserva el enlace', () => {

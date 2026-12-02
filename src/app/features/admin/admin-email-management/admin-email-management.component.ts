@@ -117,7 +117,7 @@ export type TabNotificaciones = 'PLANTILLAS' | 'COLA_OUTBOX' | 'CANAL_SERVICIO';
             class="px-4 py-3 text-sm flex items-center gap-2 transition-colors cursor-pointer"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Plantillas y Mensajes Automáticos @if (!plantillasNoDisponible()) {({{ plantillas().length }})}</span>
+            <span>Plantillas y Mensajes Automáticos @if (!plantillasNoDisponible() && plantillasCargadas()) {({{ plantillas().length }})}</span>
           </button>
 
           <button
@@ -153,7 +153,7 @@ export type TabNotificaciones = 'PLANTILLAS' | 'COLA_OUTBOX' | 'CANAL_SERVICIO';
             <div class="superficie lg:col-span-4 p-4 space-y-3">
               <div class="flex items-center justify-between pb-2 border-b border-warm-100">
                 <span class="text-xs font-bold uppercase tracking-wider text-warm-600">Catálogo de Notificaciones</span>
-                <span class="text-xs text-warm-400 font-mono">{{ plantillasFiltradas().length }} tipos</span>
+                <span class="text-xs text-warm-400 font-mono" data-testid="plantillas-total" [attr.aria-busy]="!plantillasCargadas() || null">{{ plantillasCargadas() ? plantillasFiltradas().length + ' tipos' : 'Cargando…' }}</span>
               </div>
 
               <!-- Search Input -->
@@ -416,6 +416,8 @@ export class AdminEmailManagementComponent implements OnInit {
   readonly servicioNoDisponible = signal<string | null>(null);
   /** Mensaje del backend si la consulta de plantillas falló por la caída del servicio; null si responde. */
   readonly plantillasNoDisponible = signal<string | null>(null);
+  /** H-76: hasta la primera respuesta de plantillas no se muestra "(0)" ni "0 tipos". */
+  readonly plantillasCargadas = signal<boolean>(false);
   /** Ídem para la cola de envíos. */
   readonly colaNoDisponible = signal<string | null>(null);
   readonly mensaje = mensajeUi;
@@ -496,6 +498,7 @@ export class AdminEmailManagementComponent implements OnInit {
         next: (items) => {
           this.plantillasNoDisponible.set(null);
           this.plantillas.set(items);
+          this.plantillasCargadas.set(true);
           this.cargando.set(false);
           if (items.length > 0 && !items.some((p) => p.tipo === this.pruebaTipo())) {
             this.pruebaTipo.set(items[0].tipo);

@@ -14,7 +14,7 @@ export type SentidoMejora = 'menor-mejor' | 'mayor-mejor';
   template: `
     <article class="superficie h-full px-3 py-2 sm:px-4" data-testid="kpi-card">
       <p class="rotulo-uco leading-snug" data-testid="kpi-etiqueta">{{ etiqueta() }}</p>
-      <p class="text-lg font-semibold leading-tight" data-testid="kpi-valor">{{ valorTexto() }}@if (unidad() && valorTexto() !== sinDato) {<span class="text-base font-medium text-warm-600" data-testid="kpi-unidad">{{ unidad() }}</span>}</p>
+      <p class="text-lg font-semibold leading-tight" data-testid="kpi-valor" [attr.aria-busy]="cargando() || null">{{ valorTexto() }}@if (unidad() && !cargando() && valorTexto() !== sinDato) {<span class="text-base font-medium text-warm-600" data-testid="kpi-unidad">{{ unidad() }}</span>}</p>
       @if (descripcion()) {
         <p class="text-xs text-warm-600" data-testid="kpi-descripcion">{{ descripcion() }}</p>
       }
@@ -39,6 +39,8 @@ export class KpiCardComponent {
 
   readonly etiqueta = input.required<string>();
   readonly valor = input<number | string | null | undefined>(null);
+  /** H-76: la consulta aún no responde; se muestra "Cargando…" en lugar de "Sin datos" o de una cifra provisional. */
+  readonly cargando = input<boolean>(false);
   readonly unidad = input<string>('');
   readonly descripcion = input<string>('');
   /** Variacion absoluta frente al periodo anterior; null/undefined oculta la variacion. */
@@ -47,6 +49,7 @@ export class KpiCardComponent {
   readonly sentido = input<SentidoMejora>('menor-mejor');
 
   protected readonly valorTexto = computed(() => {
+    if (this.cargando()) return 'Cargando…';
     const v = this.valor();
     return v === null || v === undefined || v === '' ? this.sinDato : String(v);
   });

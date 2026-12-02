@@ -335,6 +335,35 @@ describe('OverviewComponent', () => {
     expect(component.isLoading()).toBeFalse();
   });
 
+  it('H-76 DOCENTE: mientras reclamos y horario no responden no hay 0 ni "sin clases" provisionales', async () => {
+    claimServiceSpy.getReclamosDocente.and.returnValue(new Subject<never>());
+    const horario = new Subject<{ exitoso: boolean; datos: typeof mockHorarioDocente }>();
+    claimServiceSpy.getHorarioDocente.and.returnValue(horario as never);
+    await createComponentWithRole('DOCENTE');
+    expect(component.pendingClaimsCount()).toBeNull();
+    expect(component.proximaClaseCargando()).toBeTrue();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Bandeja al día');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Sin clases próximas');
+
+    horario.next({ exitoso: true, datos: mockHorarioDocente });
+    expect(component.proximaClaseCargando()).toBeFalse();
+  });
+
+  it('H-76 DOCENTE: si el horario falla, "Próxima clase" deja de decir "Cargando…"', async () => {
+    claimServiceSpy.getHorarioDocente.and.returnValue(throwError(() => ({ status: 500 })));
+    await createComponentWithRole('DOCENTE');
+    expect(component.proximaClaseCargando()).toBeFalse();
+  });
+
+  it('H-76 ESTUDIANTE: "Próxima clase" carga hasta que responde el horario (éxito o error)', async () => {
+    const horario = new Subject<{ exitoso: boolean; datos: typeof mockHorarioEstudiante }>();
+    studentServiceSpy.getHorarios.and.returnValue(horario as never);
+    await createComponentWithRole('ESTUDIANTE');
+    expect(component.proximaClaseCargando()).toBeTrue();
+    horario.error({ status: 500 });
+    expect(component.proximaClaseCargando()).toBeFalse();
+  });
+
   it('debe manejar error al cargar cursos del docente', async () => {
     courseServiceSpy.getTeacherCourses.and.returnValue(throwError(() => new Error('Error')));
     await createComponentWithRole('DOCENTE');
