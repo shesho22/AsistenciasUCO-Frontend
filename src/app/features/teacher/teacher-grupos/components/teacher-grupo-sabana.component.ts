@@ -228,8 +228,10 @@ interface FilaPlanilla {
 
                   <!-- Resumen por horas: lo calcula el backend; aquí solo se pinta -->
                   @let r = resumenDe(est.idEstudiante);
-                  <td class="p-3 text-center font-mono font-bold text-xs text-warm-800 bg-warm-50/40 border-r border-warm-100">
-                    {{ r ? (r.horasFalta | horasMinutos) + ' / ' + (r.horasDictadas | horasMinutos) : '—' }}
+                  <td class="p-3 text-center font-mono font-bold text-xs text-warm-800 bg-warm-50/40 border-r border-warm-100"
+                    data-testid="sabana-horas"
+                    [attr.title]="r?.horasPeriodo ? 'Horas de falta sobre las horas programadas del periodo' : 'Horas de falta sobre las horas dictadas a la fecha'">
+                    {{ r ? (r.horasFalta | horasMinutos) + ' / ' + ((r.horasPeriodo || r.horasDictadas) | horasMinutos) : '—' }}
                   </td>
                   <td class="p-3 text-center font-mono font-bold text-xs border-r border-warm-100 bg-warm-50/40">
                     {{ r ? r.porcentajeInasistencia + '%' : '—' }}
