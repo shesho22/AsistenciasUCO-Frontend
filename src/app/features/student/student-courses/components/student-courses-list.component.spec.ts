@@ -27,6 +27,12 @@ describe('StudentCoursesListComponent — indicadores por horas (CULM-001 B.2)',
     expect(t).toContain('3 h de falta de 20 h dictadas');
   });
 
+  it('H-16: con horas programadas, la etiqueta usa la misma base que el porcentaje (programadas) y no las dictadas', () => {
+    const t = texto(render([crearMateria({ indicadores: indicadores({ horasFalta: 2, horasDictadas: 62 }), horasProgramadas: 70 })]));
+    expect(t).toContain('2 h de falta de 70 h programadas');
+    expect(t).not.toContain('de falta de 62 h dictadas');
+  });
+
   it('B2-F-16 el semaforo sale de codigoPermanencia y de los umbrales del backend', () => {
     const fixture = render();
     expect(fixture.nativeElement.querySelector('[data-testid="semaforo-asistencia"]')!.textContent).toContain('En riesgo');

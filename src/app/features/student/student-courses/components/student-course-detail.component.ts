@@ -104,7 +104,7 @@ import { ToastService } from '../../../../shared/components/toast/toast.componen
                 <app-attendance-status-badge [codigoPermanencia]="ind.codigoPermanencia" />
               </div>
               <div class="text-xs text-warm-500 space-y-0.5 border-t border-warm-200/80 pt-2">
-                <p data-testid="detalle-horas">{{ ind.horasFalta | horasMinutos }} de falta de {{ ind.horasDictadas | horasMinutos }} dictadas</p>
+                <p data-testid="detalle-horas">{{ ind.horasFalta | horasMinutos }} de falta de @if (materia()?.horasProgramadas) {{{ materia()?.horasProgramadas | horasMinutos }} programadas} @else {{{ ind.horasDictadas | horasMinutos }} dictadas}</p>
                 <p>{{ ind.horasExcusa | horasMinutos }} con excusa</p>
                 <p>Advertencia desde {{ ind.umbralAdvertencia }}% · pérdida desde {{ ind.umbralPerdida }}%</p>
               </div>

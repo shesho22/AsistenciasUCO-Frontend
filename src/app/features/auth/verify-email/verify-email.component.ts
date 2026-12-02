@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EmailVerificationService } from '../../../core/services/email-verification.service';
 import { getApiErrorCode, getApiErrorMessage } from '../../../core/api/errors/api-error.util';
 import { getPasswordValidationError } from '../../../core/validation/request-form-validation.util';
+import { mensajeUi } from '../../../core/messages/mensajes-ui';
 
 export type VerifyEmailState = 'VERIFICANDO' | 'DEFINIR_CONTRASENA' | 'EXITO' | 'ERROR';
 
@@ -98,10 +99,27 @@ export class VerifyEmailComponent implements OnInit {
 
     if (this.activacion() && this.token) {
       // IDENT-002: el enlace de activacion siempre corresponde a una cuenta sin contrasena; se pide antes de enviar.
-      this.state.set('DEFINIR_CONTRASENA');
+      // H-27: antes se comprueba (sin consumir) que el enlace siga vigente, para no mostrar el formulario de uno ya usado.
+      this.comprobarEnlaceDeActivacion();
       return;
     }
     this.enviar(undefined);
+  }
+
+  private comprobarEnlaceDeActivacion(): void {
+    this.state.set('VERIFICANDO');
+    this.emailVerification.enlaceVigente(this.token).subscribe({
+      next: (vigente) => {
+        if (vigente) {
+          this.state.set('DEFINIR_CONTRASENA');
+          return;
+        }
+        this.message.set(mensajeUi('UI_VERIFY_EMAIL_001'));
+        this.state.set('ERROR');
+      },
+      // Sin respuesta del estado no se sabe si el enlace sirve: el formulario queda disponible y la activacion decide.
+      error: () => this.state.set('DEFINIR_CONTRASENA'),
+    });
   }
 
   activar(): void {

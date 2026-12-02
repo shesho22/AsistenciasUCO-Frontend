@@ -34,6 +34,19 @@ export class EmailVerificationService {
       .pipe(map((response) => response.datos.mensaje));
   }
 
+  /**
+   * H-27: `true` si el enlace sigue vigente. No lo consume (la activacion o verificacion real lo hace despues); un token
+   * invalido, vencido o ya usado responde `false` sin distinguir el motivo. El token viaja solo en el cuerpo.
+   */
+  enlaceVigente(token: string): Observable<boolean> {
+    if (environment.useFrontendMocks) {
+      return of(true).pipe(delay(300));
+    }
+    return this.http
+      .post<ApiDataResponse<{ vigente: boolean }>>(`${environment.apiUrl}/public/verificar-correo/estado`, { token })
+      .pipe(map((response) => response.datos.vigente));
+  }
+
   resendVerification(grupoId: string, estudianteId: string): Observable<ApiVoidDataResponse> {
     if (environment.useFrontendMocks) {
       return of({ exitoso: true, datos: null } as ApiVoidDataResponse).pipe(delay(300));

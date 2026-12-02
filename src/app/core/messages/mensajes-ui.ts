@@ -158,13 +158,14 @@ export const MENSAJES_UI = {
   UI_STUDENT_CLAIMS_003: 'Retirar solicitud de revisión',
   UI_STUDENT_CLAIMS_004: '¿Retirar esta solicitud? Dejará de estar pendiente y el docente ya no la evaluará.',
   UI_STUDENT_CLAIMS_005: 'Sí, retirar solicitud',
+  UI_STUDENT_CLAIMS_006: 'Decisión definitiva. La apelación se hace por el conducto regular de la universidad, fuera de aquí.',
   UI_STUDENT_COURSES_001: 'El archivo no es válido.',
   UI_STUDENT_COURSES_002: 'Reclamo enviado.',
   UI_STUDENT_COURSES_003: 'El soporte adjunto ya no está disponible. Adjúntalo nuevamente.',
   UI_STUDENT_COURSES_004: 'Ingresa el PIN de 6 dígitos que proyecta tu docente.',
   UI_STUDENT_COURSES_005: '¡Matrícula confirmada exitosamente en el grupo!',
   UI_STUDENT_COURSES_006: 'Archivo "{nombre}" cargado y analizado correctamente.',
-  UI_STUDY_PLAN_FORM_001: 'El INP del plan debe ser un número entero positivo (por ejemplo, el año de vigencia: 2027).',
+  UI_STUDY_PLAN_FORM_001: 'El INP del plan debe ser un año (por ejemplo 2027) o un año con periodo (por ejemplo 20271).',
   UI_STUDY_PLAN_FORM_PAGE_001: 'Plan de estudio registrado.',
   UI_STUDY_PLAN_FORM_PAGE_002: 'Plan de estudio modificado.',
   UI_STUDY_PLAN_MESH_PAGE_001: 'Asignatura asociada al plan.',
@@ -194,6 +195,7 @@ export const MENSAJES_UI = {
   UI_TEACHER_REVISION_DECISION_MODAL_001: 'No hay acciones disponibles para esta revisión: el caso no espera tu decisión.',
   UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_001: '{nombre} fue retirado del grupo.',
   UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_002: 'El estudiante fue retirado del grupo.',
+  UI_VERIFY_EMAIL_001: 'Este enlace ya se usó o venció. Pide a quien registró tu cuenta que te lo reenvíe.',
 } as const;
 
 export type CodigoMensajeUi = keyof typeof MENSAJES_UI;

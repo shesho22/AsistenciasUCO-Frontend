@@ -44,6 +44,19 @@ describe('EmailVerificationService (IDENT-001)', () => {
     req.flush({ exitoso: true, datos: { mensaje: 'Su cuenta quedó activa.' } });
   });
 
+  it('H-27: consulta si el enlace sigue vigente con el token solo en el cuerpo y devuelve el booleano del backend', () => {
+    let vigente: boolean | undefined;
+
+    service.enlaceVigente('T'.repeat(43)).subscribe((v) => (vigente = v));
+
+    const req = http.expectOne(`${environment.apiUrl}/public/verificar-correo/estado`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ token: 'T'.repeat(43) });
+    expect(req.request.urlWithParams).not.toContain('T'.repeat(10));
+    req.flush({ exitoso: true, datos: { vigente: false } });
+    expect(vigente).toBeFalse();
+  });
+
   it('propaga el error del backend cuando el token no es valido', () => {
     let error: unknown;
 
