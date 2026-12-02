@@ -112,9 +112,11 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     expect(cabecera).toContain('20 min antes');
     expect(cabecera).toContain('40 min después');
     expect(cabecera).not.toContain(' h ·');
-    expect(cabecera).toContain('8 presentes');
-    expect(cabecera).toContain('1 ausentes');
-    expect(cabecera).toContain('1 excusas');
+    // H-44: mismo vocabulario que los botones de la fila (Presente / Falta / Excusa).
+    expect(cabecera).toContain('Presentes: 8');
+    expect(cabecera).toContain('Faltas: 1');
+    expect(cabecera).toContain('Excusas: 1');
+    expect(cabecera).not.toContain('ausente');
   });
 
   it('recorre todas las paginas de la toma', () => {

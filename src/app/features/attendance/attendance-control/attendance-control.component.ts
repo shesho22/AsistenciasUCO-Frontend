@@ -514,7 +514,7 @@ export class AttendanceControlComponent {
   private avisarAperturaToma(nueva: TomaAsistencia): void {
     const anterior = nueva.tomaCerradaAnterior;
     const texto = anterior
-      ? `Se cerró la toma ${anterior.numero} (${anterior.totalAusentesMarcados} ${anterior.totalAusentesMarcados === 1 ? 'ausente' : 'ausentes'}) y se abrió la toma ${nueva.numero}.`
+      ? `Se cerró la toma ${anterior.numero} (${anterior.totalAusentesMarcados} con falta) y se abrió la toma ${nueva.numero}.`
       : `Se abrió la toma ${nueva.numero}.`;
     this.mostrarNotificacion({ tipo: 'success', texto });
   }

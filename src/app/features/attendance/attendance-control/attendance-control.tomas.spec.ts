@@ -164,7 +164,8 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     expect(qrService.abrirQr).not.toHaveBeenCalled();
   });
 
-  it('ATA D9 si el servidor cerro la toma anterior, el aviso dice cuantos ausentes se marcaron y la toma nueva', () => {
+  // H-44: el aviso usa el vocabulario de la toma ("con falta"), igual que la fila y el cierre.
+  it('ATA D9 si el servidor cerro la toma anterior, el aviso dice cuantos quedaron con falta y la toma nueva', () => {
     const c = entrar();
     tomaService.abrirToma.and.returnValue(of({
       exitoso: true,
@@ -172,18 +173,18 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     }));
     c.onModoElegido('MANUAL');
     expect(c.toastType()).toBe('success');
-    expect(c.toastMessage()).toBe('Se cerró la toma 2 (5 ausentes) y se abrió la toma 3.');
+    expect(c.toastMessage()).toBe('Se cerró la toma 2 (5 con falta) y se abrió la toma 3.');
     expect(c.showToast()).toBeTrue();
   });
 
-  it('ATA D9 con un solo ausente marcado usa el singular', () => {
+  it('ATA D9 con una sola falta marcada el aviso es gramatical ("1 con falta")', () => {
     const c = entrar();
     tomaService.abrirToma.and.returnValue(of({
       exitoso: true,
       datos: toma({ numero: 2, tomaCerradaAnterior: { idToma: 'toma-prev', numero: 1, totalAusentesMarcados: 1 } }),
     }));
     c.onModoElegido('MANUAL');
-    expect(c.toastMessage()).toBe('Se cerró la toma 1 (1 ausente) y se abrió la toma 2.');
+    expect(c.toastMessage()).toBe('Se cerró la toma 1 (1 con falta) y se abrió la toma 2.');
   });
 
   it('ATA D9 sin toma cerrada anterior (null o ausente) el aviso es el de apertura normal', () => {

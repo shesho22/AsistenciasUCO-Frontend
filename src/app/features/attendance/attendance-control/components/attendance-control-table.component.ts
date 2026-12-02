@@ -6,6 +6,7 @@ import { CardComponent } from '../../../../shared/components/card/card.component
 import { ButtonComponent } from '../../../../shared/components/button/button.component';
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
 import { StudentAttendance, AttendanceStatus } from '../../../../core/models/attendance.model';
+import { ETIQUETA_ESTADO_TOMA } from './toma-estado';
 import {
   ATTENDANCE_WINDOW_MESSAGES,
   AttendanceWindowState,
@@ -63,7 +64,7 @@ import {
             [class]="filterBtnClasses('AN')"
             class="whitespace-nowrap shrink-0"
           >
-            Asistencia Normal
+            {{ etiquetas.AN }}
           </button>
           <button
             type="button"
@@ -71,7 +72,7 @@ import {
             [class]="filterBtnClasses('SJC')"
             class="whitespace-nowrap shrink-0"
           >
-            Sin Justa Causa
+            {{ etiquetas.SJC }}
           </button>
           <button
             type="button"
@@ -117,7 +118,7 @@ import {
                     <p class="font-semibold text-warm-900 text-xs truncate leading-tight">{{ student.studentName }}</p>
                     <p class="text-[10px] font-mono text-warm-500 mt-0.5">{{ student.studentCode }}</p>
                     @if (student.status === null) {
-                      <p class="text-[10px] font-semibold text-warning-700 mt-0.5">Sin registrar</p>
+                      <p class="text-[10px] font-semibold text-warning-700 mt-0.5">{{ etiquetas.SIN }}</p>
                     }
                   </div>
                 </div>
@@ -133,7 +134,7 @@ import {
                   <svg class="w-3.5 h-3.5 mr-1 inline shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                   </svg>
-                  Presente
+                  {{ etiquetas.AN }}
                 </button>
                 <button
                   type="button"
@@ -144,7 +145,7 @@ import {
                   <svg class="w-3.5 h-3.5 mr-1 inline shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                  Ausente
+                  {{ etiquetas.SJC }}
                 </button>
                 <button
                   type="button"
@@ -202,7 +203,7 @@ import {
                               {{ student.studentName }}
                             </p>
                             @if (student.status === null) {
-                              <p class="text-[10px] font-semibold text-warning-700 mt-0.5">Sin registrar</p>
+                              <p class="text-[10px] font-semibold text-warning-700 mt-0.5">{{ etiquetas.SIN }}</p>
                             }
                           </div>
                         </div>
@@ -220,7 +221,7 @@ import {
                             (click)="statusChange.emit({ studentId: student.studentId, status: 'AN' })"
                             [class]="segmentedChipClasses(student.status, 'AN')"
                           >
-                            Asistencia Normal
+                            {{ etiquetas.AN }}
                           </button>
                           <button
                             type="button"
@@ -228,7 +229,7 @@ import {
                             (click)="statusChange.emit({ studentId: student.studentId, status: 'SJC' })"
                             [class]="segmentedChipClasses(student.status, 'SJC')"
                           >
-                            Sin Justa Causa
+                            {{ etiquetas.SJC }}
                           </button>
                           <button
                             type="button"
@@ -266,6 +267,8 @@ import {
   `
 })
 export class AttendanceControlTableComponent {
+  /** H-44: mismo vocabulario que la toma (Presente / Falta / Excusa / Sin registro). */
+  protected readonly etiquetas = ETIQUETA_ESTADO_TOMA;
   students = input<StudentAttendance[]>([]);
   isLoading = input<boolean>(false);
   isSaving = input<boolean>(false);

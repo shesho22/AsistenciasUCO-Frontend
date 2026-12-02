@@ -26,7 +26,7 @@ import { ModoToma } from '../../../../core/models/toma-asistencia.model';
             class="min-h-[44px] text-left rounded-2xl border-2 border-warm-200 hover:border-primary-500 hover:bg-primary-50 p-5 space-y-1 transition-colors"
           >
             <span class="block text-lg font-bold text-warm-900">Manual</span>
-            <span class="block text-sm text-warm-600">Marcas presentes, ausentes y excusas en la lista del grupo.</span>
+            <span class="block text-sm text-warm-600">Marcas Presente, Falta o Excusa en la lista del grupo.</span>
           </button>
           <button
             type="button"
