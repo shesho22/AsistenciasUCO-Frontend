@@ -680,8 +680,82 @@ describe('AttendanceControlComponent contract corrections', () => {
     });
   });
 
+  describe('H-11: "Proyectar QR" de la cabecera no cierra ni crea tomas sin avisar', () => {
+    const datosTomas = (tomasLista: unknown[]) =>
+      ({
+        idSesion: 'session-1', estado: 'EN_CURSO', cancelacion: null, ventana: { abierta: true }, horasSesion: 2, maximoTomas: 3, tomas: tomasLista,
+      }) as unknown as Parameters<AttendanceControlComponent['tomasSesion']['set']>[0];
+
+    function conTomas(tomasLista: unknown[]) {
+      const component = createComponent([activeStudent], []);
+      component.selectedSessionId.set('session-1');
+      component.tomasSesion.set(datosTomas(tomasLista));
+      const abrirQr = spyOn(TestBed.inject(AsistenciaQrService), 'abrirQr').and.returnValue(NEVER);
+      const abrirToma = spyOn(TestBed.inject(TomaAsistenciaService), 'abrirToma').and.returnValue(NEVER);
+      return { component, abrirQr, abrirToma };
+    }
+
+    it('con una toma QR abierta reutiliza su QR: no abre el selector ni crea otra toma', () => {
+      const { component, abrirQr, abrirToma } = conTomas([{ idToma: 't-1', numero: 1, estado: 'ABIERTA', modo: 'QR' }]);
+
+      component.proyectarDesdeCabecera();
+
+      expect(abrirQr).toHaveBeenCalledOnceWith('t-1');
+      expect(component.modoSelectorAbierto()).toBeFalse();
+      expect(component.confirmandoProyeccion()).toBeFalse();
+      expect(abrirToma).not.toHaveBeenCalled();
+    });
+
+    it('con otra toma abierta (no QR) pide confirmación antes de cerrarla y no abre nada todavía', () => {
+      const { component, abrirQr, abrirToma } = conTomas([{ idToma: 't-1', numero: 1, estado: 'ABIERTA', modo: 'MANUAL' }]);
+
+      component.proyectarDesdeCabecera();
+
+      expect(component.confirmandoProyeccion()).toBeTrue();
+      expect(component.modoSelectorAbierto()).toBeFalse();
+      expect(abrirQr).not.toHaveBeenCalled();
+      expect(abrirToma).not.toHaveBeenCalled();
+    });
+
+    it('al confirmar se ofrece el selector de modo; al cancelar no pasa nada', () => {
+      const { component, abrirToma } = conTomas([{ idToma: 't-1', numero: 1, estado: 'ABIERTA', modo: 'MANUAL' }]);
+
+      component.proyectarDesdeCabecera();
+      component.cancelarProyeccion();
+      expect(component.confirmandoProyeccion()).toBeFalse();
+      expect(component.modoSelectorAbierto()).toBeFalse();
+
+      component.proyectarDesdeCabecera();
+      component.confirmarProyeccion();
+      expect(component.confirmandoProyeccion()).toBeFalse();
+      expect(component.modoSelectorAbierto()).toBeTrue();
+      expect(abrirToma).not.toHaveBeenCalled();
+    });
+
+    it('sin toma abierta ofrece el selector de modo directamente (la sesión puede no tener tomas)', () => {
+      const { component } = conTomas([{ idToma: 't-1', numero: 1, estado: 'CERRADA', modo: 'QR' }]);
+
+      component.proyectarDesdeCabecera();
+
+      expect(component.modoSelectorAbierto()).toBeTrue();
+      expect(component.confirmandoProyeccion()).toBeFalse();
+    });
+
+    it('el botón de la cabecera usa ese flujo y muestra el diálogo con el número de la toma que se cerraría', () => {
+      const { component } = conTomas([{ idToma: 't-2', numero: 2, estado: 'ABIERTA', modo: 'MANUAL' }]);
+      fixture.detectChanges();
+
+      component.proyectarDesdeCabecera();
+      fixture.detectChanges();
+
+      const dialogo = fixture.nativeElement.querySelector('[data-testid="proyeccion-confirmar-dialogo"]') as HTMLElement | null;
+      expect(dialogo).not.toBeNull();
+      expect(dialogo!.textContent).toContain('toma 2');
+    });
+  });
+
   describe('Proyectar Auto-Registro (accion=proyectar-qr)', () => {
-    type ConAccion = { accionPendiente: 'PROYECTAR_QR' | null; atenderAccionPendiente(d: unknown): void };
+    type ConAccion ={ accionPendiente: 'PROYECTAR_QR' | null; atenderAccionPendiente(d: unknown): void };
     const tomas = (tomasLista: unknown[], abierta: boolean, cancelacion: unknown = null) => ({
       idSesion: 'session-1', estado: 'EN_CURSO', cancelacion, ventana: { abierta }, horasSesion: 2, maximoTomas: 3, tomas: tomasLista,
     });

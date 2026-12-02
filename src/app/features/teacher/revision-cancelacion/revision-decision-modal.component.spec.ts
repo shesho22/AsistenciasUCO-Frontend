@@ -42,7 +42,29 @@ describe('RevisionDecisionModalComponent (CULM-001 C.1 §4.4, §4.8)', () => {
     expect(valores).toContain('PROPONER');
   });
 
+  it('H-20 abre sin ninguna acción preseleccionada y no deja enviar hasta elegir una', () => {
+    const radios = Array.from(fixture.nativeElement.querySelectorAll('input[type="radio"]') as NodeListOf<HTMLInputElement>);
+    expect(radios.some((r) => r.checked)).toBeFalse();
+    expect(component.decisionActiva()).toBeNull();
+
+    component.motivo.set('Motivo escrito sin elegir acción.');
+    fixture.detectChanges();
+    const btnSubmit = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(btnSubmit.disabled).toBeTrue();
+
+    component.onSubmit();
+    expect(component.requiereConfirmacion()).toBeFalse();
+    expect(serviceMock.decidir).not.toHaveBeenCalled();
+
+    radios.find((r) => r.value === 'MANTENER')!.click();
+    fixture.detectChanges();
+    expect(component.decisionActiva()).toBe('MANTENER');
+    expect(btnSubmit.disabled).toBeFalse();
+  });
+
   it('C-F-27 el motivo es obligatorio y el botón de envío se deshabilita si está vacío', () => {
+    component.decision.set('MANTENER');
+    fixture.detectChanges();
     const btnSubmit = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(btnSubmit.disabled).toBeTrue();
 
@@ -154,6 +176,8 @@ describe('RevisionDecisionModalComponent (CULM-001 C.1 §4.4, §4.8)', () => {
       component.motivo.set('Supera el limite.');
 
       expect(radios()).toEqual(['PROPONER']);
+      expect(component.decisionActiva()).toBeNull();
+      component.decision.set('PROPONER');
       expect(component.decisionActiva()).toBe('PROPONER');
       component.onSubmit();
       expect(component.requiereConfirmacion()).toBeTrue();
@@ -162,13 +186,13 @@ describe('RevisionDecisionModalComponent (CULM-001 C.1 §4.4, §4.8)', () => {
       expect(serviceMock.decidir).toHaveBeenCalledWith('rev-5', { decision: 'PROPONER', motivo: 'Supera el limite.' });
     });
 
-    it('una eleccion que el backend ya no permite cae en la primera accion permitida', () => {
+    it('una eleccion que el backend ya no permite se descarta y no cae en otra accion (H-20)', () => {
       abrirCon({ id: 'rev-6', accionesPermitidas: ['MANTENER', 'PROPONER'] });
       component.decision.set('PROPONER');
       expect(component.decisionActiva()).toBe('PROPONER');
 
       abrirCon({ id: 'rev-6', accionesPermitidas: ['MANTENER'] });
-      expect(component.decisionActiva()).toBe('MANTENER');
+      expect(component.decisionActiva()).toBeNull();
     });
 
     it('ignora codigos desconocidos del backend (no hay etiqueta ni se puede enviar una accion que la vista no entiende)', () => {

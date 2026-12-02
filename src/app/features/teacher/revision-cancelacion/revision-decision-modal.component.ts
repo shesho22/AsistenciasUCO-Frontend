@@ -164,7 +164,7 @@ export class RevisionDecisionModalComponent {
   decisionRegistrada = output<void>();
   closed = output<void>();
 
-  /** Opcion elegida por el docente; `null` = ninguna todavia (vale la primera que el backend permite, ver `decisionActiva`). */
+  /** Opcion elegida por el docente; `null` = ninguna todavia; el envio queda bloqueado hasta elegir (ver `decisionActiva`). */
   decision = signal<string | null>(null);
   motivo = signal<string>('');
   requiereConfirmacion = signal<boolean>(false);
@@ -201,15 +201,14 @@ export class RevisionDecisionModalComponent {
   sinAcciones = computed(() => this.opciones().length === 0);
   mensajeSinAcciones = computed(() => mensajeUi('UI_TEACHER_REVISION_DECISION_MODAL_001'));
 
-  /** La opcion elegida si el backend la permite; si no, la primera permitida; `null` si no hay ninguna. */
+  /** La opcion elegida por el docente si el backend aun la permite; `null` si no eligio ninguna (H-20: nunca se preselecciona). */
   decisionActiva = computed<string | null>(() => {
-    const opciones = this.opciones();
     const elegida = this.decision();
-    return opciones.some((opcion) => opcion.valor === elegida) ? elegida : (opciones[0]?.valor ?? null);
+    return this.opciones().some((opcion) => opcion.valor === elegida) ? elegida : null;
   });
 
   isSubmitDisabled = computed(() => {
-    return this.enviando() || this.sinAcciones() || this.motivo().trim().length === 0;
+    return this.enviando() || this.sinAcciones() || this.decisionActiva() === null || this.motivo().trim().length === 0;
   });
 
   onMotivoInput(event: Event): void {

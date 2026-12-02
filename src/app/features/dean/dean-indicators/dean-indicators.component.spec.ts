@@ -61,11 +61,48 @@ describe('DeanIndicatorsComponent', () => {
     expect(component.formatoPorcentaje(33.33)).toBe('33.33%');
   });
 
-  it('T-FE-06 un error al cargar muestra el mensaje del backend', () => {
+  const alerta = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="error-carga"]') as HTMLElement | null;
+  const reintentar = () => alerta()?.querySelector('button') as HTMLButtonElement | null;
+  const peticion = () => http.expectOne((r) => r.url === `${base}/indicadores`);
+
+  it('H-43 mientras carga muestra un indicador y no las cifras anteriores ni ceros', () => {
+    component.cargar();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="indicadores-cargando"]')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-kpi-card')).toBeNull();
+
+    peticion().flush({ exitoso: true, datos: kpis });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="indicadores-cargando"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-kpi-card')).not.toBeNull();
+  });
+
+  it('H-43 un 500 muestra una alerta con reintento (no una pantalla en blanco) y el reintento recupera las cifras', () => {
+    component.cargar();
+    peticion().flush({ exitoso: false }, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(alerta()).not.toBeNull();
+    expect(alerta()!.getAttribute('role')).toBe('alert');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-kpi-card')).toBeNull();
+
+    reintentar()!.click();
+    peticion().flush({ exitoso: true, datos: kpis });
+    fixture.detectChanges();
+    expect(alerta()).toBeNull();
+    expect(texto()).toContain('82.86%');
+  });
+
+  it('H-43 un 403 genérico se anuncia como sin autorización, sin reintento y sin toast duplicado', () => {
     spyOn(toast, 'error');
     component.cargar();
-    http.expectOne((r) => r.url === `${base}/indicadores`).flush({ message: 'No tiene una facultad a su cargo.' }, { status: 403, statusText: 'Forbidden' });
-    expect(toast.error).toHaveBeenCalledTimes(1);
+    peticion().flush({ message: 'No tiene una facultad a su cargo.' }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+
+    expect(alerta()?.textContent).toContain('Sin autorización');
+    expect(reintentar()).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('HU178: KPI_003 (decano sin facultad) muestra el aviso informativo y no un toast de error', () => {
