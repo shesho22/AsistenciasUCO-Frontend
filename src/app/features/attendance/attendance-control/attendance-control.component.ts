@@ -126,7 +126,7 @@ type StudentEnrollmentField =
         (markAllAbsent)="markAllAbsent()"
         (openEnrollment)="openStudentRegistration()"
         (openNewSession)="openNewSessionModal()"
-        (openProjection)="abrirSelectorModo()"
+        (openProjection)="proyectarDesdeCabecera()"
         [exportingExcel]="descargandoPlanilla()"
         (exportExcel)="descargarPlanillaExcel()"
         (courseChange)="seleccionarCurso($event)"
@@ -255,6 +255,16 @@ type StudentEnrollmentField =
           }
         }
       }
+      @if (confirmandoProyeccion() && tomaAbierta(); as abierta) {
+        <div data-testid="proyeccion-confirmar-dialogo">
+          <app-toma-cierre-dialog
+            modo="nueva"
+            [numeroToma]="abierta.numero"
+            (confirmar)="confirmarProyeccion()"
+            (cancelar)="cancelarProyeccion()"
+          />
+        </div>
+      }
       @defer (when cierrePendiente()) {
         @if (cierrePendiente() && tomaAbierta(); as abierta) {
           <app-toma-cierre-dialog
@@ -376,6 +386,8 @@ export class AttendanceControlComponent {
   abriendoToma = signal<boolean>(false);
   modoSelectorAbierto = signal<boolean>(false);
   cierrePendiente = signal<boolean>(false);
+  /** H-11: "Proyectar QR" con una toma abierta que no es QR cerraría esa toma; se pide confirmación antes de ofrecer el modo. */
+  confirmandoProyeccion = signal<boolean>(false);
   tomaProyectada = signal<TomaAsistencia | null>(null);
   qrActual = signal<QrToma | null>(null);
 
@@ -490,6 +502,31 @@ export class AttendanceControlComponent {
   abrirSelectorModo(): void {
     if (!this.selectedSessionId()) return;
     this.modoSelectorAbierto.set(true);
+  }
+
+  /**
+   * H-11: "Proyectar QR" de la cabecera. Con una toma QR abierta reutiliza su código (no cierra ni crea tomas); con otra toma
+   * abierta pide confirmación porque el servidor la cerraría al abrir la nueva; sin toma abierta ofrece el selector de modo.
+   */
+  proyectarDesdeCabecera(): void {
+    if (!this.selectedSessionId()) return;
+    const abierta = this.tomaAbierta();
+    if (abierta?.modo === 'QR') {
+      this.proyectarQr(abierta);
+    } else if (abierta) {
+      this.confirmandoProyeccion.set(true);
+    } else {
+      this.abrirSelectorModo();
+    }
+  }
+
+  confirmarProyeccion(): void {
+    this.confirmandoProyeccion.set(false);
+    this.abrirSelectorModo();
+  }
+
+  cancelarProyeccion(): void {
+    this.confirmandoProyeccion.set(false);
   }
 
   onModoElegido(modo: ModoToma): void {

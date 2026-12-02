@@ -16,6 +16,8 @@ export interface IndicadoresAsistenciaResponse {
   codigoPermanencia: CodigoPermanencia | null;
   umbralAdvertencia: number;
   umbralPerdida: number;
+  /** E2E H-16: horas de las sesiones no canceladas del periodo (dictadas o por dictar), la base del porcentaje; ausente si el backend no la entrega. */
+  horasPeriodo?: number | null;
 }
 
 export interface ResumenAsistenciaEstudiante extends IndicadoresAsistenciaResponse {

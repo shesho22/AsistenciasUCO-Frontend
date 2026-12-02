@@ -102,6 +102,9 @@ type EstadoFiltro = 'TODOS' | EstadoSolicitudRevision;
               @for (reclamo of reclamos(); track reclamo.id) {
                 <tr class="align-top" [attr.data-testid]="'reclamo-fila-' + reclamo.id">
                   <td class="md:min-w-[11rem]" data-label="Materia">
+                    @if (reclamo.folio) {
+                      <span class="block text-xs font-mono font-bold text-warm-700" data-testid="reclamo-folio">{{ reclamo.folio }}</span>
+                    }
                     <span class="block font-semibold text-warm-900">{{ reclamo.materiaNombre }}</span>
                     <span class="block text-xs text-warm-600">{{ reclamo.materiaCodigo }} · {{ reclamo.grupo }}</span>
                   </td>
@@ -133,6 +136,9 @@ type EstadoFiltro = 'TODOS' | EstadoSolicitudRevision;
                         <span class="block text-xs font-bold uppercase tracking-wider text-warm-700">Respuesta del docente</span>
                         <p class="text-sm text-warm-800">{{ reclamo.justificacionRespuesta }}</p>
                       </div>
+                    }
+                    @if (reclamo.estadoSolicitud === 'RECHAZADA') {
+                      <p role="note" class="text-xs text-warm-700 bg-warm-50 border border-warm-200 rounded-lg px-2.5 py-1.5" data-testid="reclamo-decision-definitiva">{{ textos.decisionDefinitiva }}</p>
                     }
                   </td>
                   <td class="md:min-w-[12rem]" data-label="Soportes">
@@ -212,6 +218,7 @@ export class StudentClaimsComponent implements OnInit, OnDestroy {
     tituloRetiro: mensajeUi('UI_STUDENT_CLAIMS_003'),
     mensajeRetiro: mensajeUi('UI_STUDENT_CLAIMS_004'),
     confirmarRetiro: mensajeUi('UI_STUDENT_CLAIMS_005'),
+    decisionDefinitiva: mensajeUi('UI_STUDENT_CLAIMS_006'),
   };
 
   /** "Toma N · HH:mm" cuando el reclamo es de una toma; `null` si es de la sesión. */

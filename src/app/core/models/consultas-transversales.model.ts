@@ -74,6 +74,8 @@ export interface EstudianteInstitucionItem {
   apellidos?: string | null;
   /** Código corto del tipo de documento (CC, TI...); ausente si el backend no lo entrega. */
   tipoIdentificacion?: string | null;
+  /** E2E H-30: `false` = la cuenta tiene el correo sin verificar; nulo o ausente = el backend no lo informa. */
+  correoConfirmado?: boolean | null;
 }
 
 export interface ResumenAsistencia {

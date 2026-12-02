@@ -220,7 +220,7 @@ interface BarraHoras {
                           <span class="font-bold text-warm-900" data-testid="porcentaje-inasistencia">{{ ind.porcentajeInasistencia }}% de inasistencia</span>
                           <app-attendance-status-badge [codigoPermanencia]="ind.codigoPermanencia" />
                         </span>
-                        <span class="block text-xs text-warm-600">{{ ind.horasFalta | horasMinutos }} de falta de {{ ind.horasDictadas | horasMinutos }} dictadas</span>
+                        <span class="block text-xs text-warm-600">{{ ind.horasFalta | horasMinutos }} de falta de @if (materia.horasProgramadas) {{{ materia.horasProgramadas | horasMinutos }} programadas} @else {{{ ind.horasDictadas | horasMinutos }} dictadas}</span>
                         <span class="block text-xs text-warm-500">Advertencia desde {{ ind.umbralAdvertencia }}% · pérdida desde {{ ind.umbralPerdida }}%</span>
                       } @else {
                         <span class="text-xs text-warm-500" data-testid="asistencia-no-disponible">
