@@ -72,6 +72,8 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
               <p class="text-xs font-semibold text-primary-800 truncate mt-0.5" [title]="pc.materia">{{ pc.materia }}</p>
               <span class="text-[11px] text-warm-500 font-medium block truncate mt-0.5">{{ pc.tiempoDetalleBadge }}</span>
             </div>
+          } @else if (proximaClaseCargando()) {
+            <p class="text-sm font-semibold text-warm-500 mt-2" data-testid="proxima-clase-cargando" aria-busy="true">Cargando…</p>
           } @else {
             <div>
               <p class="text-sm font-semibold text-warm-500 mt-2">Sin clases próximas</p>
@@ -224,6 +226,8 @@ export class OverviewTeacherComponent {
   totalStudentsCount = input<number | null>(null);
   pendingClaimsCount = input<number | null>(0);
   proximaClase = input<ProximaClaseInfo | null>(null);
+  /** H-76: el horario aún no responde; "Próxima clase" dice "Cargando…" en vez de "Sin clases próximas". */
+  proximaClaseCargando = input<boolean>(false);
   isLoading = input<boolean>(false);
 
   /** Paginacion en el cliente de la tabla de asignaturas (15 por defecto, 15/30/50). */

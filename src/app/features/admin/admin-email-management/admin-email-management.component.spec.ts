@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 import {
   AdminEmailManagementComponent,
@@ -180,6 +180,22 @@ describe('AdminEmailManagementComponent', () => {
     expect(notificationServiceSpy.consultarCola).toHaveBeenCalled();
     expect(component.plantillas()).toHaveSize(2);
     expect(component.selectedTipo()).toBe('VERIFICACION_CORREO');
+  });
+
+  it('H-76: mientras las plantillas no llegan no muestra "(0)" ni "0 tipos"; al llegar muestra el total', () => {
+    const respuesta = new Subject<typeof mockPlantillas>();
+    notificationServiceSpy.listarPlantillas.and.returnValue(respuesta);
+    const nuevo = TestBed.createComponent(AdminEmailManagementComponent);
+    nuevo.detectChanges();
+    const el = nuevo.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('(0)');
+    expect(el.textContent).not.toContain('0 tipos');
+    expect(el.querySelector('[data-testid="plantillas-total"]')?.textContent).toContain('Cargando…');
+
+    respuesta.next(mockPlantillas);
+    nuevo.detectChanges();
+    expect(el.textContent).toContain('Plantillas y Mensajes Automáticos (2)');
+    expect(el.querySelector('[data-testid="plantillas-total"]')?.textContent).toContain('2 tipos');
   });
 
   describe('Tab 1: Gestión de Plantillas', () => {
