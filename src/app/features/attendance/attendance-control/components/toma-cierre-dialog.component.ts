@@ -55,7 +55,7 @@ export class TomaCierreDialogComponent {
   protected readonly mensaje = computed(() => {
     const n = this.numeroToma();
     if (this.modo() === 'cierre') {
-      return 'Al cerrar la toma, quienes no estén marcados quedan ausentes. Podrás corregirla mientras la sesión siga abierta.';
+      return 'Al cerrar la toma, quienes no estén marcados quedan con falta. Podrás corregirla mientras la sesión siga abierta.';
     }
     if (this.sinGuardar()) {
       return `La toma ${n} tiene cambios sin guardar. Guárdalos o descártalos antes de abrir una nueva toma.`;

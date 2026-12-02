@@ -551,5 +551,30 @@ describe('CoordinatorStudyPlanMeshPageComponent', () => {
       fixture.detectChanges();
       expect(component.listado.error()).not.toBeNull();
     });
+
+    it('si la malla del plan ajeno responde 404 muestra el mensaje del backend, no "Inténtalo de nuevo"', () => {
+      fixture.componentRef.setInput('planId', 'plan-de-otro-programa');
+      fixture.detectChanges();
+      component.cargarAsignaturas('plan-de-otro-programa');
+      const reqs = http.match(porUrl(`${environment.apiUrl}/coordinador/planes-estudio/plan-de-otro-programa/asignaturas`));
+      reqs.forEach((r) =>
+        r.flush(
+          {
+            timestamp: '2026-12-02T00:48:59Z',
+            status: 404,
+            error: 'Not Found',
+            code: 'RESOURCE_NOT_FOUND',
+            message: 'El recurso solicitado no existe.',
+            path: '/api/v1/coordinador/planes-estudio/plan-de-otro-programa/asignaturas',
+            correlationId: null,
+          },
+          { status: 404, statusText: 'Not Found' }
+        )
+      );
+      fixture.detectChanges();
+      const aviso = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="plan-no-disponible"]')?.textContent ?? '';
+      expect(aviso).toContain('El recurso solicitado no existe.');
+      expect(aviso).not.toContain('Inténtalo de nuevo');
+    });
   });
 });

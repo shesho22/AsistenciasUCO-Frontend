@@ -61,4 +61,24 @@ describe('classifyLoadError', () => {
     }
     expect(classifyLoadError(http(403, envelope('FORBIDDEN'))).kind).toBe('AUTORIZACION');
   });
+
+  describe('H-58: un recurso inexistente (404) no es un fallo de servidor', () => {
+    it('con envelope RESOURCE_NOT_FOUND muestra el mensaje del backend', () => {
+      const cuerpo = { ...envelope('RESOURCE_NOT_FOUND'), status: 404, message: 'El recurso solicitado no existe.' };
+      const estado = classifyLoadError(http(404, cuerpo));
+      expect(estado.kind).toBe('NO_ENCONTRADO');
+      expect(estado.titulo).toBe('No encontrado');
+      expect(estado.mensaje).toBe('El recurso solicitado no existe.');
+      expect(estado.mensaje).not.toContain('Inténtalo de nuevo');
+    });
+
+    it('sin envelope (solo status 404) también es NO_ENCONTRADO, con un texto que no invita a reintentar', () => {
+      const estado = classifyLoadError(http(404));
+      expect(estado.kind).toBe('NO_ENCONTRADO');
+      expect(estado.mensaje).not.toContain('Inténtalo de nuevo en unos minutos');
+      const sinHttp = classifyLoadError({ status: 404 });
+      expect(sinHttp.kind).toBe('NO_ENCONTRADO');
+      expect(sinHttp.mensaje).toBe('La información solicitada no existe o no pertenece a su ámbito.');
+    });
+  });
 });

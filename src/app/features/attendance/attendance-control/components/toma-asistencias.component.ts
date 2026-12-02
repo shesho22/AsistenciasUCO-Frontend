@@ -100,8 +100,8 @@ const OPCIONES_ESTADO: readonly EstadoRegistroToma[] = ['AN', 'SJC', 'EX'];
           <p class="text-xs text-warm-600">
             <span data-testid="toma-punto-control">Punto de control: {{ horaPuntoControl() }}</span> ·
             {{ toma().minutosTramoAnterior }} min antes · {{ toma().minutosTramoSiguiente }} min después ·
-            {{ toma().totalPresentes }} presentes · {{ toma().totalAusentes }} ausentes ·
-            {{ toma().totalExcusas }} excusas
+            Presentes: {{ toma().totalPresentes }} · Faltas: {{ toma().totalAusentes }} ·
+            Excusas: {{ toma().totalExcusas }}
           </p>
         </div>
       </div>

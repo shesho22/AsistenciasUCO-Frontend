@@ -188,7 +188,7 @@ export class AttendanceControlHeaderComponent {
 
   /** Acciones secundarias de la sesion: el marcado masivo "ausentes" es destructivo y la proyeccion es ocasional. */
   protected accionesSesion = computed<ActionMenuItem[]>(() => [
-    { id: 'ausentes', label: 'Todos ausentes', danger: true, disabled: this.bulkDisabled() },
+    { id: 'ausentes', label: 'Todos con falta', danger: true, disabled: this.bulkDisabled() },
     { id: 'proyectar', label: 'Proyectar QR', disabled: this.proyeccionDeshabilitada() },
   ]);
 
