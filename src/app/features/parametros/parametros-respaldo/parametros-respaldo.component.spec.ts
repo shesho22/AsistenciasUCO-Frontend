@@ -346,4 +346,41 @@ describe('ParametrosRespaldoComponent', () => {
       expect(admin.consultarCambiosParametro).not.toHaveBeenCalled();
     });
   });
+
+  describe('H-35 solo lectura con el Catálogo de Parámetros', () => {
+    const cargarCon = (filasParam: ParametroAdminDto[]): void => {
+      admin.cargarParametros.and.returnValue(of(pagina(filasParam)));
+      component.cargar();
+      fixture.detectChanges();
+    };
+
+    it('con alguna fila editable conserva el texto de edición, el filtro y el botón Editar', () => {
+      expect(q('[data-testid="respaldo-descripcion"]')!.textContent).toContain('Consulta y edición directa');
+      expect(q('[data-testid="filtro-editables"]')).not.toBeNull();
+      expect(el().querySelectorAll('[data-testid="btn-editar"]').length).toBe(1);
+    });
+
+    it('sin filas editables indica que los cambios se hacen en el Catálogo, oculta "Solo editables" y "Editar"', () => {
+      cargarCon([param(1, { esEditable: false }), param(2, { esEditable: false })]);
+      const texto = q('[data-testid="respaldo-descripcion"]')!.textContent!.replace(/\s+/g, ' ');
+      expect(texto).toContain('Consulta de los parámetros mientras el Catálogo de Parámetros no está disponible.');
+      expect(texto).toContain('Los cambios se hacen en el Catálogo de Parámetros.');
+      expect(texto).not.toContain('edición directa');
+      expect(q('[data-testid="filtro-editables"]')).toBeNull();
+      expect(el().querySelectorAll('[data-testid="btn-editar"]').length).toBe(0);
+      expect(el().querySelectorAll('[data-testid="btn-historial"]').length).toBe(2);
+    });
+
+    it('una página vacía no se toma como solo lectura (el filtro sigue disponible)', () => {
+      cargarCon([]);
+      expect(component.soloLectura()).toBeFalse();
+      expect(q('[data-testid="filtro-editables"]')).not.toBeNull();
+    });
+
+    it('si "Solo editables" está marcado el filtro permanece visible para poder desmarcarlo', () => {
+      component.soloEditables.set(true);
+      cargarCon([param(1, { esEditable: false })]);
+      expect(q('[data-testid="filtro-editables"]')).not.toBeNull();
+    });
+  });
 });
