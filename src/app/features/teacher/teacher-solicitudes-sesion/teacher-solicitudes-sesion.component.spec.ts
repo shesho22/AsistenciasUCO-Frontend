@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TeacherSolicitudesSesionComponent } from './teacher-solicitudes-sesion.component';
@@ -6,6 +7,8 @@ import { ToastService } from '../../../shared/components/toast/toast.component';
 import { SolicitudSesionItem } from '../../../core/models/coordinador-solicitud-sesion.model';
 import { environment } from '../../../../environments/environment';
 import { paginaApi } from '../../../core/testing/pagina-api';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { RealtimeEvent } from '../../../core/realtime/model/realtime-event.model';
 
 describe('TeacherSolicitudesSesionComponent (ATA D6)', () => {
   const url = `${environment.apiUrl}/docente/sesiones/solicitudes`;
@@ -146,4 +149,44 @@ describe('TeacherSolicitudesSesionComponent (ATA D6)', () => {
   it('presenta las horas en la zona efectiva', () => {
     expect(component.zona()).toBeTruthy();
   });
+});
+
+describe('TeacherSolicitudesSesionComponent: tiempo real (H-39)', () => {
+  const url = `${environment.apiUrl}/docente/sesiones/solicitudes`;
+  let eventos: Subject<RealtimeEvent>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    eventos = new Subject<RealtimeEvent>();
+    TestBed.configureTestingModule({
+      imports: [TeacherSolicitudesSesionComponent],
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        { provide: RealtimeService, useValue: { allEvents: () => eventos.asObservable() } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  const evento = (type: string): RealtimeEvent => ({ eventId: type, type, occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} } as unknown as RealtimeEvent);
+
+  it('recarga la página vigente del servidor al aprobar o rechazar una solicitud, sin recargar la pantalla', fakeAsync(() => {
+    const fixture = TestBed.createComponent(TeacherSolicitudesSesionComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.method === 'GET' && r.url === url).flush(paginaApi([], 1, 20, 0));
+    fixture.componentInstance.pagina.set(2);
+
+    eventos.next(evento('OTRO_EVENTO'));
+    tick(500);
+    http.expectNone((r) => r.url === url);
+
+    eventos.next(evento('SESION_MANUAL_CREADA'));
+    tick(500);
+    const req = http.expectOne((r) => r.method === 'GET' && r.url === url);
+    expect(req.request.params.get('pagina')).toBe('2');
+    req.flush(paginaApi([], 2, 20, 0));
+  }));
 });

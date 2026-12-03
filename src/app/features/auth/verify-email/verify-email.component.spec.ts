@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, map, of, throwError } from 'rxjs';
 import { VerifyEmailComponent } from './verify-email.component';
-import { EmailVerificationService } from '../../../core/services/email-verification.service';
+import { EmailVerificationResultDto, EmailVerificationService } from '../../../core/services/email-verification.service';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
 
 describe('VerifyEmailComponent (IDENT-001)', () => {
@@ -15,11 +15,13 @@ describe('VerifyEmailComponent (IDENT-001)', () => {
 
   function crear(
     fragment: string | null,
-    respuesta: Observable<string>,
+    respuesta: Observable<string | EmailVerificationResultDto>,
     data: Record<string, unknown> = {},
     estadoEnlace: Observable<boolean> = of(true)
   ): void {
-    verifyEmail = jasmine.createSpy('verifyEmail').and.returnValue(respuesta);
+    verifyEmail = jasmine.createSpy('verifyEmail').and.returnValue(
+      respuesta.pipe(map((r) => (typeof r === 'string' ? { mensaje: r } : r)))
+    );
     enlaceVigente = jasmine.createSpy('enlaceVigente').and.returnValue(estadoEnlace);
     TestBed.configureTestingModule({
       imports: [VerifyEmailComponent],
@@ -175,6 +177,34 @@ describe('VerifyEmailComponent (IDENT-001)', () => {
       expect(componente.state()).toBe('EXITO');
       expect(componente.password()).toBe('');
       expect(host().textContent).toContain('Su cuenta quedó activa. Ya puede iniciar sesión.');
+    });
+
+    it('H-55: con correoAcceso en la respuesta muestra "Inicia sesión con tu correo" y el correo como texto', () => {
+      crear(`token=${'E'.repeat(43)}`, of({ mensaje: 'Su cuenta quedó activa.', correoAcceso: '<b>ana@uco.edu.co</b>' }), { modo: 'ACTIVACION' });
+      const componente = fixture.componentInstance;
+      componente.password.set('MiClaveSegura2026!');
+      componente.confirmPassword.set('MiClaveSegura2026!');
+
+      componente.activar();
+      fixture.detectChanges();
+
+      const aviso = host().querySelector('[data-testid="verify-correo-acceso"]') as HTMLElement;
+      expect(aviso.textContent).toContain('Inicia sesión con tu correo <b>ana@uco.edu.co</b>');
+      expect(aviso.querySelector('b')).toBeNull();
+    });
+
+    it('H-55: sin correoAcceso la página queda como antes, sin el aviso', () => {
+      crear(`token=${'E'.repeat(43)}`, of({ mensaje: 'Su cuenta quedó activa.' }), { modo: 'ACTIVACION' });
+      const componente = fixture.componentInstance;
+      componente.password.set('MiClaveSegura2026!');
+      componente.confirmPassword.set('MiClaveSegura2026!');
+
+      componente.activar();
+      fixture.detectChanges();
+
+      expect(componente.state()).toBe('EXITO');
+      expect(host().querySelector('[data-testid="verify-correo-acceso"]')).toBeNull();
+      expect(host().textContent).not.toContain('Inicia sesión con tu correo');
     });
 
     it('un error de política del backend deja el formulario abierto con su mensaje', () => {

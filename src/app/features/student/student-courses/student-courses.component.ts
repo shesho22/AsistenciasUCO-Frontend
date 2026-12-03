@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Subscription, finalize } from 'rxjs';
 
 import { ActivatedRoute, Router } from '@angular/router';
@@ -29,6 +29,7 @@ import {
 // Subcomponentes Desacoplados
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { onRealtimeReconnect } from '../../../core/realtime/realtime-reconnect-trigger';
+import { EVENTOS_RECLAMOS, EVENTOS_RETIRO_MATRICULA, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import {
   REALTIME_EVENT_TYPE,
   RealtimeEvent,
@@ -170,6 +171,7 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
   private readonly sessionTimeZone = inject(SessionTimeZoneService);
   private readonly realtime = inject(RealtimeService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
   private realtimeSub: Subscription | null = null;
 
   vistaActual = signal<VistaEstudiante>('LISTA');
@@ -252,6 +254,13 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
     this.cargarMaterias();
     this.cargarCategoriasJustificacion();
     this.cargarConfiguracionReclamos();
+    // H-39: por el canal del usuario, el retiro de una matrícula recarga «Mis materias» y el cambio de un reclamo recarga las
+    // sesiones del detalle abierto, que muestran su estado (SSE, sin polling).
+    recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_RETIRO_MATRICULA, () => this.cargarMaterias());
+    recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_RECLAMOS, () => {
+      const materia = this.selectedMateria();
+      if (materia && this.vistaActual() === 'DETALLE') this.recargarSesionesFrescas(materia);
+    });
 
     // HU176B & F-EST-012: el login devuelve aqui con `?matricula=<PIN>` o `?t=<TOKEN>`
     const paramToken = this.route.snapshot.queryParamMap.get('t');

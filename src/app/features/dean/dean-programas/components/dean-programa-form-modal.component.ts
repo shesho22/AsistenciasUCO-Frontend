@@ -3,8 +3,14 @@ import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../../../../shared/components/modal/modal.component';
 import { FormFieldComponent } from '../../../../shared/components/form-field/form-field.component';
 import { getSafeTextError } from '../../../../core/validation/form-fields.util';
+import { DatosPersona, CambioDatoPersona, CampoPersona, DatosPersonaComponent } from '../../../../shared/components/datos-persona/datos-persona.component';
+import { TipoIdentificacionItem } from '../../../../core/services/catalog.service';
+import { parseIdentificationNumber } from '../../../../core/validation/request-form-validation.util';
+import { getPersonNameError, getPersonNamesError, getStaffEmailError } from '../../../../core/validation/form-fields.util';
+import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import {
   CatalogoPrograma,
+  CoordinadorConProgramaPayload,
   CoordinadorOpcion,
   ProgramaAcademico,
   ProgramaPayload,
@@ -16,7 +22,7 @@ const NOMBRE_MAXIMO = 50;
 @Component({
     selector: 'app-dean-programa-form-modal',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, ModalComponent, FormFieldComponent],
+    imports: [FormsModule, ModalComponent, FormFieldComponent, DatosPersonaComponent],
     template: `
     <app-modal [isOpen]="true" [title]="esEdicion() ? 'Editar programa académico' : 'Nuevo programa académico'" (closed)="cancelar()">
       <form class="space-y-4" (ngSubmit)="enviar()">
@@ -40,14 +46,28 @@ const NOMBRE_MAXIMO = 50;
           </select>
         </app-form-field>
 
-        <app-form-field label="Coordinador" [required]="true" [errorMessage]="errorCoordinador()">
-          <select name="coordinador" [ngModel]="idCoordinador()" (ngModelChange)="idCoordinador.set($event)" class="w-full px-3 py-2 bg-white border border-warm-200 rounded-xl text-sm">
-            <option value="">{{ opcionesCoordinador().length === 0 ? '-- No hay coordinadores disponibles --' : '-- Selecciona un coordinador --' }}</option>
-            @for (c of opcionesCoordinador(); track c.id) {
-              <option [value]="c.id">{{ c.nombre }}</option>
-            }
-          </select>
-        </app-form-field>
+        @if (sinCoordinadoresLibres()) {
+          <fieldset class="space-y-3 p-3 rounded-2xl border border-warm-200 bg-warm-50/60" data-testid="coordinador-nuevo">
+            <legend class="px-2 text-sm font-bold text-warm-800">Coordinador del programa</legend>
+            <p class="text-xs text-warm-600">{{ avisoSinCoordinadores() }}</p>
+            <app-datos-persona
+              [datos]="persona()"
+              [tiposIdentificacion]="tiposIdentificacion()"
+              [errores]="erroresPersona()"
+              placeholderCorreo="coordinador.programa@uco.edu.co"
+              (cambio)="alCambiarDato($event)"
+            />
+          </fieldset>
+        } @else {
+          <app-form-field label="Coordinador" [required]="true" [errorMessage]="errorCoordinador()">
+            <select name="coordinador" [ngModel]="idCoordinador()" (ngModelChange)="idCoordinador.set($event)" class="w-full px-3 py-2 bg-white border border-warm-200 rounded-xl text-sm">
+              <option value="">{{ opcionesCoordinador().length === 0 ? '-- No hay coordinadores disponibles --' : '-- Selecciona un coordinador --' }}</option>
+              @for (c of opcionesCoordinador(); track c.id) {
+                <option [value]="c.id">{{ c.nombre }}</option>
+              }
+            </select>
+          </app-form-field>
+        }
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <app-form-field label="Modalidad">
@@ -90,10 +110,15 @@ export class DeanProgramaFormModalComponent implements OnInit {
   readonly tiposPrograma = input<CatalogoPrograma[]>([]);
   readonly modalidades = input<CatalogoPrograma[]>([]);
   readonly jornadas = input<CatalogoPrograma[]>([]);
+  /** H-63: catalogo y dominio para registrar al coordinador cuando la facultad no tiene ninguno libre. */
+  readonly tiposIdentificacion = input<readonly TipoIdentificacionItem[]>([]);
+  readonly dominioCorreo = input<string | null>(null);
   readonly error = input<string>('');
   readonly guardando = input<boolean>(false);
 
   readonly guardar = output<ProgramaPayload>();
+  /** H-63: alta combinada (coordinador nuevo + programa nuevo) cuando no hay coordinadores libres. */
+  readonly guardarConCoordinador = output<CoordinadorConProgramaPayload>();
   readonly cerrar = output<void>();
 
   readonly nombre = signal('');
@@ -103,6 +128,20 @@ export class DeanProgramaFormModalComponent implements OnInit {
   readonly idJornada = signal('');
 
   readonly esEdicion = computed(() => this.programa() !== null);
+  readonly avisoSinCoordinadores = computed(() => mensajeUi('UI_DEAN_PROGRAMAS_GESTION_004'));
+
+  /** H-63: en el alta, sin coordinadores libres el formulario pide los datos del coordinador en lugar del selector. */
+  readonly sinCoordinadoresLibres = computed(() => !this.esEdicion() && this.opcionesCoordinador().length === 0);
+
+  private readonly datosIngresados = signal<DatosPersona>({
+    tipoIdentificacionId: '',
+    numeroIdentificacion: '',
+    primerNombre: '',
+    segundoNombre: '',
+    primerApellido: '',
+    segundoApellido: '',
+    correo: '',
+  });
 
   /** En edición el coordinador actual sigue siendo elegible aunque ya no figure como disponible. */
   readonly opcionesCoordinador = computed<CoordinadorOpcion[]>(() => {
@@ -121,9 +160,62 @@ export class DeanProgramaFormModalComponent implements OnInit {
       nombre.length <= NOMBRE_MAXIMO &&
       getSafeTextError(nombre, 'Nombre del programa', { maxLength: NOMBRE_MAXIMO }) === null &&
       !!this.idTipoPrograma() &&
-      !!this.idCoordinador()
+      (this.sinCoordinadoresLibres() ? this.personaValida() : !!this.idCoordinador())
     );
   });
+
+  /** Datos del coordinador; sin tipo de documento elegido se toma el primero del catalogo (el que muestra el selector). */
+  readonly persona = computed<DatosPersona>(() => {
+    const p = this.datosIngresados();
+    return p.tipoIdentificacionId ? p : { ...p, tipoIdentificacionId: this.tiposIdentificacion()[0]?.id ?? '' };
+  });
+
+  /** Mismas reglas del alta de coordinador (el backend sigue siendo la autoridad). */
+  private personaValida(): boolean {
+    const p = this.persona();
+    return (
+      !!p.tipoIdentificacionId &&
+      parseIdentificationNumber(p.numeroIdentificacion).valid &&
+      !!p.primerNombre.trim() &&
+      !!p.primerApellido.trim() &&
+      getPersonNamesError(p) === null &&
+      getStaffEmailError(p.correo, this.dominioCorreo()) === null
+    );
+  }
+
+  /** Mensaje bajo el campo de la persona; los obligatorios solo tras intentar guardar. */
+  errorPersona(campo: CampoPersona): string {
+    const p = this.persona();
+    const vacio = (v: string) => !v.trim();
+    switch (campo) {
+      case 'primerNombre':
+        return vacio(p.primerNombre) ? (this.intentado() ? 'El primer nombre es obligatorio.' : '') : getPersonNameError(p.primerNombre, 'Primer Nombre') ?? '';
+      case 'segundoNombre':
+        return getPersonNameError(p.segundoNombre, 'Segundo Nombre') ?? '';
+      case 'primerApellido':
+        return vacio(p.primerApellido) ? (this.intentado() ? 'El primer apellido es obligatorio.' : '') : getPersonNameError(p.primerApellido, 'Primer Apellido') ?? '';
+      case 'segundoApellido':
+        return getPersonNameError(p.segundoApellido, 'Segundo Apellido') ?? '';
+      case 'tipoIdentificacionId':
+        return this.intentado() && vacio(p.tipoIdentificacionId) ? 'Seleccione el tipo de documento.' : '';
+      case 'numeroIdentificacion': {
+        if (!this.intentado()) return '';
+        const r = parseIdentificationNumber(p.numeroIdentificacion);
+        return r.valid ? '' : r.error;
+      }
+      case 'correo':
+        return this.intentado() ? getStaffEmailError(p.correo, this.dominioCorreo()) ?? '' : '';
+    }
+  }
+
+  readonly erroresPersona = computed<Partial<Record<CampoPersona, string>>>(() => {
+    const campos: CampoPersona[] = ['tipoIdentificacionId', 'numeroIdentificacion', 'primerNombre', 'segundoNombre', 'primerApellido', 'segundoApellido', 'correo'];
+    return Object.fromEntries(campos.map((c) => [c, this.errorPersona(c)]));
+  });
+
+  alCambiarDato(cambio: CambioDatoPersona): void {
+    this.datosIngresados.update((p) => ({ ...p, [cambio.campo]: cambio.valor }));
+  }
 
   /** Se activa al intentar guardar para mostrar bajo cada campo lo que falta (F-DEC-S03). */
   readonly intentado = signal(false);
@@ -155,12 +247,38 @@ export class DeanProgramaFormModalComponent implements OnInit {
     if (!this.valido()) {
       return;
     }
+    if (this.sinCoordinadoresLibres()) {
+      this.emitirConCoordinador();
+      return;
+    }
     this.guardar.emit({
       nombre: this.nombre().trim(),
       idTipoPrograma: this.idTipoPrograma(),
       idCoordinador: this.idCoordinador(),
       idModalidad: this.idModalidad() || null,
       idJornada: this.idJornada() || null,
+    });
+  }
+
+  private emitirConCoordinador(): void {
+    const p = this.persona();
+    const modalidad = this.idModalidad();
+    const jornada = this.idJornada();
+    this.guardarConCoordinador.emit({
+      tipoIdentificacionId: p.tipoIdentificacionId,
+      numeroIdentificacion: p.numeroIdentificacion.trim(),
+      primerNombre: p.primerNombre.trim(),
+      segundoNombre: p.segundoNombre.trim(),
+      primerApellido: p.primerApellido.trim(),
+      segundoApellido: p.segundoApellido.trim(),
+      correo: p.correo.trim(),
+      idPrograma: null,
+      programaNuevo: {
+        nombre: this.nombre().trim(),
+        idTipoPrograma: this.idTipoPrograma(),
+        ...(modalidad ? { idModalidad: modalidad } : {}),
+        ...(jornada ? { idJornada: jornada } : {}),
+      },
     });
   }
 

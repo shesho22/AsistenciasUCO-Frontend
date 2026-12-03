@@ -120,7 +120,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
         { provide: TomaAsistenciaService, useValue: tomaService },
         { provide: TeacherMatrizAsistenciaService, useValue: { consultarResumenSesiones: () => NEVER } },
         { provide: AsistenciaQrService, useValue: qrService },
-        { provide: RealtimeService, useValue: { startForGroup: () => undefined, listenType: () => NEVER, connectionState$: NEVER } },
+        { provide: RealtimeService, useValue: { startForGroup: () => undefined, listenType: () => NEVER, allEvents: () => NEVER, connectionState$: NEVER } },
         { provide: ATTENDANCE_NOW, useValue: () => nowMs },
       ],
     });

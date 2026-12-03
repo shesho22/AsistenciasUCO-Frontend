@@ -112,6 +112,22 @@ describe('TeacherGrupoHubComponent', () => {
     expect(retirar).toHaveBeenCalledWith(jasmine.objectContaining({ idEstudiante: 'est-1' }));
   });
 
+  it('H-25: la pestaña Matrícula, el encabezado y los cupos usan los activos del servidor aunque el padrón liste retirados', () => {
+    fixture.componentRef.setInput('selectedCourse', course);
+    fixture.componentRef.setInput('padronPagina', [{ idEstudiante: 'est-1', nombreCompleto: 'Ana Gómez', codigoEstado: 'A' }]);
+    fixture.componentRef.setInput('totalEstudiantes', 4);
+    fixture.componentRef.setInput('resumenSesiones', resumenSesiones({ estudiantesActivos: 3 }));
+    fixture.componentInstance.subPestanaHub.set('ESTUDIANTES');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="hub-tab-estudiantes"]')?.textContent?.replace(/\s+/g, ' ')).toContain('Matrícula 3');
+    expect(el.textContent).toContain('3 alumnos matriculados');
+    const padron = fixture.debugElement.query(By.directive(TeacherGrupoEstudiantesComponent)).componentInstance as TeacherGrupoEstudiantesComponent;
+    expect(padron.matriculadosActivos()).toBe(3);
+    expect(padron.totalEstudiantes()).toBe(4);
+  });
+
   it('CIERRE-W1A la pestaña Matrícula muestra la página y el total del servidor y reenvía página, tamaño y búsqueda', () => {
     const pagina = jasmine.createSpy('pagina');
     const tamano = jasmine.createSpy('tamano');

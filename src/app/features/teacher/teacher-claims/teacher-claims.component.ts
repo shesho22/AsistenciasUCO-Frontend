@@ -1,5 +1,5 @@
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { Component, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { ActivatedRoute } from '@angular/router';
 import { isUuid } from '../../../core/utils/uuid.util';
@@ -27,6 +27,8 @@ import { AvatarComponent } from '../../../shared/components/avatar/avatar.compon
 import { getApiErrorCode, getApiErrorMessage, getApiErrorResponse } from '../../../core/api/errors/api-error.util';
 import { etiquetaEstadoReclamo, etiquetaResultadoAprobacion, varianteEstadoReclamo } from '../../../core/utils/reclamo-estado.util';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { EVENTOS_RECLAMOS, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { CLAIM_RESPONSE_MAX, getClaimResponseError } from '../../../core/validation/form-fields.util';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -448,6 +450,8 @@ export class TeacherClaimsComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
   private readonly zona = inject(SessionTimeZoneService);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly realtime = inject(RealtimeService, { optional: true });
 
   vistaActual = signal<VistaDocenteReclamos>('BANDEJA');
   reclamos = signal<SolicitudRevisionItem[]>([]);
@@ -503,6 +507,11 @@ export class TeacherClaimsComponent implements OnInit, OnDestroy {
     });
     this.aplicarEnlace();
     this.cargarReclamos();
+    // H-39: un reclamo radicado, retirado o resuelto recarga la página vigente y el contador de pendientes (SSE, sin polling).
+    // Mientras se resuelve uno no se toca la lista: se recarga al volver a la bandeja.
+    recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_RECLAMOS, () => {
+      if (this.vistaActual() === 'BANDEJA') this.cargarReclamos();
+    });
   }
 
   /** Los accesos rápidos abren la bandeja ya acotada: `?estado=P|A|R` y `?grupo=<idGrupo>`; un valor desconocido se ignora. */

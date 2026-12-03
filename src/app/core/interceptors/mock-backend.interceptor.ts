@@ -739,6 +739,8 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
   // ================= COORDINADOR: GRUPOS, SESIONES Y ASISTENCIAS (HU064/HU060/HU061) =================
   if (url.endsWith('/coordinador/grupos') && method === 'GET') {
     const busqueda = (req.params.get('busqueda') ?? '').toLowerCase();
+    const idPeriodo = req.params.get('idPeriodo');
+    const caracter = req.params.get('codigoCaracter');
     const grupos = [
       {
         id: 'GRP-MOCK-1', codigo: 1, nombre: 'Grupo 1', idAsignatura: 'ASG-1', nombreAsignatura: 'Cálculo Diferencial',
@@ -746,8 +748,12 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
         inicioPeriodo: '2026-01-20', finPeriodo: '2026-06-05',
         franjas: [{ codigoDia: 'LU', nombreDia: 'Lunes', horaInicio: '07:00', horaFin: '09:00' }],
         idProgramaResponsable: 'PRG-MOCK-1', nombreProgramaResponsable: 'Ingeniería de Sistemas', esResponsable: true,
+        idPeriodoAcademico: 'PER-2026-2', nombrePeriodoAcademico: '2026-2', codigoCaracter: 'OBL',
       },
-    ].filter((g) => !busqueda || g.nombre.toLowerCase().includes(busqueda) || g.nombreAsignatura.toLowerCase().includes(busqueda) || String(g.codigo).includes(busqueda));
+    ]
+      .filter((g) => !busqueda || g.nombre.toLowerCase().includes(busqueda) || g.nombreAsignatura.toLowerCase().includes(busqueda) || String(g.codigo).includes(busqueda))
+      .filter((g) => !idPeriodo || g.idPeriodoAcademico === idPeriodo)
+      .filter((g) => !caracter || g.codigoCaracter === caracter);
     return of(okPagina(grupos, req)).pipe(delay(200));
   }
   // CIERRE-W2A: asignaturas del programa del coordinador, filtradas por busqueda y caracter (codigo) y paginadas como el SP

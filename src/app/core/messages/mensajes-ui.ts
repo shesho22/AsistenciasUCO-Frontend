@@ -129,6 +129,8 @@ export const MENSAJES_UI = {
   UI_DEAN_PROGRAMAS_GESTION_001: 'Programa actualizado.',
   UI_DEAN_PROGRAMAS_GESTION_002: 'Programa creado.',
   UI_DEAN_PROGRAMAS_GESTION_003: 'Estado del programa actualizado.',
+  UI_DEAN_PROGRAMAS_GESTION_004: 'Tu facultad no tiene coordinadores libres. Registra aquí al coordinador del nuevo programa.',
+  UI_DEAN_PROGRAMAS_GESTION_005: 'Coordinador y programa registrados.',
   // HU178: aviso para el decano que aún no tiene facultad asignada (estado informativo, no un error).
   UI_DEAN_SIN_FACULTAD_001: 'Aún no tiene una facultad asignada',
   UI_DEAN_SIN_FACULTAD_002: 'Solicítela al administrador. Cuando la tenga, aquí verá los datos de su facultad.',
@@ -196,6 +198,7 @@ export const MENSAJES_UI = {
   UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_001: '{nombre} fue retirado del grupo.',
   UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_002: 'El estudiante fue retirado del grupo.',
   UI_VERIFY_EMAIL_001: 'Este enlace ya se usó o venció. Pide a quien registró tu cuenta que te lo reenvíe.',
+  UI_VERIFY_EMAIL_002: 'Inicia sesión con tu correo {correo}.',
 } as const;
 
 export type CodigoMensajeUi = keyof typeof MENSAJES_UI;

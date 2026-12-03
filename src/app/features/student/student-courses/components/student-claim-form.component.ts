@@ -302,6 +302,9 @@ export class StudentClaimFormComponent {
 
   readonly soportesListos = computed(() => this.listaArchivos().filter((a) => !a.estado || a.estado === 'LISTO'));
 
+  /** H-15: un adjunto rechazado (contenido, virus o tamaño) bloquea la radicación hasta que se quite de la lista. */
+  readonly haySoporteRechazado = computed(() => this.listaArchivos().some((a) => a.estado === 'RECHAZADO'));
+
   readonly superaMaximoSoportes = computed(() => this.listaArchivos().length > this.maximoSoportes());
 
   readonly faltaSoporteObligatorio = computed(() => this.requiereSoporte() && this.soportesListos().length === 0);
@@ -310,6 +313,7 @@ export class StudentClaimFormComponent {
     if (!this.categoria() || !this.justificacion().trim()) return true;
     if (this.submitting() || this.haySubidaEnCurso()) return true;
     if (this.superaMaximoSoportes()) return true;
+    if (this.haySoporteRechazado()) return true;
     if (this.faltaSoporteObligatorio()) return true;
     return false;
   });

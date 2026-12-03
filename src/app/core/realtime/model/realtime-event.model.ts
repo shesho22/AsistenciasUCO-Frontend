@@ -40,6 +40,11 @@ export const REALTIME_EVENT_TYPE = {
   REVISION_CANCELACION_RESOLUCION: 'REVISION_CANCELACION_RESOLUCION',
   REVISION_CANCELACION_REASIGNADA: 'REVISION_CANCELACION_REASIGNADA',
   REVISION_CANCELACION_ESCALADA: 'REVISION_CANCELACION_ESCALADA',
+  // H-39 (contrato de eventos 1.1.0): reclamos de asistencia y retiro de matrícula; audiencia: el estudiante y el docente titular
+  RECLAMO_ASISTENCIA_RADICADO: 'RECLAMO_ASISTENCIA_RADICADO',
+  RECLAMO_ASISTENCIA_RETIRADO: 'RECLAMO_ASISTENCIA_RETIRADO',
+  RECLAMO_ASISTENCIA_RESUELTO: 'RECLAMO_ASISTENCIA_RESUELTO',
+  ESTUDIANTE_RETIRADO: 'ESTUDIANTE_RETIRADO',
 } as const;
 
 export type RealtimeEventType =
@@ -77,6 +82,29 @@ export interface SesionSolicitudCreadaRealtimePayload {
 
 /** ATA D6: mismo payload que `SESION_SOLICITUD_CREADA`. */
 export type SesionSolicitudRechazadaRealtimePayload = SesionSolicitudCreadaRealtimePayload;
+
+/** H-39: solo ids; el estudiante y el docente titular reciben estos eventos por su canal de usuario. */
+export interface ReclamoRadicadoRealtimePayload {
+  grupo: string;
+  sesion: string;
+}
+
+export interface ReclamoRetiradoRealtimePayload {
+  grupo: string;
+  reclamo: string;
+}
+
+export interface ReclamoResueltoRealtimePayload {
+  grupo: string;
+  reclamo: string;
+  /** Valores conocidos: 'APROBADA', 'RECHAZADA'. */
+  decision: string;
+}
+
+export interface EstudianteRetiradoRealtimePayload {
+  grupo: string;
+  estudiante: string;
+}
 
 export type {
   AsistenciaQrRegistradaPayload,

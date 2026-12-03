@@ -10,6 +10,10 @@ import {
   RevisionCancelacionDecididaRealtimePayload,
   RevisionCancelacionResueltaRealtimePayload,
   RevisionCancelacionReasignadaRealtimePayload,
+  ReclamoRadicadoRealtimePayload,
+  ReclamoRetiradoRealtimePayload,
+  ReclamoResueltoRealtimePayload,
+  EstudianteRetiradoRealtimePayload,
   isValidRealtimeEvent,
 } from './realtime-event.model';
 
@@ -160,5 +164,23 @@ describe('REALTIME_EVENT_TYPE (ATA D6)', () => {
 
     expect(REALTIME_EVENT_TYPE.SESION_SOLICITUD_RECHAZADA).toBe('SESION_SOLICITUD_RECHAZADA');
     expect(Object.keys(payload).sort()).toEqual(['docente', 'fechaHoraInicio', 'grupo', 'sesion']);
+  });
+});
+
+describe('REALTIME_EVENT_TYPE (H-39, contrato de eventos 1.1.0)', () => {
+  it('declara los eventos de reclamo y de retiro de matrícula con sus payloads tipados (solo ids)', () => {
+    const radicado: ReclamoRadicadoRealtimePayload = { grupo: 'grp-1', sesion: 'ses-1' };
+    const retirado: ReclamoRetiradoRealtimePayload = { grupo: 'grp-1', reclamo: 'rec-1' };
+    const resuelto: ReclamoResueltoRealtimePayload = { grupo: 'grp-1', reclamo: 'rec-1', decision: 'APROBADA' };
+    const retiro: EstudianteRetiradoRealtimePayload = { grupo: 'grp-1', estudiante: 'est-1' };
+
+    expect(REALTIME_EVENT_TYPE.RECLAMO_ASISTENCIA_RADICADO).toBe('RECLAMO_ASISTENCIA_RADICADO');
+    expect(REALTIME_EVENT_TYPE.RECLAMO_ASISTENCIA_RETIRADO).toBe('RECLAMO_ASISTENCIA_RETIRADO');
+    expect(REALTIME_EVENT_TYPE.RECLAMO_ASISTENCIA_RESUELTO).toBe('RECLAMO_ASISTENCIA_RESUELTO');
+    expect(REALTIME_EVENT_TYPE.ESTUDIANTE_RETIRADO).toBe('ESTUDIANTE_RETIRADO');
+    expect(Object.keys(radicado)).toEqual(['grupo', 'sesion']);
+    expect(Object.keys(retirado)).toEqual(['grupo', 'reclamo']);
+    expect(Object.keys(resuelto)).toEqual(['grupo', 'reclamo', 'decision']);
+    expect(Object.keys(retiro)).toEqual(['grupo', 'estudiante']);
   });
 });

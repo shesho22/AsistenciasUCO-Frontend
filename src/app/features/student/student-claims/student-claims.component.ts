@@ -1,5 +1,5 @@
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription, finalize } from 'rxjs';
 import { AttendanceClaimService } from '../../../core/services/attendance-claim.service';
@@ -15,6 +15,8 @@ import {
 import { getApiErrorMessage, getApiSuccessMessage } from '../../../core/api/errors/api-error.util';
 import { etiquetaEstadoReclamo, etiquetaResultadoAprobacion, varianteEstadoReclamo } from '../../../core/utils/reclamo-estado.util';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { EVENTOS_RECLAMOS, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
@@ -198,6 +200,8 @@ export class StudentClaimsComponent implements OnInit, OnDestroy {
   private readonly claimService = inject(AttendanceClaimService);
   private readonly toast = inject(ToastService);
   private readonly zona = inject(SessionTimeZoneService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly realtime = inject(RealtimeService, { optional: true });
   private listaSub?: Subscription;
 
   readonly reclamos = signal<SolicitudRevisionItem[]>([]);
@@ -235,6 +239,8 @@ export class StudentClaimsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.cargar();
+    // H-39: la resolución (o el cambio) de un reclamo recarga la página vigente (SSE, sin polling).
+    recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_RECLAMOS, () => this.cargar());
   }
 
   ngOnDestroy(): void {

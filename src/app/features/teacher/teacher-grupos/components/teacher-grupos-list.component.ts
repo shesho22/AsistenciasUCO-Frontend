@@ -162,8 +162,8 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
       } @else {
         <app-tabla-datos
           etiqueta="Mis grupos"
-          [columnas]="5"
-          anchoMinimo="54rem"
+          [columnas]="6"
+          anchoMinimo="58rem"
           [filasEsqueleto]="4"
           [cargando]="isLoading()"
           [paginada]="true"
@@ -177,6 +177,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
             <tr>
               <th scope="col">Asignatura</th>
               <th scope="col">Código y grupo</th>
+              <th scope="col">Período</th>
               <th scope="col">Horario</th>
               <th scope="col">Estudiantes</th>
               <th scope="col" class="text-right"><span class="sr-only">Acciones</span></th>
@@ -207,6 +208,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
                       <app-badge variant="neutral" size="sm">{{ course.section }}</app-badge>
                     </div>
                   </td>
+                  <td class="whitespace-nowrap text-xs text-warm-700 font-medium" data-testid="periodo-grupo">{{ course.nombrePeriodoAcademico || '—' }}</td>
                   <td class="text-xs text-warm-700 font-medium">{{ course.schedule || 'Sin horario asignado' }}</td>
                   <td class="whitespace-nowrap">
                     @if (course.enrolledStudentsCount === undefined) {

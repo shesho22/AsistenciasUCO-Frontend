@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { CoordinatorGroupsComponent, cupoValidoOVacio } from './coordinator-groups.component';
@@ -623,14 +623,97 @@ describe('CoordinatorGroupsComponent (F1: grupos y horario semanal)', () => {
     courseService.getCoordinatorCoursesPage.and.returnValue(of(paginaGrupos(ultima, 25, 3)));
     component.listado.irAPagina(3);
     fixture.detectChanges();
-    expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ pagina: 3, tamano: 10 });
+    expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, idPeriodo: 'per-1', pagina: 3, tamano: 10 });
     expect(el.querySelectorAll('tbody tr')).toHaveSize(5);
   });
 
   it('cambiar el tamaño de página pide la primera página con el nuevo tamaño al servidor', () => {
     courseService.getCoordinatorCoursesPage.calls.reset();
     component.listado.cambiarTamano(25);
-    expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ pagina: 1, tamano: 25 });
+    expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, idPeriodo: 'per-1', pagina: 1, tamano: 25 });
+  });
+
+  describe('E2E H-32: búsqueda, período y columna de período', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+
+    it('la primera carga parte del período vigente (ACTIVO) y lo ofrece en el selector con «Todos los períodos»', () => {
+      expect(component.idPeriodo()).toBe('per-1');
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledTimes(1);
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, idPeriodo: 'per-1', pagina: 1, tamano: 10 });
+      const selector = el().querySelector('[data-testid="selector-periodo"]') as HTMLSelectElement;
+      expect(Array.from(selector.options).map((o) => o.textContent?.trim())).toEqual(['Todos los períodos', '2026-1', '2026-2 (en curso)', '2027-1']);
+    });
+
+    it('cambiar de período o elegir todos vuelve a la página 1 y pide los grupos al servidor', () => {
+      courseService.getCoordinatorCoursesPage.calls.reset();
+      component.listado.pagina.set(4);
+
+      component.onPeriodo('per-0');
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, idPeriodo: 'per-0', pagina: 1, tamano: 10 });
+
+      component.onPeriodo('');
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, idPeriodo: null, pagina: 1, tamano: 10 });
+    });
+
+    it('la búsqueda por nombre, código o asignatura viaja al servidor con espera y respeta el período', fakeAsync(() => {
+      courseService.getCoordinatorCoursesPage.calls.reset();
+
+      component.onBusqueda('arq');
+      component.onBusqueda('arquitectura');
+      expect(courseService.getCoordinatorCoursesPage).not.toHaveBeenCalled();
+      tick(300);
+
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledTimes(1);
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: 'arquitectura', idPeriodo: 'per-1', pagina: 1, tamano: 10 });
+    }));
+
+    it('sin período en curso la lista parte de todos los períodos', () => {
+      coordinatorService.getPeriodosAcademicos.and.returnValue(
+        of({ exitoso: true, datos: [{ id: 'per-0', nombre: '2026-1', estado: 'CERRADO' } as never] })
+      );
+      const otro = TestBed.createComponent(CoordinatorGroupsComponent);
+      courseService.getCoordinatorCoursesPage.calls.reset();
+      otro.detectChanges();
+
+      expect(otro.componentInstance.idPeriodo()).toBe('');
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, idPeriodo: null, pagina: 1, tamano: 10 });
+    });
+
+    it('si fallan los períodos igual se listan los grupos (de todos los períodos) y se avisa con reintento', () => {
+      coordinatorService.getPeriodosAcademicos.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const otro = TestBed.createComponent(CoordinatorGroupsComponent);
+      courseService.getCoordinatorCoursesPage.calls.reset();
+      otro.detectChanges();
+
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledTimes(1);
+      expect(otro.componentInstance.idPeriodo()).toBe('');
+      expect(otro.componentInstance.errorCatalogos()).not.toBeNull();
+    });
+
+    it('la tabla trae la columna Período con el nombre del servidor y un guion si no lo trae', () => {
+      courseService.getCoordinatorCoursesPage.and.returnValue(of(paginaGrupos([
+        { ...grupo, id: 'a', nombrePeriodoAcademico: '2026-2' },
+        { ...grupo, id: 'b', nombrePeriodoAcademico: null },
+      ])));
+      component.listado.cargar();
+      fixture.detectChanges();
+
+      const encabezados = Array.from(el().querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+      expect(encabezados).toContain('Período');
+      expect(Array.from(el().querySelectorAll('[data-testid="periodo-grupo"]')).map((td) => td.textContent?.trim())).toEqual(['2026-2', '—']);
+    });
+
+    it('el vacío distingue «sin grupos» de «ningún grupo coincide con los filtros»', () => {
+      courseService.getCoordinatorCoursesPage.and.returnValue(of(paginaGrupos([])));
+      component.listado.cargar();
+      fixture.detectChanges();
+      expect(el().querySelector('[data-testid="sin-grupos"]')?.textContent).toContain('No hay grupos que coincidan');
+
+      component.idPeriodo.set('');
+      component.busqueda.set('');
+      fixture.detectChanges();
+      expect(el().querySelector('[data-testid="sin-grupos"]')?.textContent).toContain('El programa aún no tiene grupos');
+    });
   });
 
   describe('DEC-077: programa responsable', () => {
