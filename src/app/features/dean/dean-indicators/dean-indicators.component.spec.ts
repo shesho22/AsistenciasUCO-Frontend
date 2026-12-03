@@ -53,6 +53,27 @@ describe('DeanIndicatorsComponent', () => {
     expect(component.service.kpis()).toEqual(kpis);
   });
 
+  it('H-17 muestra «Cancelados por inasistencia» aparte de «En pérdida»; ausente o null se ve «—», no 0', () => {
+    const valorDe = (etiqueta: string): string => {
+      const tarjeta = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-kpi-card'))
+        .find((c) => (c.querySelector('[data-testid="kpi-etiqueta"]')?.textContent ?? '').includes(etiqueta));
+      return (tarjeta?.querySelector('[data-testid="kpi-valor"]')?.textContent ?? '').trim();
+    };
+    component.service.kpis.set({ ...kpis, estudiantesCanceladosInasistencia: 4 });
+    fixture.detectChanges();
+    expect(valorDe('En pérdida')).toBe('3');
+    expect(valorDe('Cancelados por inasistencia')).toBe('4');
+    component.service.kpis.set({ ...kpis, estudiantesCanceladosInasistencia: 0 });
+    fixture.detectChanges();
+    expect(valorDe('Cancelados por inasistencia')).toBe('0');
+    component.service.kpis.set({ ...kpis, estudiantesCanceladosInasistencia: null });
+    fixture.detectChanges();
+    expect(valorDe('Cancelados por inasistencia')).toBe('—');
+    component.service.kpis.set({ ...kpis });
+    fixture.detectChanges();
+    expect(valorDe('Cancelados por inasistencia')).toBe('—');
+  });
+
   it('T-FE-02 un porcentaje nulo se muestra como "Sin datos", nunca como 0', () => {
     component.service.kpis.set({ ...kpis, tasaRetencion: null, porcentajeAusentismo: null, porcentajeAsistencia: null, tasaAforo: null });
     fixture.detectChanges();

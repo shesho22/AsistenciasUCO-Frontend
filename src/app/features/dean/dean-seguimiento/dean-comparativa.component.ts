@@ -35,7 +35,7 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
         <div class="hidden md:block">
           <app-tabla-datos
             etiqueta="Comparativa de programas"
-            [columnas]="7"
+            [columnas]="8"
             anchoMinimo="52rem"
             [paginada]="true"
             [totalItems]="service.comparativa().length"
@@ -52,6 +52,7 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
                 <th scope="col" class="text-right">Estudiantes</th>
                 <th scope="col" class="text-right">En riesgo</th>
                 <th scope="col" class="text-right">En pérdida</th>
+                <th scope="col" class="text-right">Cancelados por inasistencia</th>
                 <th scope="col" class="text-right">Retención</th>
               </tr>
             </thead>
@@ -69,6 +70,7 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
                   <td class="text-right tabular-nums">{{ p.totalEstudiantes }}</td>
                   <td class="text-right tabular-nums">{{ p.estudiantesRiesgo }}</td>
                   <td class="text-right tabular-nums">{{ p.estudiantesPerdida }}</td>
+                  <td class="text-right tabular-nums" data-testid="comparativa-cancelados">{{ p.estudiantesCanceladosInasistencia ?? '—' }}</td>
                   <td class="text-right tabular-nums">{{ porcentaje(p.tasaRetencion) }}</td>
                 </tr>
               }
@@ -90,6 +92,7 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
                 <dt class="text-warm-600">Estudiantes</dt><dd class="text-right tabular-nums">{{ p.totalEstudiantes }}</dd>
                 <dt class="text-warm-600">En riesgo</dt><dd class="text-right tabular-nums">{{ p.estudiantesRiesgo }}</dd>
                 <dt class="text-warm-600">En pérdida</dt><dd class="text-right tabular-nums">{{ p.estudiantesPerdida }}</dd>
+                <dt class="text-warm-600">Cancelados por inasistencia</dt><dd class="text-right tabular-nums" data-testid="comparativa-cancelados-tarjeta">{{ p.estudiantesCanceladosInasistencia ?? '—' }}</dd>
                 <dt class="text-warm-600">Retención</dt><dd class="text-right tabular-nums">{{ porcentaje(p.tasaRetencion) }}</dd>
               </dl>
               <p class="text-xs text-warm-600">{{ textoHoras(p) }}</p>

@@ -13,8 +13,8 @@ const ALERTAS: AlertaTemprana[] = [
 ];
 
 const COMPARATIVA: ComparativaPrograma[] = [
-  { idPrograma: 'PRG-1', nombrePrograma: 'Ingeniería de Sistemas', estaActivoPrograma: true, totalEstudiantes: 35, estudiantesRiesgo: 6, estudiantesPerdida: 2, tasaRetencion: 94.29, sesionesEjecutadas: 14, faltasSinJustaCausa: 12, porcentajeAusentismo: 8.5, horasDictadas: 56, horasFalta: 4.76 },
-  { idPrograma: 'PRG-2', nombrePrograma: 'Ingeniería Industrial', estaActivoPrograma: true, totalEstudiantes: 20, estudiantesRiesgo: 3, estudiantesPerdida: 1, tasaRetencion: 95, sesionesEjecutadas: 10, faltasSinJustaCausa: 5, porcentajeAusentismo: 6.2, horasDictadas: 40, horasFalta: 2.48 },
+  { idPrograma: 'PRG-1', nombrePrograma: 'Ingeniería de Sistemas', estaActivoPrograma: true, totalEstudiantes: 35, estudiantesRiesgo: 6, estudiantesPerdida: 2, estudiantesCanceladosInasistencia: 1, tasaRetencion: 94.29, sesionesEjecutadas: 14, faltasSinJustaCausa: 12, porcentajeAusentismo: 8.5, horasDictadas: 56, horasFalta: 4.76 },
+  { idPrograma: 'PRG-2', nombrePrograma: 'Ingeniería Industrial', estaActivoPrograma: true, totalEstudiantes: 20, estudiantesRiesgo: 3, estudiantesPerdida: 1, estudiantesCanceladosInasistencia: 0, tasaRetencion: 95, sesionesEjecutadas: 10, faltasSinJustaCausa: 5, porcentajeAusentismo: 6.2, horasDictadas: 40, horasFalta: 2.48 },
 ];
 
 const AFORO: AforoGrupo[] = [
