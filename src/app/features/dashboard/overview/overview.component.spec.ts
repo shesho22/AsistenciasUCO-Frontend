@@ -754,6 +754,16 @@ describe('OverviewComponent', () => {
     expect(component.isLoading()).toBeFalse();
   });
 
+  it('H-18 el tablero del estudiante solo lista las matrículas activas (las canceladas o retiradas no se operan)', async () => {
+    studentServiceSpy.getMaterias.and.returnValue(of({ exitoso: true, datos: [
+      crearMateria({ nombre: 'Activa', esMatriculaActiva: true }),
+      crearMateria({ nombre: 'Sin dato', idGrupo: 'g2', claveGrupo: 'g2' }),
+      crearMateria({ nombre: 'Cancelada', idGrupo: 'g3', claveGrupo: 'g3', esMatriculaActiva: false }),
+    ] }));
+    await createComponentWithRole('ESTUDIANTE');
+    expect(component.materias().map((m) => m.nombre)).toEqual(['Activa', 'Sin dato']);
+  });
+
   it('debe inicializarse correctamente para rol ESTUDIANTE', async () => {
     await createComponentWithRole('ESTUDIANTE');
     expect(studentServiceSpy.getHorarios).toHaveBeenCalled();

@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnDestroy, OnInit, inject, signal, ChangeDetecti
 import { Subscription, finalize } from 'rxjs';
 
 import { ActivatedRoute, Router } from '@angular/router';
+import { esMatriculaOperable, soloMatriculasActivas } from '../../../core/utils/matricula-activa.util';
 import { StudentManagementService } from '../../../core/services/student-management.service';
 import { MatriculaQrService } from '../../../core/services/matricula-qr.service';
 import { AttendanceClaimService, IdentificadorInvalidoError } from '../../../core/services/attendance-claim.service';
@@ -302,7 +303,7 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
     const enlace = this.enlaceMateria;
     this.enlaceMateria = null;
     if (!enlace) return;
-    const candidatas = this.materias().filter((materia) => materia.id === enlace.materia);
+    const candidatas = soloMatriculasActivas(this.materias()).filter((materia) => materia.id === enlace.materia);
     const materia = candidatas.find((candidata) => candidata.idGrupo === enlace.grupo) ?? candidatas[0];
     if (materia) this.verDetalleCompleto(materia);
   }
@@ -363,6 +364,8 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
   }
 
   verDetalleCompleto(materia: MateriaEstudianteItem): void {
+    // H-18: una matrícula cancelada o retirada es de solo lectura: no abre el detalle operativo.
+    if (!esMatriculaOperable(materia)) return;
     this.paginaSesiones.set(1);
     this.selectedMateria.set(materia);
     this.vistaActual.set('DETALLE');

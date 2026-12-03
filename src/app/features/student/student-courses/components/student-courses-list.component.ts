@@ -7,6 +7,7 @@ import { BadgeComponent, BadgeVariant } from '../../../../shared/components/badg
 import { ButtonComponent } from '../../../../shared/components/button/button.component';
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 import { MateriaEstudianteItem, ResumenMateriasEstudiante } from '../../../../core/models/role-management.model';
+import { esMatriculaOperable } from '../../../../core/utils/matricula-activa.util';
 import { LoadErrorState } from '../../../../core/api/errors/load-error.util';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 
@@ -266,12 +267,20 @@ interface BarraHoras {
                       }
                     </td>
                     <td class="py-2 pr-3" data-label="Estado">
-                      @if (materia.estado) {
-                        <app-badge [variant]="getBadgeVariant(materia.estado)">{{ materia.estado }}</app-badge>
+                      @if (esOperable(materia)) {
+                        @if (materia.estado) {
+                          <app-badge [variant]="getBadgeVariant(materia.estado)">{{ materia.estado }}</app-badge>
+                        }
+                      } @else {
+                        <app-badge variant="neutral" [dot]="false" data-testid="materia-estado-matricula">{{ materia.nombreEstadoMatricula ?? 'Sin matrícula activa' }}</app-badge>
                       }
                     </td>
                     <td class="py-2 text-right tc-ancho">
-                      <app-button variant="secondary" size="sm" (clicked)="viewDetail.emit(materia)">Ver Detalle</app-button>
+                      @if (esOperable(materia)) {
+                        <app-button variant="secondary" size="sm" (clicked)="viewDetail.emit(materia)">Ver Detalle</app-button>
+                      } @else {
+                        <span class="text-xs text-warm-500" data-testid="materia-solo-lectura">Solo lectura</span>
+                      }
                     </td>
                   </tr>
                 }
@@ -371,6 +380,11 @@ export class StudentCoursesListComponent {
   openCodeEnrollment = output<void>();
   registrarConPin = output<void>();
   viewDetail = output<MateriaEstudianteItem>();
+
+  /** H-18: solo las matrículas activas (o sin dato) permiten abrir el detalle y operar. */
+  esOperable(materia: MateriaEstudianteItem): boolean {
+    return esMatriculaOperable(materia);
+  }
 
   getBadgeVariant(estado: MateriaEstudianteItem['estado'] | null): BadgeVariant {
     switch (estado) {

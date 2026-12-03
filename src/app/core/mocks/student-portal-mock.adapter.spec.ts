@@ -1,5 +1,5 @@
 import { SesionMateriaEstudianteApiDto } from '../api/models/estudiante-portal-api-dto.model';
-import { mockPaginarSesionesDto, mockResumenMateriasToDto, mockSesionesToDto } from './student-portal-mock.adapter';
+import { mockMateriasToDto, mockPaginarSesionesDto, mockResumenMateriasToDto, mockSesionesToDto } from './student-portal-mock.adapter';
 import { MockMateriaEstudiante, MockSesionMateria } from './role-management.mock';
 
 const materia = (id: string, estado: MockMateriaEstudiante['estado'], creditos: number): MockMateriaEstudiante => ({
@@ -24,9 +24,26 @@ describe('simulador del portal del estudiante (CIERRE-W2B)', () => {
       expect(mockResumenMateriasToDto(materias, sesiones)).toEqual({ totalMaterias: 3, materiasEnRiesgo: 2, totalHorasFalta: 3.5, totalCreditos: 9 });
     });
 
+    it('H-18 el resumen cuenta solo las matrículas activas', () => {
+      const retirada = { ...materia('R', 'Crítico', 5), esMatriculaActiva: false };
+      expect(mockResumenMateriasToDto([materia('A', 'Al día', 3), retirada], {})).toEqual({ totalMaterias: 1, materiasEnRiesgo: 0, totalHorasFalta: 0, totalCreditos: 3 });
+    });
+
     it('sin materias todo es cero y una sesion sin horario reconocible usa 08:00 a 10:00', () => {
       expect(mockResumenMateriasToDto([], {})).toEqual({ totalMaterias: 0, materiasEnRiesgo: 0, totalHorasFalta: 0, totalCreditos: 0 });
       expect(mockResumenMateriasToDto([materia('A', 'Al día', 1)], { A: [sesion('A', 1, 'AUSENTE', 'sin horario')] }).totalHorasFalta).toBe(2);
+    });
+  });
+
+  describe('mockMateriasToDto', () => {
+    it('H-18 marca activa por defecto y entrega el estado de las canceladas o retiradas', () => {
+      const ci = { ...materia('CI', 'Crítico', 3), codigoEstadoMatricula: 'CI', nombreEstadoMatricula: 'Cancelada por inasistencia', esMatriculaActiva: false };
+      const [activa, cancelada] = mockMateriasToDto([materia('A', 'Al día', 3), ci]);
+      expect(activa.esMatriculaActiva).toBeTrue();
+      expect(activa.codigoEstadoMatricula).toBe('A');
+      expect(activa.nombreEstadoMatricula).toBe('Activa');
+      expect(cancelada.esMatriculaActiva).toBeFalse();
+      expect(cancelada.nombreEstadoMatricula).toBe('Cancelada por inasistencia');
     });
   });
 

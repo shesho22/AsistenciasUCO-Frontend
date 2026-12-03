@@ -1359,6 +1359,15 @@ describe('StudentCoursesComponent — enlace desde Mis Alertas (CERT-CULM001)', 
     });
   });
 
+  it('H-18 el enlace a una materia cancelada o retirada no abre el detalle operativo', async () => {
+    await crear({ materia: ASIGNATURA_ID }, [materiaApi({ esMatriculaActiva: false, codigoEstadoMatricula: 'CI', nombreEstadoMatricula: 'Cancelada por inasistencia' })]);
+    expect(component.selectedMateria()).toBeNull();
+    http.expectNone((r) => r.url.endsWith('/sesiones'));
+    component.verDetalleCompleto(component.materias()[0]);
+    expect(component.selectedMateria()).toBeNull();
+    http.expectNone((r) => r.url.endsWith('/sesiones'));
+  });
+
   it('el enlace se usa una sola vez: recargar las materias no reabre el detalle', async () => {
     await crear({ materia: ASIGNATURA_ID }, [materiaApi()]);
     http.expectOne(esSesiones(ASIGNATURA_ID)).flush({ exitoso: true, datos: [], total: 0 });
