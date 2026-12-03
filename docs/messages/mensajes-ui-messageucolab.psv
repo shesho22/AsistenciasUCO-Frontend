@@ -114,6 +114,8 @@ UI_DEAN_COORDINADORES_011|UI086|Funcional|Información|UI_DEAN_COORDINADORES_011
 UI_DEAN_PROGRAMAS_GESTION_001|UI087|Funcional|Información|UI_DEAN_PROGRAMAS_GESTION_001|Programa actualizado.
 UI_DEAN_PROGRAMAS_GESTION_002|UI088|Funcional|Información|UI_DEAN_PROGRAMAS_GESTION_002|Programa creado.
 UI_DEAN_PROGRAMAS_GESTION_003|UI089|Funcional|Información|UI_DEAN_PROGRAMAS_GESTION_003|Estado del programa actualizado.
+UI_DEAN_PROGRAMAS_GESTION_004|UI179|Funcional|Información|UI_DEAN_PROGRAMAS_GESTION_004|Tu facultad no tiene coordinadores libres. Registra aquí al coordinador del nuevo programa.
+UI_DEAN_PROGRAMAS_GESTION_005|UI180|Funcional|Información|UI_DEAN_PROGRAMAS_GESTION_005|Coordinador y programa registrados.
 UI_DEAN_SIN_FACULTAD_001|UI136|Funcional|Información|UI_DEAN_SIN_FACULTAD_001|Aún no tiene una facultad asignada
 UI_DEAN_SIN_FACULTAD_002|UI137|Funcional|Información|UI_DEAN_SIN_FACULTAD_002|Solicítela al administrador. Cuando la tenga, aquí verá los datos de su facultad.
 UI_ERROR_GLOBAL_001|UI090|Funcional|Error|UI_ERROR_GLOBAL_001|Ocurrió un error inesperado. Si se repite, recarga la página y reporta el código de referencia.
@@ -178,3 +180,4 @@ UI_TEACHER_REVISION_DECISION_MODAL_001|UI142|Funcional|Información|UI_TEACHER_R
 UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_001|UI134|Funcional|Información|UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_001|{nombre} fue retirado del grupo.
 UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_002|UI135|Funcional|Información|UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_002|El estudiante fue retirado del grupo.
 UI_VERIFY_EMAIL_001|UI178|Funcional|Información|UI_VERIFY_EMAIL_001|Este enlace ya se usó o venció. Pide a quien registró tu cuenta que te lo reenvíe.
+UI_VERIFY_EMAIL_002|UI181|Funcional|Información|UI_VERIFY_EMAIL_002|Inicia sesión con tu correo {correo}.
