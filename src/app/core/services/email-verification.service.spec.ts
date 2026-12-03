@@ -25,7 +25,7 @@ describe('EmailVerificationService (IDENT-001)', () => {
   it('verifica el correo enviando el token solo en el cuerpo y devuelve el mensaje del backend', () => {
     let mensaje = '';
 
-    service.verifyEmail('T'.repeat(43)).subscribe((m) => (mensaje = m));
+    service.verifyEmail('T'.repeat(43)).subscribe((r) => (mensaje = r.mensaje));
 
     const req = http.expectOne(`${environment.apiUrl}/public/verificar-correo`);
     expect(req.request.method).toBe('POST');
@@ -33,6 +33,21 @@ describe('EmailVerificationService (IDENT-001)', () => {
     expect(req.request.urlWithParams).not.toContain('T'.repeat(10));
     req.flush({ exitoso: true, datos: { mensaje: 'Su correo fue verificado.' } });
     expect(mensaje).toBe('Su correo fue verificado.');
+  });
+
+  it('H-55: devuelve el correo de acceso cuando el backend lo envía y lo deja indefinido cuando no', () => {
+    let con: { mensaje: string; correoAcceso?: string } | undefined;
+    let sin: { mensaje: string; correoAcceso?: string } | undefined;
+
+    service.verifyEmail('T'.repeat(43), 'MiClaveSegura2026!').subscribe((r) => (con = r));
+    http.expectOne(`${environment.apiUrl}/public/verificar-correo`).flush({
+      exitoso: true, datos: { mensaje: 'Su cuenta quedó activa.', correoAcceso: 'ana@uco.edu.co' },
+    });
+    service.verifyEmail('U'.repeat(43)).subscribe((r) => (sin = r));
+    http.expectOne(`${environment.apiUrl}/public/verificar-correo`).flush({ exitoso: true, datos: { mensaje: 'Verificado.' } });
+
+    expect(con).toEqual({ mensaje: 'Su cuenta quedó activa.', correoAcceso: 'ana@uco.edu.co' });
+    expect(sin?.correoAcceso).toBeUndefined();
   });
 
   it('IDENT-002: al activar una cuenta envía token y contraseña en el cuerpo', () => {
@@ -86,9 +101,12 @@ describe('EmailVerificationService (IDENT-001)', () => {
     let mensaje = '';
     let reenvio = false;
 
-    service.verifyEmail('t').subscribe((m) => (mensaje = m));
+    service.verifyEmail('t').subscribe((r) => (mensaje = r.mensaje));
     service.resendVerification('g', 'e').subscribe((r) => (reenvio = r.exitoso));
+    let correoActivacion: string | undefined;
+    service.verifyEmail('t', 'MiClaveSegura2026!').subscribe((r) => (correoActivacion = r.correoAcceso));
     tick(400);
+    expect(correoActivacion).toContain('@');
 
     http.expectNone(`${environment.apiUrl}/public/verificar-correo`);
     expect(mensaje).toContain('verificado');

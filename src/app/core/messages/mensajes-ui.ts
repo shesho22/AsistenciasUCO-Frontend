@@ -196,6 +196,7 @@ export const MENSAJES_UI = {
   UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_001: '{nombre} fue retirado del grupo.',
   UI_TEACHER_RETIRO_ESTUDIANTE_MODAL_002: 'El estudiante fue retirado del grupo.',
   UI_VERIFY_EMAIL_001: 'Este enlace ya se usó o venció. Pide a quien registró tu cuenta que te lo reenvíe.',
+  UI_VERIFY_EMAIL_002: 'Inicia sesión con tu correo {correo}.',
 } as const;
 
 export type CodigoMensajeUi = keyof typeof MENSAJES_UI;

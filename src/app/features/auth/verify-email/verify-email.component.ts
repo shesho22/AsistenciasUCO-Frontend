@@ -61,6 +61,9 @@ const PREFIJO_POLITICA_CONTRASENA = 'ERR_PASSWORD_';
         @case ('EXITO') {
           <div role="status" aria-live="polite" class="space-y-4" data-testid="verify-success">
             <p class="text-sm text-success-800 bg-success-50 border border-success-200 rounded-xl p-3">{{ message() }}</p>
+            @if (correoAcceso(); as correo) {
+              <p class="text-sm font-semibold text-warm-800" data-testid="verify-correo-acceso">{{ avisoCorreoAcceso(correo) }}</p>
+            }
             <a routerLink="/login" class="inline-block text-sm font-semibold text-primary-600 hover:underline">Ir a iniciar sesión</a>
           </div>
         }
@@ -86,6 +89,8 @@ export class VerifyEmailComponent implements OnInit {
   readonly activacion = signal(false);
   readonly state = signal<VerifyEmailState>('VERIFICANDO');
   readonly message = signal<string>('');
+  /** H-55: correo con el que se inicia sesion; solo llega al activar la cuenta. */
+  readonly correoAcceso = signal<string | null>(null);
   readonly password = signal('');
   readonly confirmPassword = signal('');
   readonly formError = signal('');
@@ -122,6 +127,11 @@ export class VerifyEmailComponent implements OnInit {
     });
   }
 
+  /** Texto del catalogo con el correo interpolado; Angular lo escapa al mostrarlo (sin innerHTML). */
+  avisoCorreoAcceso(correo: string): string {
+    return mensajeUi('UI_VERIFY_EMAIL_002', { correo });
+  }
+
   activar(): void {
     if (this.enviando()) {
       return;
@@ -142,11 +152,12 @@ export class VerifyEmailComponent implements OnInit {
   private enviar(password: string | undefined): void {
     this.enviando.set(true);
     this.emailVerification.verifyEmail(this.token, password).subscribe({
-      next: (mensaje) => {
+      next: (resultado) => {
         this.enviando.set(false);
         this.password.set('');
         this.confirmPassword.set('');
-        this.message.set(mensaje);
+        this.message.set(resultado.mensaje);
+        this.correoAcceso.set(resultado.correoAcceso?.trim() || null);
         this.state.set('EXITO');
       },
       error: (error: unknown) => {

@@ -7,6 +7,8 @@ import { ApiDataResponse, ApiVoidDataResponse } from '../api/models/api-data-res
 /** Respuesta de `POST /api/v1/public/verificar-correo`: el mensaje institucional ya viene listo del catalogo. */
 export interface EmailVerificationResultDto {
   mensaje: string;
+  /** H-55: correo con el que la persona inicia sesion; el backend lo envia solo al activar una cuenta. */
+  correoAcceso?: string;
 }
 
 /**
@@ -20,18 +22,23 @@ export class EmailVerificationService {
 
   /**
    * @param password IDENT-002: contrasena que define el titular al activar una cuenta registrada por otra persona.
-   * @returns el mensaje institucional de exito que debe mostrarse.
+   * @returns el mensaje institucional de exito que debe mostrarse y, al activar, el correo de acceso (H-55).
    */
-  verifyEmail(token: string, password?: string): Observable<string> {
+  verifyEmail(token: string, password?: string): Observable<EmailVerificationResultDto> {
     if (environment.useFrontendMocks) {
-      return of('Su correo fue verificado. Ya puede iniciar sesión.').pipe(delay(300));
+      // Simulador: al activar (con contrasena) el backend real tambien entrega el correo de acceso (H-55).
+      const resultado: EmailVerificationResultDto =
+        password === undefined
+          ? { mensaje: 'Su correo fue verificado. Ya puede iniciar sesión.' }
+          : { mensaje: 'Su cuenta quedó activa. Ya puede iniciar sesión.', correoAcceso: 'persona.demo@uco.edu.co' };
+      return of(resultado).pipe(delay(300));
     }
     return this.http
       .post<ApiDataResponse<EmailVerificationResultDto>>(
         `${environment.apiUrl}/public/verificar-correo`,
         password === undefined ? { token } : { token, password }
       )
-      .pipe(map((response) => response.datos.mensaje));
+      .pipe(map((response) => response.datos));
   }
 
   /**
