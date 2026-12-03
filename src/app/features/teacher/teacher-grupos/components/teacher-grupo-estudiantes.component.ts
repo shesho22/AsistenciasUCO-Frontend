@@ -17,7 +17,7 @@ import { EstudianteGrupoItem } from '../../../../core/models/estudiante-grupo-it
           <p class="text-xs text-warm-500">Listado oficial de estudiantes con asistencia habilitada para este grupo.</p>
         </div>
         <span class="px-3 py-1 rounded-full text-xs font-bold bg-success-100 text-success-800 border border-success-200">
-          {{ totalEstudiantes() ?? estudiantes().length }} de {{ curso()?.cupoMaximo ?? '—' }} Cupos
+          {{ matriculadosActivos() ?? totalEstudiantes() ?? estudiantes().length }} de {{ curso()?.cupoMaximo ?? '—' }} Cupos
         </span>
       </div>
 
@@ -103,6 +103,8 @@ export class TeacherGrupoEstudiantesComponent implements OnDestroy {
   estudiantes = input<EstudianteGrupoItem[]>([]);
   /** Total de matrículas que cumplen la búsqueda según el servidor; sin él se usa la longitud de `estudiantes`. */
   totalEstudiantes = input<number | null>(null);
+  /** H-25: matrículas ACTIVAS del grupo según el servidor (lo que ocupa cupo); el padrón también lista a los retirados. */
+  matriculadosActivos = input<number | null>(null);
   pagina = input<number>(1);
   tamano = input<number>(15);
   busqueda = input<string>('');

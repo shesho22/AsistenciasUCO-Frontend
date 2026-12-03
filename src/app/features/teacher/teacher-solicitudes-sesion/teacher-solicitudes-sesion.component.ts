@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { BadgeComponent, BadgeVariant } from '../../../shared/components/badge/badge.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
@@ -11,6 +11,8 @@ import { SessionTimeZoneService } from '../../../core/services/session-timezone.
 import { SolicitudSesionItem } from '../../../core/models/coordinador-solicitud-sesion.model';
 import { EstadoSolicitudSesion } from '../../../core/models/sesion-estado.model';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { EVENTOS_SOLICITUDES_SESION, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
 
 /**
@@ -125,6 +127,8 @@ export class TeacherSolicitudesSesionComponent implements OnInit {
   private readonly servicio = inject(DocenteSolicitudesSesionService);
   private readonly toast = inject(ToastService);
   private readonly timeZone = inject(SessionTimeZoneService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly realtime = inject(RealtimeService, { optional: true });
 
   readonly solicitudes = signal<SolicitudSesionItem[]>([]);
   readonly total = signal(0);
@@ -136,6 +140,8 @@ export class TeacherSolicitudesSesionComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+    // H-39: una solicitud creada, aprobada o rechazada recarga la página vigente (SSE, sin polling).
+    recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_SOLICITUDES_SESION, () => this.cargar());
   }
 
   zona(): string {
