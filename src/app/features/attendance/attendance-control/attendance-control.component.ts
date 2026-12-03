@@ -13,6 +13,8 @@ import { SessionService } from '../../../core/services/session.service';
 import { AttendanceService } from '../../../core/services/attendance.service';
 import { GroupService } from '../../../core/services/group.service';
 import { AttendanceRealtimeSyncService } from './attendance-realtime-sync.service';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { EVENTOS_RECLAMOS, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import { ToastComponent } from '../../../shared/components/toast/toast.component';
 import { SelectOption } from '../../../shared/components/form-select/form-select.component';
 import { CatalogService } from '../../../core/services/catalog.service';
@@ -322,6 +324,7 @@ export class AttendanceControlComponent {
   private readonly studentService = inject(StudentService);
   private readonly attendanceService = inject(AttendanceService);
   private readonly attendanceRealtimeSync = inject(AttendanceRealtimeSyncService);
+  private readonly realtimeUsuario = inject(RealtimeService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private readonly catalogService = inject(CatalogService);
   private readonly attendanceClaimService = inject(AttendanceClaimService);
@@ -948,6 +951,12 @@ export class AttendanceControlComponent {
         );
         this.showToast.set(true);
       });
+
+    // H-39: un reclamo radicado, retirado o resuelto recarga la lista y el contador «Justificaciones» del grupo abierto (SSE, sin polling).
+    recargarPorEventos(this.realtimeUsuario, this.destroyRef, EVENTOS_RECLAMOS, () => {
+      const grupo = this.selectedCourseId();
+      if (grupo) this.cargarReclamosDocente(grupo, true);
+    });
 
     this.destroyRef.onDestroy(() => this.attendanceRealtimeSync.disconnect());
 

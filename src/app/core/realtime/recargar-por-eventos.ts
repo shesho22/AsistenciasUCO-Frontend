@@ -11,6 +11,22 @@ export const EVENTOS_SOLICITUDES_SESION: readonly string[] = [
   REALTIME_EVENT_TYPE.SESION_MANUAL_CREADA,
 ];
 
+/** H-39: eventos que cambian la bandeja de reclamos del docente, el estado de los del estudiante y el contador de «Justificaciones». */
+export const EVENTOS_RECLAMOS: readonly string[] = [
+  REALTIME_EVENT_TYPE.RECLAMO_ASISTENCIA_RADICADO,
+  REALTIME_EVENT_TYPE.RECLAMO_ASISTENCIA_RETIRADO,
+  REALTIME_EVENT_TYPE.RECLAMO_ASISTENCIA_RESUELTO,
+];
+
+/** H-39: el retiro de una matrícula cambia «Mis materias» del estudiante. */
+export const EVENTOS_RETIRO_MATRICULA: readonly string[] = [REALTIME_EVENT_TYPE.ESTUDIANTE_RETIRADO];
+
+/** H-39: una sesión cancelada o creada manualmente cambia el calendario semanal («Mi horario»). */
+export const EVENTOS_CALENDARIO_SESIONES: readonly string[] = [
+  REALTIME_EVENT_TYPE.SESION_CANCELADA,
+  REALTIME_EVENT_TYPE.SESION_MANUAL_CREADA,
+];
+
 /** Ventana para agrupar una ráfaga de eventos (varios del mismo cambio) en una sola recarga; no es sondeo: solo corre tras un evento. */
 const AGRUPAR_RAFAGA_MS = 250;
 

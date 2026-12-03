@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, computed, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -7,6 +7,8 @@ import { ButtonComponent } from '../button/button.component';
 import { RangoHorarioPipe } from '../../pipes/fecha-hora.pipes';
 import { SesionCalendarioService } from '../../../core/services/sesion-calendario.service';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { EVENTOS_CALENDARIO_SESIONES, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import { RolCalendario, SesionCalendario } from '../../../core/models/sesion-calendario.model';
 import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
 import { diasDeSemana, etiquetaDia, etiquetaSemana, lunesDeSemana, sumarDias } from '../../../core/utils/semana.util';
@@ -136,6 +138,8 @@ export class HorarioSemanalComponent implements OnInit, OnDestroy {
   private readonly servicio = inject(SesionCalendarioService);
   private readonly timeZone = inject(SessionTimeZoneService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly realtime = inject(RealtimeService, { optional: true });
 
   readonly rol = input.required<RolCalendario>();
 
@@ -164,6 +168,8 @@ export class HorarioSemanalComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.cargar();
+    // H-39: una sesión cancelada o creada manualmente vuelve a pedir la semana vigente al servidor (SSE, sin polling).
+    recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_CALENDARIO_SESIONES, () => this.cargar());
   }
 
   ngOnDestroy(): void {

@@ -1,6 +1,6 @@
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { ObservedValueOf } from 'rxjs';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { TeacherMatrizAsistenciaService } from '../../../core/services/teacher-matriz-asistencia.service';
 import { TomaAsistenciaService } from '../../../core/services/toma-asistencia.service';
 import { AsistenciaQrService } from '../../../core/services/asistencia-qr.service';
@@ -18,6 +18,8 @@ import { AttendanceService } from '../../../core/services/attendance.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { AttendanceClaimService } from '../../../core/services/attendance-claim.service';
 import { AttendanceRealtimeSyncService } from './attendance-realtime-sync.service';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { RealtimeEvent } from '../../../core/realtime/model/realtime-event.model';
 import { EstudianteGrupoApiDto } from '../../../core/api/models/estudiante-grupo-api-dto.model';
 import { AsistenciaConsultadaApiDto } from '../../../core/api/models/asistencia-consultada-api-dto.model';
 import { RealtimeConnectionState } from '../../../core/realtime/model/realtime-connection-state.model';
@@ -39,6 +41,7 @@ describe('AttendanceControlComponent contract corrections', () => {
   let catalogService: jasmine.SpyObj<CatalogService>;
   let attendanceClaimService: jasmine.SpyObj<AttendanceClaimService>;
   let realtimeAlerts$: Subject<RealtimeConnectionState>;
+  let eventosUsuario$: Subject<RealtimeEvent>;
   let realtimeSync: jasmine.SpyObj<AttendanceRealtimeSyncService> & {
     connectionAlerts: jasmine.Spy<() => Observable<RealtimeConnectionState>>;
   };
@@ -115,6 +118,7 @@ describe('AttendanceControlComponent contract corrections', () => {
       of({ exitoso: true, datos: [] })
     );    attendanceClaimService.getReclamosDocentePorGrupo.and.returnValue(of({ exitoso: true, datos: [], total: 0 }));
     realtimeAlerts$ = new Subject<RealtimeConnectionState>();
+    eventosUsuario$ = new Subject<RealtimeEvent>();
     realtimeSync = jasmine.createSpyObj<AttendanceRealtimeSyncService>(
       'AttendanceRealtimeSyncService',
       ['watch', 'watchCancelaciones', 'watchTomas', 'connectGroup', 'disconnect', 'connectionAlerts'] as never
@@ -182,6 +186,7 @@ describe('AttendanceControlComponent contract corrections', () => {
         { provide: CatalogService, useValue: catalogService },
         { provide: AttendanceClaimService, useValue: attendanceClaimService },
         { provide: AttendanceRealtimeSyncService, useValue: realtimeSync },
+        { provide: RealtimeService, useValue: { allEvents: () => eventosUsuario$.asObservable() } },
         {
           provide: StudentRegistrationConfigService,
           useValue: { getEmailDomain: () => of('@uco.edu.co') },
@@ -868,6 +873,40 @@ describe('AttendanceControlComponent contract corrections', () => {
       expect(component.pendingClaimsCount()).toBe(4);
       expect(component.estadoCargaReclamos()).toBe('LOADED');
     });
+
+    it('H-39: un reclamo radicado, retirado o resuelto recarga la lista y el contador «Justificaciones» del grupo abierto', fakeAsync(() => {
+      const component = createComponent([activeStudent], []);
+      let pendientes = 4;
+      attendanceClaimService.getReclamosDocentePorGrupo.and.callFake((_grupo, paginacion) =>
+        paginacion.estado === 'P'
+          ? of({ exitoso: true, datos: [claim('a-1')], total: pendientes })
+          : of({ exitoso: true, datos: [claim('a-1')], total: 12 })
+      );
+      component.selectedCourseId.set(GROUP_A);
+      component.abrirReclamosGrupo();
+      expect(component.pendingClaimsCount()).toBe(4);
+
+      for (const tipo of ['RECLAMO_ASISTENCIA_RADICADO', 'RECLAMO_ASISTENCIA_RETIRADO', 'RECLAMO_ASISTENCIA_RESUELTO']) {
+        pendientes -= 1;
+        attendanceClaimService.getReclamosDocentePorGrupo.calls.reset();
+        eventosUsuario$.next({ eventId: tipo, type: tipo, occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} });
+        tick(500);
+        expect(attendanceClaimService.getReclamosDocentePorGrupo).toHaveBeenCalledWith(GROUP_A, { pagina: 1, tamano: 1, estado: 'P' });
+        expect(component.pendingClaimsCount()).toBe(pendientes);
+      }
+    }));
+
+    it('H-39: sin grupo abierto o con otro tipo de evento no se consultan los reclamos', fakeAsync(() => {
+      const component = createComponent([activeStudent], []);
+      component.selectedCourseId.set('');
+      attendanceClaimService.getReclamosDocentePorGrupo.calls.reset();
+
+      eventosUsuario$.next({ eventId: 'x', type: 'SESION_CANCELADA', occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} });
+      eventosUsuario$.next({ eventId: 'y', type: 'RECLAMO_ASISTENCIA_RESUELTO', occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} });
+      tick(500);
+
+      expect(attendanceClaimService.getReclamosDocentePorGrupo).not.toHaveBeenCalled();
+    }));
 
     it('cambiar de página pide esa página al servidor', () => {
       const component = createComponent([activeStudent], []);

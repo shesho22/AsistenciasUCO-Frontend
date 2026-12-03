@@ -3,7 +3,13 @@ import { fakeAsync, tick } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { RealtimeEvent } from './model/realtime-event.model';
 import { RealtimeService } from './realtime.service';
-import { EVENTOS_SOLICITUDES_SESION, recargarPorEventos } from './recargar-por-eventos';
+import {
+  EVENTOS_CALENDARIO_SESIONES,
+  EVENTOS_RECLAMOS,
+  EVENTOS_RETIRO_MATRICULA,
+  EVENTOS_SOLICITUDES_SESION,
+  recargarPorEventos,
+} from './recargar-por-eventos';
 
 function evento(type: string, eventId = type): RealtimeEvent {
   return { eventId, type, occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} } as unknown as RealtimeEvent;
@@ -67,5 +73,11 @@ describe('recargarPorEventos (H-39)', () => {
 
   it('las solicitudes de sesión se recargan con los tres tipos que cambian la lista', () => {
     expect([...EVENTOS_SOLICITUDES_SESION]).toEqual(['SESION_SOLICITUD_CREADA', 'SESION_SOLICITUD_RECHAZADA', 'SESION_MANUAL_CREADA']);
+  });
+
+  it('H-39: los reclamos se recargan con los tres eventos de reclamo, el retiro con el de retiro y el calendario con la cancelación', () => {
+    expect([...EVENTOS_RECLAMOS]).toEqual(['RECLAMO_ASISTENCIA_RADICADO', 'RECLAMO_ASISTENCIA_RETIRADO', 'RECLAMO_ASISTENCIA_RESUELTO']);
+    expect([...EVENTOS_RETIRO_MATRICULA]).toEqual(['ESTUDIANTE_RETIRADO']);
+    expect([...EVENTOS_CALENDARIO_SESIONES]).toEqual(['SESION_CANCELADA', 'SESION_MANUAL_CREADA']);
   });
 });
