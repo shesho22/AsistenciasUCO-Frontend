@@ -18,4 +18,7 @@ export interface AsignaturaDocenteApiDto {
   nombreTipoPrograma?: string | null;
   /** H-56: nombre del docente titular del grupo; ausente en backends anteriores. */
   nombreDocente?: string | null;
+  /** E2E H-32: período académico del grupo; ausente en backends anteriores. */
+  idPeriodoAcademico?: string | null;
+  nombrePeriodoAcademico?: string | null;
 }

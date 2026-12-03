@@ -117,6 +117,17 @@ describe('CourseService', () => {
     expect(courses[0].enrolledStudentsCount).toBe(7);
   });
 
+  it('E2E H-32: «Mis Grupos» trae el período de cada grupo para distinguir grupos del mismo nombre de períodos distintos', () => {
+    const { courses } = loadCourses([
+      asignacion({ idGrupo: 'g-2026-2', idPeriodoAcademico: 'per-2', nombrePeriodoAcademico: '2026-2' }),
+      asignacion({ idGrupo: 'g-2026-1', idPeriodoAcademico: 'per-1', nombrePeriodoAcademico: '2026-1' }),
+      asignacion({ idGrupo: 'g-sin-periodo' }),
+    ], []);
+
+    expect(courses.map((c) => c.nombrePeriodoAcademico)).toEqual(['2026-2', '2026-1', null]);
+    expect(courses.map((c) => c.idPeriodoAcademico)).toEqual(['per-2', 'per-1', null]);
+  });
+
   it('H-56: nombreDocente de la asignación llena docenteName; si viene null o falta, queda sin definir', () => {
     const { courses } = loadCourses([asignacion({ nombreDocente: 'Ana Pérez' })], []);
     expect(courses[0].docenteName).toBe('Ana Pérez');
@@ -450,7 +461,29 @@ describe('CourseService', () => {
     const req = http.expectOne(porUrl(`${environment.apiUrl}/coordinador/grupos`));
     expect(req.request.params.has('busqueda')).toBeFalse();
     expect(req.request.params.has('idPeriodo')).toBeFalse();
+    expect(req.request.params.has('codigoCaracter')).toBeFalse();
     req.flush(paginaApi([]));
+  });
+
+  it('E2E H-33: getCoordinatorCoursesPage envía el código del carácter para que el servidor filtre los grupos', () => {
+    service.getCoordinatorCoursesPage({ codigoCaracter: 'OPT', pagina: 1, tamano: 12 }).subscribe();
+    const req = http.expectOne(porUrl(`${environment.apiUrl}/coordinador/grupos`));
+    expect(req.request.params.get('codigoCaracter')).toBe('OPT');
+    req.flush(paginaApi([]));
+  });
+
+  it('E2E H-32: el grupo del coordinador conserva el período que entrega el servidor (o nulo si no lo trae)', () => {
+    let courses: Course[] = [];
+    service.getCoordinatorCoursesPage({ pagina: 1, tamano: 10 }).subscribe((res) => (courses = res.elementos));
+    http.expectOne(porUrl(`${environment.apiUrl}/coordinador/grupos`)).flush(paginaApi([
+      grupoProgramaApi({ idPeriodoAcademico: 'per-2', nombrePeriodoAcademico: '2026-2' }),
+      grupoProgramaApi({ id: 'g2' }),
+    ]));
+
+    expect(courses[0].idPeriodoAcademico).toBe('per-2');
+    expect(courses[0].nombrePeriodoAcademico).toBe('2026-2');
+    expect(courses[1].idPeriodoAcademico).toBeNull();
+    expect(courses[1].nombrePeriodoAcademico).toBeNull();
   });
 
   it('getCoordinatorCoursesPage mapea cupo, docente, asignatura y código del grupo; los datos ausentes quedan sin definir', () => {

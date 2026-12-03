@@ -150,6 +150,8 @@ export class CourseService {
   getCoordinatorCoursesPage(filtro: {
     busqueda?: string | null;
     idPeriodo?: string | null;
+    /** E2E H-33: código del carácter de la asignatura (OBL, OPT...); el servidor filtra los grupos. */
+    codigoCaracter?: string | null;
     pagina: number;
     tamano: number;
   }): Observable<ApiPageResponse<Course>> {
@@ -158,6 +160,7 @@ export class CourseService {
         params: paramsSinVacios({
           busqueda: filtro.busqueda,
           idPeriodo: filtro.idPeriodo,
+          codigoCaracter: filtro.codigoCaracter,
           pagina: filtro.pagina,
           tamano: filtro.tamano,
         }),
@@ -184,6 +187,8 @@ export class CourseService {
         cupoMaximo: grupo.capacidadMaxima ?? undefined,
         nombreProgramaResponsable: grupo.nombreProgramaResponsable ?? null,
         esResponsable: grupo.esResponsable === true,
+        idPeriodoAcademico: grupo.idPeriodoAcademico ?? null,
+        nombrePeriodoAcademico: grupo.nombrePeriodoAcademico ?? null,
         colorCategory: colors[index % colors.length],
       };
     });
@@ -246,6 +251,9 @@ export class CourseService {
       if (asignacion.nombreDocente) {
         course.docenteName = asignacion.nombreDocente;
       }
+      // E2E H-32: el período distingue dos grupos del mismo nombre (el servidor ya no repite el grupo).
+      course.idPeriodoAcademico = asignacion.idPeriodoAcademico ?? null;
+      course.nombrePeriodoAcademico = asignacion.nombrePeriodoAcademico ?? null;
       if (primero) {
         course.code = primero.codigoMateria;
         course.enrolledStudentsCount = primero.totalEstudiantes;

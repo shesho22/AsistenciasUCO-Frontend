@@ -72,7 +72,7 @@ describe('CoordinatorSubjectsComponent', () => {
   beforeEach(async () => {
     coordinatorService = jasmine.createSpyObj<CoordinatorManagementService>(
       'CoordinatorManagementService',
-      ['getPlanesEstudio', 'getAsignaturasPrograma', 'getCaracteresAsignatura', 'getEstudiantesPorGrupo']
+      ['getPlanesEstudio', 'getAsignaturasPrograma', 'getCaracteresAsignatura', 'getEstudiantesPorGrupo', 'getPeriodosAcademicos']
     );
     courseService = jasmine.createSpyObj<CourseService>('CourseService', ['getCoordinatorCoursesPage']);
     indicadores = jasmine.createSpyObj<CoordinatorIndicatorsService>('CoordinatorIndicatorsService', ['consultarKpis']);
@@ -86,6 +86,16 @@ describe('CoordinatorSubjectsComponent', () => {
       of<never>({ exitoso: true, datos: [{ id: 'plan-1' }], total: 4 } as never)
     );
     coordinatorService.getAsignaturasPrograma.and.returnValue(of(pagina([asignatura('plan-1')])));
+    // E2E H-32: los grupos y la ocupación parten del período vigente (ACTIVO) que entrega el servidor.
+    coordinatorService.getPeriodosAcademicos.and.returnValue(
+      of<never>({
+        exitoso: true,
+        datos: [
+          { id: 'per-0', nombre: 'Período 2026-1', estado: 'CERRADO' },
+          { id: 'per-1', nombre: 'Período 2026-2', estado: 'ACTIVO' },
+        ],
+      } as never)
+    );
     coordinatorService.getCaracteresAsignatura.and.returnValue(
       of({ exitoso: true, datos: [{ codigo: 'OBL', nombre: 'Obligatoria', orden: 1 }, { codigo: 'OPT', nombre: 'Optativa', orden: 2 }] })
     );
@@ -309,8 +319,8 @@ describe('CoordinatorSubjectsComponent', () => {
       expect(texto).not.toContain('1 grupos');
     });
 
-    it('pide al servidor la primera página con el tamaño de la pantalla y sin filtros', () => {
-      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, pagina: 1, tamano: 15 });
+    it('pide al servidor la primera página con el tamaño de la pantalla y el período vigente', () => {
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, idPeriodo: 'per-1', codigoCaracter: null, pagina: 1, tamano: 15 });
       expect(coordinatorService.getAsignaturasPrograma).toHaveBeenCalledWith({ busqueda: null, caracter: null, pagina: 1, tamano: 15 });
     });
 
@@ -323,7 +333,7 @@ describe('CoordinatorSubjectsComponent', () => {
       tick(300);
 
       expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledTimes(1);
-      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: 'calculo', pagina: 1, tamano: 15 });
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: 'calculo', idPeriodo: 'per-1', codigoCaracter: null, pagina: 1, tamano: 15 });
       expect(coordinatorService.getAsignaturasPrograma).toHaveBeenCalledWith({ busqueda: 'calculo', caracter: null, pagina: 1, tamano: 15 });
     }));
 
@@ -349,8 +359,85 @@ describe('CoordinatorSubjectsComponent', () => {
       component.listado.irAPagina(3);
       component.listadoAsignaturas.irAPagina(2);
 
-      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, pagina: 3, tamano: 15 });
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, idPeriodo: 'per-1', codigoCaracter: null, pagina: 3, tamano: 15 });
       expect(coordinatorService.getAsignaturasPrograma).toHaveBeenCalledWith({ busqueda: null, caracter: null, pagina: 2, tamano: 15 });
+    });
+  });
+
+  describe('E2E H-32 / H-33: período y carácter llegan a la tabla de grupos', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+
+    it('H-33: el filtro de carácter también filtra «Grupos del período» en el servidor', () => {
+      courseService.getCoordinatorCoursesPage.calls.reset();
+      coordinatorService.getAsignaturasPrograma.calls.reset();
+
+      component.onCaracter('OPT');
+
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({
+        busqueda: null, idPeriodo: 'per-1', codigoCaracter: 'OPT', pagina: 1, tamano: 15,
+      });
+      expect(coordinatorService.getAsignaturasPrograma).toHaveBeenCalledWith({ busqueda: null, caracter: 'OPT', pagina: 1, tamano: 15 });
+
+      component.onCaracter('');
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({
+        busqueda: null, idPeriodo: 'per-1', codigoCaracter: null, pagina: 1, tamano: 15,
+      });
+    });
+
+    it('H-32: parte del período vigente y lo ofrece en un selector con «Todos los períodos»', () => {
+      expect(component.idPeriodo()).toBe('per-1');
+      const opciones = Array.from(el().querySelectorAll('select[aria-label="Período académico de los grupos"] option'));
+      expect(opciones.map((o) => o.textContent?.trim())).toEqual(['Todos los períodos', 'Período 2026-1', 'Período 2026-2 (en curso)']);
+      expect(indicadores.consultarKpis).toHaveBeenCalledWith('per-1');
+    });
+
+    it('H-32: cambiar de período vuelve a pedir los grupos y la ocupación con ese período', () => {
+      courseService.getCoordinatorCoursesPage.calls.reset();
+      indicadores.consultarKpis.calls.reset();
+
+      component.onPeriodo('per-0');
+
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({
+        busqueda: null, idPeriodo: 'per-0', codigoCaracter: null, pagina: 1, tamano: 15,
+      });
+      expect(indicadores.consultarKpis).toHaveBeenCalledWith('per-0');
+
+      indicadores.consultarKpis.calls.reset();
+      component.onPeriodo('');
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({
+        busqueda: null, idPeriodo: null, codigoCaracter: null, pagina: 1, tamano: 15,
+      });
+      expect(indicadores.consultarKpis).toHaveBeenCalledWith(undefined);
+    });
+
+    it('H-32: sin período en curso o si fallan los períodos se muestran todos y el error se informa', () => {
+      coordinatorService.getPeriodosAcademicos.and.returnValue(
+        of<never>({ exitoso: true, datos: [{ id: 'per-0', nombre: 'Período 2026-1', estado: 'CERRADO' }] } as never)
+      );
+      courseService.getCoordinatorCoursesPage.calls.reset();
+      component.cargarDatos();
+      expect(component.idPeriodo()).toBe('');
+      expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledWith({ busqueda: null, idPeriodo: null, codigoCaracter: null, pagina: 1, tamano: 15 });
+
+      coordinatorService.getPeriodosAcademicos.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      component.cargarDatos();
+      fixture.detectChanges();
+      expect(component.idPeriodo()).toBe('');
+      expect(component.periodos()).toEqual([]);
+      expect(component.errorCarga()).not.toBeNull();
+    });
+
+    it('H-32: la tabla de grupos muestra la columna Período con el nombre que entrega el servidor', () => {
+      courseService.getCoordinatorCoursesPage.and.returnValue(
+        of(pagina([{ ...course, idPeriodoAcademico: 'per-1', nombrePeriodoAcademico: '2026-2' }, { ...course, id: 'crs-2', nombrePeriodoAcademico: null }]))
+      );
+      component.cargarDatos();
+      fixture.detectChanges();
+
+      const encabezados = Array.from(el().querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+      expect(encabezados).toContain('Período');
+      const celdas = Array.from(el().querySelectorAll('[data-testid="periodo-grupo"]')).map((td) => td.textContent?.trim());
+      expect(celdas).toEqual(['2026-2', '—']);
     });
   });
 

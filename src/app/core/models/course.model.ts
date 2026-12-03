@@ -35,6 +35,9 @@ export interface Course {
   /** DEC-077 (GET /coordinador/grupos): programa responsable del grupo y si el coordinador autenticado puede gestionarlo. */
   nombreProgramaResponsable?: string | null;
   esResponsable?: boolean;
+  /** E2E H-32: período académico del grupo (GET /coordinador/grupos y /docente/asignaturas); dos grupos del mismo nombre se distinguen por él. */
+  idPeriodoAcademico?: string | null;
+  nombrePeriodoAcademico?: string | null;
 }
 
 /** F1: franja del horario semanal de un grupo. `dia` es el código de dbo.Dia (LU, MA, MI, JU, VI, SA, DO). */

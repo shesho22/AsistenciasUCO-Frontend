@@ -5,7 +5,7 @@ Una prueba cuenta para una HU cuando su archivo cita el código HU en un `descri
 paréntesis es la cantidad de casos (`it`/`test`) del archivo. Esta tabla es la columna "Pruebas (frontend)" de la
 HU-CATALOG (`AsistenciasUCO-Infra/docs/user-stories/HU-CATALOG.md`).
 
-Resumen: 74 HU con pruebas en 96 de 325 archivos de prueba.
+Resumen: 74 HU con pruebas en 96 de 326 archivos de prueba.
 
 | HU | Capa | Archivos | Casos | Pruebas |
 |---|---|---|---|---|
@@ -28,13 +28,13 @@ Resumen: 74 HU con pruebas en 96 de 325 archivos de prueba.
 | HU051 | unitaria | 8 | 219 | `src/app/core/interceptors/mock-backend.interceptor.spec.ts` (42)<br>`src/app/core/services/group.service.spec.ts` (7)<br>`src/app/features/attendance/attendance-control/attendance-control.component.spec.ts` (51)<br>`src/app/features/attendance/attendance-control/components/group-sessions-overview.component.spec.ts` (28)<br>`src/app/features/teacher/teacher-grupos/components/modals/teacher-retiro-estudiante-modal.component.spec.ts` (8)<br>`src/app/features/teacher/teacher-grupos/components/teacher-grupo-estudiantes.component.spec.ts` (10)<br>`src/app/features/teacher/teacher-grupos/components/teacher-grupo-hub.component.spec.ts` (22)<br>`src/app/features/teacher/teacher-grupos/teacher-grupos.component.spec.ts` (51) |
 | HU053 | unitaria | 1 | 51 | `src/app/features/teacher/teacher-grupos/teacher-grupos.component.spec.ts` (51) |
 | HU055 | unitaria | 1 | 51 | `src/app/features/teacher/teacher-grupos/teacher-grupos.component.spec.ts` (51) |
-| HU058 | unitaria | 3 | 107 | `src/app/core/services/course.service.spec.ts` (37)<br>`src/app/features/teacher/teacher-grupos/components/teacher-grupos-list.component.spec.ts` (19)<br>`src/app/features/teacher/teacher-grupos/teacher-grupos.component.spec.ts` (51) |
+| HU058 | unitaria | 3 | 111 | `src/app/core/services/course.service.spec.ts` (40)<br>`src/app/features/teacher/teacher-grupos/components/teacher-grupos-list.component.spec.ts` (20)<br>`src/app/features/teacher/teacher-grupos/teacher-grupos.component.spec.ts` (51) |
 | HU060 | unitaria | 1 | 14 | `src/app/features/coordinator/coordinator-sesiones-grupo/coordinator-sesiones-grupo.component.spec.ts` (14) |
 | HU061 | unitaria | 4 | 61 | `src/app/core/mocks/mock-consultas-transversales.spec.ts` (8)<br>`src/app/core/services/consultas-transversales.service.spec.ts` (14)<br>`src/app/features/coordinator/coordinator-consolidado/consolidado-asistencia.component.spec.ts` (25)<br>`src/app/features/coordinator/coordinator-sesiones-grupo/coordinator-sesiones-grupo.component.spec.ts` (14) |
 | HU062 | unitaria | 1 | 60 | `src/app/core/services/coordinator-management.service.spec.ts` (60) |
 | HU063 | unitaria | 1 | 60 | `src/app/core/services/coordinator-management.service.spec.ts` (60) |
 | HU064 | unitaria | 1 | 14 | `src/app/features/coordinator/coordinator-sesiones-grupo/coordinator-sesiones-grupo.component.spec.ts` (14) |
-| HU074 | unitaria | 6 | 195 | `src/app/core/interceptors/mock-backend.interceptor.spec.ts` (42)<br>`src/app/core/services/coordinator-management.service.spec.ts` (60)<br>`src/app/features/coordinator/coordinator-groups/coordinator-groups.component.spec.ts` (35)<br>`src/app/features/coordinator/coordinator-study-plans/components/study-plan-mesh.component.spec.ts` (12)<br>`src/app/features/coordinator/coordinator-study-plans/pages/study-plan-mesh-page.component.spec.ts` (34)<br>`src/app/features/dean/dean-plan-malla/dean-plan-malla.component.spec.ts` (12) |
+| HU074 | unitaria | 6 | 202 | `src/app/core/interceptors/mock-backend.interceptor.spec.ts` (42)<br>`src/app/core/services/coordinator-management.service.spec.ts` (60)<br>`src/app/features/coordinator/coordinator-groups/coordinator-groups.component.spec.ts` (42)<br>`src/app/features/coordinator/coordinator-study-plans/components/study-plan-mesh.component.spec.ts` (12)<br>`src/app/features/coordinator/coordinator-study-plans/pages/study-plan-mesh-page.component.spec.ts` (34)<br>`src/app/features/dean/dean-plan-malla/dean-plan-malla.component.spec.ts` (12) |
 | HU079 | unitaria | 3 | 74 | `src/app/core/services/coordinator-management.service.spec.ts` (60)<br>`src/app/features/coordinator/coordinator-study-plans/components/study-plan-form.component.spec.ts` (7)<br>`src/app/features/coordinator/coordinator-study-plans/pages/study-plan-form-page.component.spec.ts` (7) |
 | HU080 | unitaria | 2 | 67 | `src/app/core/services/coordinator-management.service.spec.ts` (60)<br>`src/app/features/coordinator/coordinator-study-plans/components/study-plan-form.component.spec.ts` (7) |
 | HU081 | unitaria | 1 | 60 | `src/app/core/services/coordinator-management.service.spec.ts` (60) |
