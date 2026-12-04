@@ -253,6 +253,7 @@ type StudentEnrollmentField =
               [grupoId]="selectedCourseId()"
               [titulo]="tituloProyeccion()"
               (cerrarToma)="solicitarCierreToma()"
+              (dejarDeProyectar)="ocultarProyeccion()"
             />
           }
         }
@@ -576,6 +577,16 @@ export class AttendanceControlComponent {
   dejarDeProyectar(): void {
     this.tomaProyectada.set(null);
     this.qrActual.set(null);
+  }
+
+  /**
+   * E2E H-11: el docente oculta la proyección sin cerrar la toma. Se recargan las tomas para que la lista y una nueva
+   * proyección muestren el total de presentes vigente.
+   */
+  ocultarProyeccion(): void {
+    this.dejarDeProyectar();
+    const sesionId = this.selectedSessionId();
+    if (sesionId) this.cargarTomas(sesionId);
   }
 
   solicitarCierreToma(): void {
