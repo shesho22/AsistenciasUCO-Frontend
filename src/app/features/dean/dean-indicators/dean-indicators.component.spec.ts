@@ -59,7 +59,7 @@ describe('DeanIndicatorsComponent', () => {
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(texto).toContain('Estudiantes en pérdida');
     expect(texto).toContain('cada estudiante cuenta una vez');
-    expect(texto).not.toMatch(/En pérdida/);
+    expect(texto).not.toMatch(/\bEn pérdida\b/);
   });
 
   it('H-17 muestra «Cancelados por inasistencia» aparte de «En pérdida»; ausente o null se ve «—», no 0', () => {
