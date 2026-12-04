@@ -20,6 +20,7 @@ import { CoordinadorSesionesService } from '../../../core/services/coordinador-s
 import { CoordinatorProgramService } from '../../../core/services/coordinator-program.service';
 import { AdminIndicatorsService } from '../../../core/services/admin-indicators.service';
 import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
+import { soloMatriculasActivas } from '../../../core/utils/matricula-activa.util';
 import { StudentManagementService } from '../../../core/services/student-management.service';
 import { AttendanceClaimService } from '../../../core/services/attendance-claim.service';
 import { SesionCalendarioService } from '../../../core/services/sesion-calendario.service';
@@ -396,7 +397,8 @@ export class OverviewComponent implements OnInit {
         this.studentService.getMaterias().subscribe({
           next: (res) => {
             if (res.exitoso && res.datos) {
-              this.materias.set(res.datos);
+              // H-18: el tablero opera solo con matrículas activas; las canceladas o retiradas se ven en Mis Materias.
+              this.materias.set(soloMatriculasActivas(res.datos));
               this.estadoMateriasEstudiante.set('LISTO');
               this.recalcularProximaClase();
             } else {

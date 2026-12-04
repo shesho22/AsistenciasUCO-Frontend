@@ -29,8 +29,12 @@ const TAMANO_HISTORIAL = 10;
     <section class="mt-4 space-y-4" aria-labelledby="titulo-parametros-respaldo" data-testid="parametros-respaldo">
       <div>
         <h3 id="titulo-parametros-respaldo" class="text-base font-bold text-warm-900">Parámetros del sistema (vista de respaldo)</h3>
-        <p class="mt-1 text-xs text-warm-600">
-          Consulta y edición directa de los parámetros mientras el Catálogo de Parámetros no está disponible.
+        <p class="mt-1 text-xs text-warm-600" data-testid="respaldo-descripcion">
+          @if (soloLectura()) {
+            Consulta de los parámetros mientras el Catálogo de Parámetros no está disponible. Los cambios se hacen en el Catálogo de Parámetros.
+          } @else {
+            Consulta y edición directa de los parámetros mientras el Catálogo de Parámetros no está disponible.
+          }
         </p>
       </div>
 
@@ -58,15 +62,17 @@ const TAMANO_HISTORIAL = 10;
             class="min-h-[44px] w-44 rounded-xl border border-warm-200 bg-white px-3 py-2 text-sm text-warm-900 focus:outline-none focus:ring-2 focus:ring-primary-600"
           />
         </div>
-        <label class="flex min-h-[44px] items-center gap-2 text-xs font-bold text-warm-700">
-          <input
-            type="checkbox"
-            data-testid="filtro-editables"
-            [checked]="soloEditables()"
-            (change)="soloEditables.set($any($event.target).checked)"
-          />
-          Solo editables
-        </label>
+        @if (!soloLectura() || soloEditables()) {
+          <label class="flex min-h-[44px] items-center gap-2 text-xs font-bold text-warm-700">
+            <input
+              type="checkbox"
+              data-testid="filtro-editables"
+              [checked]="soloEditables()"
+              (change)="soloEditables.set($any($event.target).checked)"
+            />
+            Solo editables
+          </label>
+        }
         <button type="submit" class="min-h-[44px] rounded-xl bg-primary-700 px-4 py-2 text-xs font-bold text-white hover:bg-primary-800">
           Buscar
         </button>
@@ -302,6 +308,12 @@ export class ParametrosRespaldoComponent implements OnInit {
   readonly historialTotalPaginas = signal(1);
   readonly cargandoHistorial = signal(false);
   readonly errorHistorial = signal<LoadErrorState | null>(null);
+
+  /** H-35: la página trae filas y ninguna es editable (el Catálogo es el único lugar de edición): vista de solo lectura. */
+  readonly soloLectura = computed(() => {
+    const filas = this.parametros();
+    return filas.length > 0 && filas.every((p) => p.esEditable === false);
+  });
 
   readonly valorEfectivo = computed(() => this.nuevoValor() ?? this.edicion()?.valor ?? '');
   readonly esNumerico = computed(() => ['INT', 'DECIMAL', 'NUMERO'].includes(this.edicion()?.tipoDato?.toUpperCase() ?? ''));
