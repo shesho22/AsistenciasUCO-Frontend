@@ -51,7 +51,7 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
                 <th scope="col">Horas de falta</th>
                 <th scope="col" class="text-right">Estudiantes</th>
                 <th scope="col" class="text-right">En riesgo</th>
-                <th scope="col" class="text-right">En pérdida</th>
+                <th scope="col" class="text-right" title="Personas con matrícula activa en el período vigente; cada estudiante cuenta una vez.">Estudiantes en pérdida</th>
                 <th scope="col" class="text-right">Cancelados por inasistencia</th>
                 <th scope="col" class="text-right">Retención</th>
               </tr>
@@ -91,7 +91,7 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
                 <dt class="text-warm-600">Ausentismo</dt><dd class="text-right font-semibold tabular-nums">{{ porcentaje(p.porcentajeAusentismo) }}</dd>
                 <dt class="text-warm-600">Estudiantes</dt><dd class="text-right tabular-nums">{{ p.totalEstudiantes }}</dd>
                 <dt class="text-warm-600">En riesgo</dt><dd class="text-right tabular-nums">{{ p.estudiantesRiesgo }}</dd>
-                <dt class="text-warm-600">En pérdida</dt><dd class="text-right tabular-nums">{{ p.estudiantesPerdida }}</dd>
+                <dt class="text-warm-600">Estudiantes en pérdida</dt><dd class="text-right tabular-nums">{{ p.estudiantesPerdida }}</dd>
                 <dt class="text-warm-600">Cancelados por inasistencia</dt><dd class="text-right tabular-nums" data-testid="comparativa-cancelados-tarjeta">{{ p.estudiantesCanceladosInasistencia ?? '—' }}</dd>
                 <dt class="text-warm-600">Retención</dt><dd class="text-right tabular-nums">{{ porcentaje(p.tasaRetencion) }}</dd>
               </dl>

@@ -122,7 +122,7 @@ describe('ConsolidadoAsistenciaComponent (HU061)', () => {
     const rotulos = Array.from(tabla.querySelectorAll('tbody tr:first-child td[data-label]')).map((td) => td.getAttribute('data-label'));
     expect(rotulos).toContain('Materia / Grupo');
     expect(rotulos).toContain('% Inasistencia');
-    expect(rotulos).toContain('Pérdida');
+    expect(rotulos).toContain('Matrículas en pérdida');
   });
 
   it('P1 movil/escritorio: marco con desplazamiento propio (encabezado fijo) y columnas de expandir y materia fijas a la izquierda', () => {

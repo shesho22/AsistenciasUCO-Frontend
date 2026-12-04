@@ -38,7 +38,11 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
           <app-kpi-card etiqueta="Programas" [valor]="k.totalProgramas" />
           <app-kpi-card etiqueta="Estudiantes con matrícula activa" [valor]="k.totalEstudiantes" />
           <app-kpi-card etiqueta="En riesgo" [valor]="k.estudiantesRiesgo" />
-          <app-kpi-card etiqueta="En pérdida" [valor]="k.estudiantesPerdida" />
+          <app-kpi-card
+            etiqueta="Estudiantes en pérdida"
+            [valor]="k.estudiantesPerdida"
+            descripcion="Personas con matrícula activa en el período vigente; cada estudiante cuenta una vez."
+          />
           <app-kpi-card etiqueta="Cancelados por inasistencia" [valor]="k.estudiantesCanceladosInasistencia ?? '—'" />
           <app-kpi-card etiqueta="Retención por asistencia (período vigente)" [valor]="k.tasaRetencion" unidad="%" />
           <app-kpi-card etiqueta="Ausentismo" [valor]="k.porcentajeAusentismo" unidad="%" />

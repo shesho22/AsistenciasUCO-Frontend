@@ -40,6 +40,7 @@ export interface RevisionCancelacion {
   escaladoADecano?: boolean;
   requiereAccionDocente?: boolean;
   requiereAccionResolutor?: boolean;
+  /** Solo en las bandejas del coordinador y del decano; la del docente no lo envía (TD-118: el docente nunca resuelve). */
   esResolutorActual?: boolean;
   accionesPermitidas?: string[];
   perfilResolutorActual?: PerfilResolutor;
@@ -117,4 +118,10 @@ export interface DecisionDocentePayload {
 export interface DecisionResolutorPayload {
   decision: DecisionResolutor;
   motivo: string;
+}
+
+/** TD-117: total de revisiones pendientes del rol y, si hay exactamente una, el grupo al que pertenece. */
+export interface ResumenRevisionesPendientes {
+  total: number;
+  grupoUnicoId: string | null;
 }
