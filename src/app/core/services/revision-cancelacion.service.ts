@@ -8,6 +8,7 @@ import {
   DecisionResolutorPayload,
   FiltroRevisionesCancelacion,
   RevisionCancelacion,
+  ResumenRevisionesPendientes,
 } from '../models/revision-cancelacion.model';
 import { ApiDataResponse } from '../api/models/api-data-response.model';
 import { ApiPageResponse } from '../api/models/api-page-response.model';
@@ -89,22 +90,34 @@ export class RevisionCancelacionService {
     );
   }
 
-  /** Conteos en vuelo por rol: el menú y el KPI del panel piden lo mismo a la vez y comparten una sola petición. */
-  private readonly conteosEnVuelo = new Map<'DOCENTE' | 'COORDINADOR', Observable<number>>();
+  /** Resúmenes en vuelo por rol: el menú y el KPI del panel piden lo mismo a la vez y comparten una sola petición. */
+  private readonly resumenesEnVuelo = new Map<'DOCENTE' | 'COORDINADOR', Observable<ResumenRevisionesPendientes>>();
 
-  /** Revisiones que el rol debe atender (el decano solo consulta, no tiene pendientes propios). */
-  contarPendientes(rol: 'DOCENTE' | 'COORDINADOR'): Observable<number> {
-    const enVuelo = this.conteosEnVuelo.get(rol);
+  /**
+   * Revisiones que el rol debe atender (el decano solo consulta, no tiene pendientes propios), con una sola fila:
+   * TD-117: si hay exactamente una, se conoce su grupo y el tablero del docente puede enlazar directo a él.
+   */
+  resumenPendientes(rol: 'DOCENTE' | 'COORDINADOR'): Observable<ResumenRevisionesPendientes> {
+    const enVuelo = this.resumenesEnVuelo.get(rol);
     if (enVuelo) return enVuelo;
     const consulta = rol === 'DOCENTE'
       ? this.consultarDocente({ soloPendientes: true, tamano: 1 })
       : this.consultarCoordinador({ soloPendientes: true, tamano: 1 });
     const compartido = consulta.pipe(
-      map((res) => Number(res.totalElementos ?? 0)),
-      finalize(() => this.conteosEnVuelo.delete(rol)),
+      map((res) => {
+        const total = Number(res.totalElementos ?? 0);
+        const grupoUnicoId = total === 1 ? res.elementos?.[0]?.grupo?.id ?? null : null;
+        return { total, grupoUnicoId };
+      }),
+      finalize(() => this.resumenesEnVuelo.delete(rol)),
       shareReplay({ bufferSize: 1, refCount: false })
     );
-    this.conteosEnVuelo.set(rol, compartido);
+    this.resumenesEnVuelo.set(rol, compartido);
     return compartido;
+  }
+
+  /** Revisiones que el rol debe atender (el decano solo consulta, no tiene pendientes propios). */
+  contarPendientes(rol: 'DOCENTE' | 'COORDINADOR'): Observable<number> {
+    return this.resumenPendientes(rol).pipe(map((r) => r.total));
   }
 }

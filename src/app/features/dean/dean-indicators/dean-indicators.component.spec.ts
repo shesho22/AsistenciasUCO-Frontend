@@ -53,6 +53,15 @@ describe('DeanIndicatorsComponent', () => {
     expect(component.service.kpis()).toEqual(kpis);
   });
 
+  it('TD-116 rotula el indicador como «Estudiantes en pérdida» y aclara que cuenta personas, no matrículas', () => {
+    component.service.kpis.set({ ...kpis });
+    fixture.detectChanges();
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Estudiantes en pérdida');
+    expect(texto).toContain('cada estudiante cuenta una vez');
+    expect(texto).not.toMatch(/\bEn pérdida\b/);
+  });
+
   it('H-17 muestra «Cancelados por inasistencia» aparte de «En pérdida»; ausente o null se ve «—», no 0', () => {
     const valorDe = (etiqueta: string): string => {
       const tarjeta = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-kpi-card'))
@@ -61,7 +70,7 @@ describe('DeanIndicatorsComponent', () => {
     };
     component.service.kpis.set({ ...kpis, estudiantesCanceladosInasistencia: 4 });
     fixture.detectChanges();
-    expect(valorDe('En pérdida')).toBe('3');
+    expect(valorDe('Estudiantes en pérdida')).toBe('3');
     expect(valorDe('Cancelados por inasistencia')).toBe('4');
     component.service.kpis.set({ ...kpis, estudiantesCanceladosInasistencia: 0 });
     fixture.detectChanges();
