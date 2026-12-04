@@ -210,6 +210,34 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     expect(hijo(TomaQrProyeccionComponent)).not.toBeNull();
   });
 
+  it('E2E H-11 "Dejar de proyectar" oculta la proyeccion sin cerrar la toma y recarga las tomas de la sesion', async () => {
+    const c = await entrarYEsperarVista();
+    tomaService.abrirToma.and.returnValue(of({ exitoso: true, datos: toma({ modo: 'QR' }) }));
+    qrService.abrirQr.and.returnValue(of({ exitoso: true, datos: qr }));
+    c.onModoElegido('QR');
+    fixture.detectChanges();
+    const blocks = await fixture.getDeferBlocks();
+    await blocks[5]!.render(DeferBlockState.Complete);
+    tomaService.consultarTomas.calls.reset();
+
+    hijo(TomaQrProyeccionComponent)!.dejarDeProyectar.emit();
+    fixture.detectChanges();
+
+    expect(c.tomaProyectada()).toBeNull();
+    expect(hijo(TomaQrProyeccionComponent)).toBeNull();
+    expect(tomaService.cerrarToma).not.toHaveBeenCalled();
+    expect(tomaService.consultarTomas).toHaveBeenCalledOnceWith('session-1');
+  });
+
+  it('E2E H-11 ocultar la proyeccion sin sesion elegida no consulta tomas', () => {
+    const c = entrar();
+    c.selectedSessionId.set('');
+    tomaService.consultarTomas.calls.reset();
+    c.ocultarProyeccion();
+    expect(c.tomaProyectada()).toBeNull();
+    expect(tomaService.consultarTomas).not.toHaveBeenCalled();
+  });
+
   it('B2-F-09 si abrir la toma falla muestra el mensaje del backend y no pide QR', () => {
     const c = entrar();
     tomaService.abrirToma.and.returnValue(throwError(() => apiHttpError(409, 'Ya hay una toma abierta.', 'TOM_003')));
