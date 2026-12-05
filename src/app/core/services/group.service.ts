@@ -1,12 +1,10 @@
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, delay, from, of, switchMap, throwError } from 'rxjs';
+import { Observable, catchError, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiListResponse } from '../api/models/api-list-response.model';
-import { EstudianteGrupoApiDto } from '../api/models/estudiante-grupo-api-dto.model';
 import { GrupoApiDto } from '../api/models/grupo-api-dto.model';
 import { ProgramaResumen } from '../models/role-management.model';
-import { MOCK_ESTUDIANTES_DIRECTORIO } from '../mocks/role-management.mock';
 import { BYPASS_GLOBAL_ERROR_TOAST } from '../interceptors/error.interceptor';
 
 @Injectable({

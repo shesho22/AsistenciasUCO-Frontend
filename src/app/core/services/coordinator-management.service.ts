@@ -191,9 +191,6 @@ export class CoordinatorManagementService {
   private readonly periodosSignal = signal<PeriodoAcademicoItem[]>([]);
   public periodos = this.periodosSignal.asReadonly();
 
-  private readonly estudiantesSignal = signal<EstudianteDirectorioItem[]>([]);
-  public estudiantes = this.estudiantesSignal.asReadonly();
-
   private readonly programaService = inject(CoordinatorProgramService);
 
   /** S4: el programa seleccionado por el coordinador (nulo mientras no se conozcan sus programas). */

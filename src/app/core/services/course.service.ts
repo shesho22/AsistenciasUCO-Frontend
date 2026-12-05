@@ -8,7 +8,7 @@ import { AsignaturaDocenteApiDto } from '../api/models/asignatura-docente-api-dt
 import { GrupoProgramaItem } from '../models/asistencia-programa.model';
 import { GrupoFacultadApiDto } from '../api/models/grupo-facultad-api-dto.model';
 import { ApiPageResponse } from '../api/models/api-page-response.model';
-import { obtenerTodasLasPaginas, paramsSinVacios } from '../api/pagination.util';
+import { paramsSinVacios } from '../api/pagination.util';
 import { HorarioDocenteApiDto } from '../api/models/horario-docente-api-dto.model';
 import { Course, FranjaHorario } from '../models/course.model';
 import { PrevisualizacionHorarioGrupo, PrevisualizarHorarioPayload } from '../models/horario-grupo.model';
@@ -173,16 +173,6 @@ export class CourseService {
         colorCategory: colors[index % colors.length],
       };
     });
-  }
-
-  /** Solo con el simulador del frontend (USE_MOCKS): los grupos del estado local. */
-  private getGroupsAsCourses(): Observable<ApiResponse<Course[]>> {
-    const courses = [...this.coursesSignal()];
-    return of({
-      exitoso: true,
-      total: courses.length,
-      datos: courses,
-    }).pipe(delay(250));
   }
 
   private buildCourses(
