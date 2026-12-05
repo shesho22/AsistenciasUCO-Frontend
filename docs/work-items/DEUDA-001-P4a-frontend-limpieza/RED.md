@@ -16,9 +16,7 @@ Corrida conjunta de los 13 archivos de abajo: 129 pruebas, 31 en rojo (30 + la f
   `getStudentsByGroup` está en `['GroupService','StudentService']` y se espera `['StudentService']`.
 - **Decisión:** el dueño de `getStudentsByGroup` es `StudentService` (ya concentra el padrón del grupo: `getPadronGrupoPagina`).
   `GroupService.getStudentsByGroup` se retira y `attendance-control.component.ts` (líneas ~705 y ~1442) pasa a `studentService`.
-- Para el implementador (no se editaron, desaparecen con los métodos): bloques de `course.service.spec.ts` (`getDeanCourses`, líneas ~378, 540, 570, 580),
-  `coordinator-management.service.spec.ts` (`getEstudiantesDirectorio`, ~513, 788), `group.service.spec.ts:25` y los mocks de
-  `groupService.getStudentsByGroup` en los specs de `attendance-control` y `golden-path-real-mode.spec.ts` (pasan a `StudentService`).
+- Retiros y migraciones de specs: ver «TD-114: specs retirados y migrados».
 
 ## TD-113 (ROJO)
 - `src/app/features/dashboard/overview/components/overview-rotulo-periodo.spec.ts` (nuevo): 5 rojas.
@@ -43,8 +41,7 @@ Corrida conjunta de los 13 archivos de abajo: 129 pruebas, 31 en rojo (30 + la f
   («conserva el primer tipo del catálogo») por cambio formal de decisión (plan 2.2/TD-119), no para evadir un fallo.
 - `coordinator-docente-form-modal.component.spec.ts` (editado, verde): `llenarNuevo()` ahora elige el tipo y la prueba T-FE-03 de "primer tipo por defecto"
   pasó a "no preselecciona ninguno"; mismo motivo.
-- Otros sitios con la misma preselección, sin spec propio (no estaban en el encargo; los cubre el mismo criterio): `dean-programa-form-modal.component.ts:170`,
-  `admin-estudiantes/admision-estudiante-modal.component.ts:314`, `cargarTipos` de `admin-decanos`/`dean-coordinadores`.
+- `dean-programa-form-modal:170` y `admision-estudiante-modal:314`: ver la ampliación de más abajo.
 - **Totales en el cliente (puntos 1 y 2 de TD-119): se queda en el cliente (decisión), sin spec.** `admin-facultades` (`totalActivas`, `totalInactivas`,
   `totalConDecano`) y el contador de `admin-decanos` se calculan sobre listados completos (`/admin/facultades`, `/admin/decanos`) que no entregan total
   del servidor hoy; `dean-programas` no tiene total del servidor verificado. Si P2/P3 agrega un total al servidor, se especifica entonces.
@@ -57,12 +54,35 @@ Corrida conjunta de los 13 archivos de abajo: 129 pruebas, 31 en rojo (30 + la f
 - El spec ya no importa la constante (usa `import * as` para comprobar su ausencia).
 
 ## TD-076 (ROJO)
-- `features/coordinator/coordinator-consolidado/consolidado-asistencia.component.spec.ts` (editado, 3 rojas nuevas en `TD-076`).
-- Hoy el consolidado **no tiene columna** de horas dictadas: la base va dentro de «% Inasistencia» («3,46 % · 2 h 15 min de 65 h»). **Decisión de este spec:**
-  se agrega `th[data-testid="col-horas-dictadas"]` con el texto de catálogo «Horas dictadas por grupo» y `td[data-testid="horas-dictadas"]` por fila con
-  `formatearHorasMinutos(horasDictadas)` («65 h»). La cifra de inasistencia no cambia. Si se prefiere solo rotular sin columna, ajustar el spec antes de implementar.
+- `features/coordinator/coordinator-consolidado/consolidado-asistencia.component.spec.ts` (editado, 3 rojas en `TD-076`).
+- **Decisión del responsable (2do commit): solo se aclara el rótulo, sin columna nueva.** Se exige `th [data-testid="nota-horas-dictadas"]` dentro del
+  encabezado «% Inasistencia» con el texto de catálogo «Horas dictadas por grupo» (probado con `registrarTextoCatalogo`); no deben existir
+  `col-horas-dictadas` ni `horas-dictadas`, y la celda `inasistencia` conserva «3,46 % · 2 h 15 min de 65 h».
 - Extracto: `texto del rótulo en MENSAJES_UI: Expected undefined not to be undefined`.
 
+## TD-119, ampliación (2do commit; ROJO)
+- `features/dean/dean-programas/components/dean-programa-form-modal.sin-tipo.spec.ts` (nuevo, 2 rojas): el alta con coordinador nuevo arranca sin tipo
+  (`persona().tipoIdentificacionId ''`, `select` en `''`), no es válida ni emite sin elegirlo; con tipo elegido emite con ese tipo (verde).
+- `features/admin/admin-estudiantes/admision-estudiante-modal.sin-tipo.spec.ts` (nuevo, 3 rojas): `tipoIdentificacionId()` queda `''` al cargar el catálogo,
+  el `select` arranca en `''` y sin tipo `esValido()` es false.
+
+## TD-114: specs retirados y migrados (2do commit)
+Para que el conjunto congelado sea el final. Retirados porque solo probaban métodos que el plan elimina:
+- `core/services/group.service.spec.ts`: prueba «consulta los estudiantes del grupo en el endpoint definitivo» (`GroupService.getStudentsByGroup`); el mismo
+  endpoint ya lo cubre `student.service.spec.ts:74`.
+- `core/services/course.service.spec.ts`: prueba «getDeanCourses lee GET /decano/grupos…» (la ruta vigente `getDeanCoursesPage` tiene su propio bloque).
+  Las otras tres pruebas que usaban `getDeanCourses` (mapeo del grupo, respuesta vacía, 403 sin reintento) **se migraron** a `getDeanCoursesPage` para no perder
+  cobertura de mapeo ni de errores.
+- `core/services/coordinator-management.service.spec.ts`: prueba «getEstudiantesDirectorio consulta el directorio institucional» (describe `Estudiantes y
+  Matrículas`, quedó vacío y se quitó) y, en la prueba S4, la llamada a `getEstudiantesDirectorio()` (se conserva la verificación de `programaId` en
+  `getEstudiantesDirectorioPagina`). Quien implemente decide si la señal `estudiantes()` sigue existiendo.
+Migrados de `GroupService.getStudentsByGroup` a `StudentService.getStudentsByGroup` (el spy de `GroupService` queda con `descargarPlanillaExcel`/`getAllGroups`):
+- `core/golden-path-real-mode.spec.ts` (2 pruebas: ruta GET `/grupos/{id}/estudiantes` y propagación del error HTTP).
+- `attendance-control.component.spec.ts`, `.cancelada.spec.ts`, `.ses01.spec.ts`, `.tomas.spec.ts`, `.workflows.spec.ts`.
+- Efecto en rojo: `attendance-control.component.ts` aún llama `groupService.getStudentsByGroup` (`TypeError: this.groupService.getStudentsByGroup is not a function`);
+  quedan rojas ~42 pruebas de esa carpeta hasta que los llamadores (líneas ~705 y ~1442) usen `studentService`. Es el mismo cambio exigido por TD-114; no hay
+  que tocar specs. `sesion-acciones.component.spec.ts` y `teacher-grupos.component.spec.ts` ya usaban `StudentService` y siguen verdes.
+
 ## Conflictos con specs existentes que debe resolver el implementador
-- Los specs de métodos eliminados de TD-114 (arriba).
+- Ninguno: los specs de TD-114 ya se retiraron o migraron (sección anterior).
 - El simulador `core/interceptors/mock-backend.interceptor.ts` y `core/mocks/*` conservan `'CC'` en datos de ejemplo (no se tocó, queda fuera de esta fase).

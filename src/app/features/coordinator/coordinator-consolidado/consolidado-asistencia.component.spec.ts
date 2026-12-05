@@ -259,7 +259,7 @@ describe('ConsolidadoAsistenciaComponent (HU061)', () => {
       expect(el(fixture).querySelector('[data-testid="inasistencia"]')?.textContent?.trim()).toBe('3,46 % · 2 h 15 min de 65 h');
     });
 
-    // DEUDA-001 P4a TD-076: las horas dictadas son las del grupo (no por estudiante); el rótulo sale del catálogo.
+    // DEUDA-001 P4a TD-076: solo se aclara el rótulo (sin columna nueva): nota en el encabezado «% Inasistencia», texto del catálogo.
     describe('TD-076: rótulo «Horas dictadas por grupo»', () => {
       const ROTULO = 'Horas dictadas por grupo';
       const codigoRotulo = () => (Object.keys(MENSAJES_UI) as CodigoMensajeUi[]).find((c) => (MENSAJES_UI[c] as string) === ROTULO);
@@ -269,13 +269,14 @@ describe('ConsolidadoAsistenciaComponent (HU061)', () => {
         expect(codigoRotulo()).withContext('texto del rótulo en MENSAJES_UI').toBeDefined();
       });
 
-      it('la tabla tiene la columna «Horas dictadas por grupo» y cada fila muestra las horas del grupo', () => {
+      it('el encabezado «% Inasistencia» lleva la nota «Horas dictadas por grupo» y la celda conserva su texto', () => {
         const fixture = crear(false);
-        listar(fixture, 'coordinador', [{ ...grupo('ASG-1', 'Cálculo', 'DOC-1'), horasDictadas: 65 }]);
+        listar(fixture, 'coordinador', [{ ...grupo('ASG-1', 'Cálculo', 'DOC-1'), porcentajeInasistencia: 3.46, horasDictadas: 65 }]);
 
-        const encabezado = el(fixture).querySelector('th[data-testid="col-horas-dictadas"]');
-        expect(encabezado?.textContent?.trim()).toBe(ROTULO);
-        expect(el(fixture).querySelector('td[data-testid="horas-dictadas"]')?.textContent?.trim()).toBe('65 h');
+        expect(el(fixture).querySelector('th [data-testid="nota-horas-dictadas"]')?.textContent?.trim()).toBe(ROTULO);
+        expect(el(fixture).querySelector('[data-testid="col-horas-dictadas"]')).toBeNull();
+        expect(el(fixture).querySelector('[data-testid="horas-dictadas"]')).toBeNull();
+        expect(el(fixture).querySelector('[data-testid="inasistencia"]')?.textContent?.trim()).toBe('3,46 % · 2 h 15 min de 65 h');
       });
 
       it('el rótulo viene del catálogo, no de un literal de la plantilla', () => {
@@ -285,7 +286,7 @@ describe('ConsolidadoAsistenciaComponent (HU061)', () => {
         const fixture = crear(false);
         listar(fixture, 'coordinador', [grupo('ASG-1', 'Cálculo', 'DOC-1')]);
 
-        expect(el(fixture).querySelector('th[data-testid="col-horas-dictadas"]')?.textContent?.trim()).toBe('Horas del grupo (catálogo remoto)');
+        expect(el(fixture).querySelector('th [data-testid="nota-horas-dictadas"]')?.textContent?.trim()).toBe('Horas del grupo (catálogo remoto)');
       });
     });
 

@@ -69,7 +69,8 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     tomasEvents$ = new Subject<unknown>();
     const courseService = jasmine.createSpyObj<CourseService>('CourseService', ['getCurrentTeacherCourses']);
     const sessionService = jasmine.createSpyObj('SessionService', ['getSessionsByGroup', 'createSession']);
-    const groupService = jasmine.createSpyObj('GroupService', ['getStudentsByGroup']);
+    const groupService = jasmine.createSpyObj('GroupService', ['descargarPlanillaExcel']);
+    const studentService = jasmine.createSpyObj('StudentService', ['enrollStudentInGroup', 'getStudentsByGroup']);
     attendanceService = jasmine.createSpyObj('AttendanceService', ['getAttendancesByGroup', 'saveBatchAttendance']);
     tomaService = jasmine.createSpyObj('TomaAsistenciaService', [
       'abrirToma', 'consultarTomas', 'cerrarToma', 'registrarAsistencias', 'consultarFaltantes', 'consultarAsistencias',
@@ -84,7 +85,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
 
     courseService.getCurrentTeacherCourses.and.returnValue(of<never>({ exitoso: true, datos: [course] } as never));
     sessionService.getSessionsByGroup.and.returnValue(of({ exitoso: true, datos: [session], total: 1 } as never));
-    groupService.getStudentsByGroup.and.returnValue(of({
+    studentService.getStudentsByGroup.and.returnValue(of({
       exitoso: true, total: 1,
       datos: [{ id: 'm-1', idEstudiante: 'student-1', documento: '1', nombreCompleto: 'Ada', correo: 'a@x.test', codigoEstado: 'A', nombreEstado: 'Activo' }],
     }));
@@ -110,7 +111,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
         { provide: CourseService, useValue: courseService },
         { provide: SessionService, useValue: sessionService },
         { provide: GroupService, useValue: groupService },
-        { provide: StudentService, useValue: jasmine.createSpyObj('StudentService', ['enrollStudentInGroup']) },
+        { provide: StudentService, useValue: studentService },
         { provide: AttendanceService, useValue: attendanceService },
         { provide: AttendanceClaimService, useValue: claims },
         { provide: CatalogService, useValue: { getIdentityDocumentTypes: () => of([]) } },

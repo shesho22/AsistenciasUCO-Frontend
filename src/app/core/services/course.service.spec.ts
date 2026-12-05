@@ -375,21 +375,6 @@ describe('CourseService', () => {
     ...over,
   });
 
-  it('getDeanCourses lee GET /decano/grupos y nunca los endpoints del docente', () => {
-    let courses: Course[] = [];
-    service.getDeanCourses().subscribe((res) => (courses = res.datos));
-
-    const req = http.expectOne(porUrl(`${environment.apiUrl}/decano/grupos`));
-    expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('tamano')).toBe('100');
-    req.flush(paginaApi([grupoFacultadApi(), grupoFacultadApi({ idGrupo: 'g2', codigo: 'SIS-102', programas: ['Sistemas', 'Software'] })]));
-
-    expect(courses).toHaveSize(2);
-    expect(courses[1].programas).toEqual(['Sistemas', 'Software']);
-    http.expectNone(`${environment.apiUrl}/docente/asignaturas`);
-    http.expectNone(`${environment.apiUrl}/docente/horarios`);
-  });
-
   describe('getDeanCoursesPage (listado paginado en el servidor)', () => {
     const URL_GRUPOS = `${environment.apiUrl}/decano/grupos`;
 
@@ -537,7 +522,7 @@ describe('CourseService', () => {
 
   it('el mapeo del grupo conserva solo lo que entrega el contrato', () => {
     let courses: Course[] = [];
-    service.getDeanCourses().subscribe((res) => (courses = res.datos));
+    service.getDeanCoursesPage({ pagina: 1, tamano: 10 }).subscribe((res) => (courses = res.elementos));
     http.expectOne(porUrl(`${environment.apiUrl}/decano/grupos`)).flush(paginaApi([grupoFacultadApi()]));
 
     expect(courses[0]).toEqual(jasmine.objectContaining({
@@ -565,19 +550,18 @@ describe('CourseService', () => {
     expect(courses.map((c) => c.colorCategory)).toEqual(['emerald', 'amber', 'blue', 'purple', 'emerald']);
   });
 
-  it('una respuesta sin datos produce una lista vacía exitosa', () => {
-    let resultado: { exitoso: boolean; total?: number; datos: Course[] } | null = null;
-    service.getDeanCourses().subscribe((res) => (resultado = res));
+  it('una respuesta sin datos produce una página vacía con total 0', () => {
+    let resultado: { elementos: Course[]; totalElementos: number } | null = null;
+    service.getDeanCoursesPage({ pagina: 1, tamano: 10 }).subscribe((res) => (resultado = res));
     http.expectOne(porUrl(`${environment.apiUrl}/decano/grupos`)).flush(paginaApi([]));
 
-    expect(resultado!.exitoso).toBeTrue();
-    expect(resultado!.datos).toEqual([]);
-    expect(resultado!.total).toBe(0);
+    expect(resultado!.elementos).toEqual([]);
+    expect(resultado!.totalElementos).toBe(0);
   });
 
   it('un 403 del backend se propaga sin reintentar con otro endpoint', () => {
     let status = 0;
-    service.getDeanCourses().subscribe({ error: (err) => (status = err.status) });
+    service.getDeanCoursesPage({ pagina: 1, tamano: 10 }).subscribe({ error: (err) => (status = err.status) });
     http.expectOne(porUrl(`${environment.apiUrl}/decano/grupos`)).flush({ message: 'No autorizado' }, { status: 403, statusText: 'Forbidden' });
 
     expect(status).toBe(403);

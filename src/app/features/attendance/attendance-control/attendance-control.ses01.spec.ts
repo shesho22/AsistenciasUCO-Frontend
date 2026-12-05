@@ -28,6 +28,7 @@ describe('AttendanceControlComponent SES-01 ventana estricta', () => {
   let fixture: ComponentFixture<AttendanceControlComponent>;
   let sessionService: jasmine.SpyObj<SessionService>;
   let groupService: jasmine.SpyObj<GroupService>;
+  let studentService: jasmine.SpyObj<StudentService>;
   let attendanceService: jasmine.SpyObj<AttendanceService>;
   let nowMs: number;
 
@@ -55,7 +56,8 @@ describe('AttendanceControlComponent SES-01 ventana estricta', () => {
     nowMs = Date.parse('2026-11-03T14:00:00Z');
     const courseService = jasmine.createSpyObj<CourseService>('CourseService', ['getCurrentTeacherCourses']);
     sessionService = jasmine.createSpyObj('SessionService', ['getSessionsByGroup', 'createSession']);
-    groupService = jasmine.createSpyObj('GroupService', ['getStudentsByGroup']);
+    groupService = jasmine.createSpyObj('GroupService', ['descargarPlanillaExcel']);
+    studentService = jasmine.createSpyObj('StudentService', ['enrollStudentInGroup', 'getStudentsByGroup']);
     attendanceService = jasmine.createSpyObj('AttendanceService', ['getAttendancesByGroup', 'saveBatchAttendance']);
     const realtime = jasmine.createSpyObj<AttendanceRealtimeSyncService>('AttendanceRealtimeSyncService', [
       'watch', 'watchCancelaciones', 'watchTomas', 'connectionAlerts', 'connectGroup', 'disconnect',
@@ -71,7 +73,7 @@ describe('AttendanceControlComponent SES-01 ventana estricta', () => {
     courseService.getCurrentTeacherCourses.and.returnValue(of<never>({ exitoso: true, datos: [course] } as never));
     sessionService.getSessionsByGroup.and.returnValue(
       of<never>({ exitoso: true, datos: [closedSession, confirmedSession, indeterminateSession], total: 3 } as never));
-    groupService.getStudentsByGroup.and.returnValue(of({
+    studentService.getStudentsByGroup.and.returnValue(of({
       exitoso: true,
       datos: [{
         id: 'enrollment-1', idEstudiante: 'student-1', documento: '123456', nombreCompleto: 'Ada Lovelace',
@@ -96,7 +98,7 @@ describe('AttendanceControlComponent SES-01 ventana estricta', () => {
         { provide: CourseService, useValue: courseService },
         { provide: SessionService, useValue: sessionService },
         { provide: GroupService, useValue: groupService },
-        { provide: StudentService, useValue: jasmine.createSpyObj('StudentService', ['enrollStudentInGroup']) },
+        { provide: StudentService, useValue: studentService },
         { provide: AttendanceService, useValue: attendanceService },
         { provide: TomaAsistenciaService, useValue: { consultarTomas: () => NEVER, abrirToma: () => NEVER, cerrarToma: () => NEVER, registrarAsistencias: () => NEVER, consultarFaltantes: () => NEVER } },
         { provide: TeacherMatrizAsistenciaService, useValue: { consultarResumenSesiones: () => NEVER } },

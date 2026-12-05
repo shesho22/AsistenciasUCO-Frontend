@@ -91,7 +91,6 @@ describe('AttendanceControlComponent contract corrections', () => {
       'createSession',
     ]);
     groupService = jasmine.createSpyObj<GroupService>('GroupService', [
-      'getStudentsByGroup',
       'getAllGroups',
       'descargarPlanillaExcel',
     ]);
@@ -103,6 +102,7 @@ describe('AttendanceControlComponent contract corrections', () => {
     );
     studentService = jasmine.createSpyObj<StudentService>('StudentService', [
       'enrollStudentInGroup',
+      'getStudentsByGroup',
     ]);
     attendanceService = jasmine.createSpyObj<AttendanceService>(
       'AttendanceService',
@@ -206,7 +206,7 @@ describe('AttendanceControlComponent contract corrections', () => {
     students: EstudianteGrupoApiDto[] = [activeStudent],
     attendances: AsistenciaConsultadaApiDto[] = []
   ): AttendanceControlComponent {
-    groupService.getStudentsByGroup.and.returnValue(
+    studentService.getStudentsByGroup.and.returnValue(
       of({ exitoso: true, datos: students, total: students.length })
     );
     attendanceService.getAttendancesByGroup.and.returnValue(
@@ -631,7 +631,7 @@ describe('AttendanceControlComponent contract corrections', () => {
   it('F-DOC-S10: al seleccionar el grupo el padron y las asistencias se piden una sola vez', () => {
     createComponent([activeStudent], []);
 
-    expect(groupService.getStudentsByGroup).toHaveBeenCalledTimes(1);
+    expect(studentService.getStudentsByGroup).toHaveBeenCalledTimes(1);
     expect(attendanceService.getAttendancesByGroup).toHaveBeenCalledTimes(1);
   });
 
@@ -645,7 +645,7 @@ describe('AttendanceControlComponent contract corrections', () => {
 
     component.abrirInfoGrupo();
     expect(component.isGroupInfoModalOpen()).toBeTrue();
-    expect(groupService.getStudentsByGroup).toHaveBeenCalledWith('group-1');
+    expect(studentService.getStudentsByGroup).toHaveBeenCalledWith('group-1');
 
     component.abrirReclamosGrupo();
     expect(component.isGroupClaimsModalOpen()).toBeTrue();
@@ -837,22 +837,22 @@ describe('AttendanceControlComponent contract corrections', () => {
 
   it('HU176B: al matricularse un estudiante por QR refresca el listado solo si el listado del grupo está abierto', () => {
     const component = createComponent([activeStudent], []);
-    groupService.getStudentsByGroup.calls.reset();
+    studentService.getStudentsByGroup.calls.reset();
 
     // Listado cerrado: no hay nada que refrescar.
     component.onEstudianteMatriculado('group-1');
-    expect(groupService.getStudentsByGroup).not.toHaveBeenCalled();
+    expect(studentService.getStudentsByGroup).not.toHaveBeenCalled();
 
     component.abrirInfoGrupo();
-    groupService.getStudentsByGroup.calls.reset();
+    studentService.getStudentsByGroup.calls.reset();
 
     // Evento de otro grupo: se ignora.
     component.onEstudianteMatriculado('otro-grupo');
-    expect(groupService.getStudentsByGroup).not.toHaveBeenCalled();
+    expect(studentService.getStudentsByGroup).not.toHaveBeenCalled();
 
     // Evento del grupo con el listado abierto: vuelve a pedir el roster.
     component.onEstudianteMatriculado('group-1');
-    expect(groupService.getStudentsByGroup).toHaveBeenCalledOnceWith('group-1');
+    expect(studentService.getStudentsByGroup).toHaveBeenCalledOnceWith('group-1');
   });
 
   // CIERRE-W1A: el servidor filtra por grupo y pagina; el componente solo pide lo que muestra.
