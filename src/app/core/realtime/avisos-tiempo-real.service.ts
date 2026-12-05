@@ -2,12 +2,16 @@ import { DestroyRef, Injectable, Signal, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../services/auth.service';
+import { hasAnyRole } from '../models/user.model';
 import { CodigoMensajeUi, mensajeUi } from '../messages/mensajes-ui';
 import { RealtimeEvent } from './model/realtime-event.model';
 import { RealtimeService } from './realtime.service';
 
 /** Duración del aviso antes de cerrarse solo (un setTimeout cancelable por aviso; sin polling). */
 export const DURACION_AVISO_MS = 8000;
+
+/** Máximo de avisos visibles a la vez; al llegar otro se descarta el más antiguo. */
+export const MAX_AVISOS_VISIBLES = 3;
 
 /** Aviso emergente de un evento SSE del estudiante, con enlace a la pantalla del evento. */
 export interface AvisoTiempoReal {
@@ -48,8 +52,8 @@ function destinoDeEvento(evento: RealtimeEvent): DestinoAviso | null {
 }
 
 /**
- * DEUDA-001 P4b, TD-083: aviso global de eventos SSE relevantes para el estudiante. Una sola suscripción a
- * `RealtimeService.allEvents()`; sin historial ni campana.
+ * DEUDA-001 P4b, TD-083: aviso global de eventos SSE relevantes para el estudiante. Una sola suscripción al
+ * canal del usuario (`RealtimeService.userEvents()`, nunca el del grupo); sin historial ni campana.
  */
 @Injectable({ providedIn: 'root' })
 export class AvisosTiempoRealService {
@@ -59,6 +63,8 @@ export class AvisosTiempoRealService {
 
   private readonly avisosSignal = signal<readonly AvisoTiempoReal[]>([]);
   private readonly temporizadores = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Pausas activas por aviso (puntero y foco suman); con alguna, el cierre automático no corre. */
+  private readonly pausas = new Map<string, number>();
   private suscripcion: Subscription | null = null;
   private secuencia = 0;
 
@@ -70,7 +76,7 @@ export class AvisosTiempoRealService {
 
   iniciar(): void {
     if (this.suscripcion) return;
-    this.suscripcion = this.realtime.allEvents().subscribe((evento) => this.alRecibir(evento));
+    this.suscripcion = this.realtime.userEvents().subscribe((evento) => this.alRecibir(evento));
   }
 
   detener(): void {
@@ -78,22 +84,40 @@ export class AvisosTiempoRealService {
     this.suscripcion = null;
     this.temporizadores.forEach((t) => clearTimeout(t));
     this.temporizadores.clear();
+    this.pausas.clear();
     this.avisosSignal.set([]);
   }
 
-  cerrar(id: string): void {
-    const temporizador = this.temporizadores.get(id);
-    if (temporizador !== undefined) {
-      clearTimeout(temporizador);
-      this.temporizadores.delete(id);
+  /** Detiene el cierre automático mientras el puntero o el foco estén en el aviso (cada llamada suma una pausa). */
+  pausar(id: string): void {
+    if (!this.avisosSignal().some((a) => a.id === id)) return;
+    this.pausas.set(id, (this.pausas.get(id) ?? 0) + 1);
+    this.cancelarTemporizador(id);
+  }
+
+  /** Quita una pausa; al quedar sin ninguna, el aviso vuelve a contar sus 8 s completos. */
+  reanudar(id: string): void {
+    const pausas = this.pausas.get(id);
+    if (pausas === undefined) return;
+    if (pausas > 1) {
+      this.pausas.set(id, pausas - 1);
+      return;
     }
+    this.pausas.delete(id);
+    this.programarCierre(id);
+  }
+
+  cerrar(id: string): void {
+    this.cancelarTemporizador(id);
+    this.pausas.delete(id);
     if (this.avisosSignal().some((a) => a.id === id)) {
       this.avisosSignal.update((lista) => lista.filter((a) => a.id !== id));
     }
   }
 
   private alRecibir(evento: RealtimeEvent | null | undefined): void {
-    if (!evento?.type || this.auth.currentUser()?.role !== 'ESTUDIANTE') return;
+    const usuario = this.auth.currentUser();
+    if (!evento?.type || !usuario || !hasAnyRole(usuario, ['ESTUDIANTE'])) return;
     const destino = destinoDeEvento(evento);
     if (!destino || this.rutaActiva() === destino.ruta) return;
     this.secuencia += 1;
@@ -108,7 +132,22 @@ export class AvisosTiempoRealService {
         codigoTexto: destino.codigo,
       },
     ]);
+    this.programarCierre(id);
+    while (this.avisosSignal().length > MAX_AVISOS_VISIBLES) {
+      this.cerrar(this.avisosSignal()[0].id);
+    }
+  }
+
+  private programarCierre(id: string): void {
     this.temporizadores.set(id, setTimeout(() => this.cerrar(id), DURACION_AVISO_MS));
+  }
+
+  private cancelarTemporizador(id: string): void {
+    const temporizador = this.temporizadores.get(id);
+    if (temporizador !== undefined) {
+      clearTimeout(temporizador);
+      this.temporizadores.delete(id);
+    }
   }
 
   private rutaActiva(): string {

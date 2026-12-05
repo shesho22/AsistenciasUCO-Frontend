@@ -254,11 +254,12 @@ describe('DashboardLayoutComponent - canal en vivo del usuario (REDIS-001 TD-084
       currentToast: signal({ visible: false, message: '', type: 'info' as const }).asReadonly(),
     });
     const estadoUsuario$ = new BehaviorSubject<RealtimeConnectionState>('DISCONNECTED');
-    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForUser', 'stopUser', 'events', 'allEvents'], {
+    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForUser', 'stopUser', 'events', 'allEvents', 'userEvents'], {
       userConnectionState$: estadoUsuario$.asObservable(),
     });
     realtime.events.and.returnValue(NEVER);
     realtime.allEvents.and.returnValue(NEVER);
+    realtime.userEvents.and.returnValue(NEVER);
     const solicitudes = jasmine.createSpyObj<SolicitudesSesionMenuService>('SolicitudesSesionMenuService', ['iniciar', 'recargar'], {
       pendientes: signal(0),
     });
@@ -360,11 +361,12 @@ describe('DashboardLayoutComponent - contador de revisiones de cancelación en v
     });
     const estadoUsuario$ = new BehaviorSubject<RealtimeConnectionState>('DISCONNECTED');
     const eventos$ = new Subject<RealtimeEvent>();
-    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForUser', 'stopUser', 'events', 'allEvents'], {
+    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForUser', 'stopUser', 'events', 'allEvents', 'userEvents'], {
       userConnectionState$: estadoUsuario$.asObservable(),
     });
     realtime.events.and.returnValue(NEVER);
     realtime.allEvents.and.returnValue(eventos$.asObservable());
+    realtime.userEvents.and.returnValue(NEVER);
     const solicitudes = jasmine.createSpyObj<SolicitudesSesionMenuService>('SolicitudesSesionMenuService', ['iniciar', 'recargar'], {
       pendientes: signal(0),
     });
