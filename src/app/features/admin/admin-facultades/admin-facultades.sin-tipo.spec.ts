@@ -1,0 +1,68 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { AdminFacultadesComponent } from './admin-facultades.component';
+import { ToastService } from '../../../shared/components/toast/toast.component';
+import { environment } from '../../../../environments/environment';
+
+/**
+ * DEUDA-001 P4a, TD-119: en el modal de cambio de decano no se muestra «CC» cuando el servidor no entrega el tipo.
+ */
+describe('DEUDA-001 P4a TD-119: AdminFacultadesComponent sin «CC» inventado en el selector de decano', () => {
+  let fixture: ComponentFixture<AdminFacultadesComponent>;
+  let component: AdminFacultadesComponent;
+  let http: HttpTestingController;
+
+  const facultad = { id: 'fac-1', nombreFacultad: 'Facultad de Ingeniería', idDecano: 'dec-1', nombreCompletoDecano: 'Roberto Gómez', estaActivaFacultad: true };
+  const decanos = [
+    { id: 'dec-1', numeroIdentificacion: '12345678', nombres: 'Roberto', apellidos: 'Gómez', correo: 'rgomez@uco.edu.co', estado: 'ACTIVO' },
+    { id: 'dec-2', tipoIdentificacion: 'CE', numeroIdentificacion: '87654321', nombres: 'María', apellidos: 'Pérez', correo: 'mperez@uco.edu.co', estado: 'ACTIVO' },
+  ];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AdminFacultadesComponent],
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'warning']) },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AdminFacultadesComponent);
+    component = fixture.componentInstance;
+
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [facultad] });
+    http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: decanos });
+    http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
+    component.abrirModalVincularDecano(component.facultades()[0]);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  const opcion = (texto: string) =>
+    Array.from<HTMLOptionElement>(document.querySelectorAll('#fac-decano-directorio option')).find((o) => o.textContent?.includes(texto));
+
+  it('la opción del decano sin tipo muestra solo el número, sin «CC»', () => {
+    const sinTipo = opcion('12345678');
+
+    expect(sinTipo).withContext('opción del decano sin tipo').toBeDefined();
+    expect(sinTipo?.textContent).not.toContain('CC');
+  });
+
+  it('la opción del decano con tipo del servidor lo conserva', () => {
+    expect(opcion('87654321')?.textContent).toContain('CE 87654321');
+  });
+
+  it('la vista previa del decano seleccionado sin tipo muestra solo el número, sin «CC»', () => {
+    component.decanoSeleccionadoId.set('dec-1');
+    fixture.detectChanges();
+    const vista = Array.from(document.querySelectorAll('p')).find((p) => p.textContent?.includes('Documento:'));
+
+    expect(vista).withContext('vista previa del documento').toBeDefined();
+    expect(vista?.textContent).toContain('12345678');
+    expect(vista?.textContent).not.toContain('CC');
+  });
+});

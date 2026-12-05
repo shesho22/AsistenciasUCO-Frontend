@@ -10,6 +10,8 @@ import { RealtimeEvent } from '../../../core/realtime/model/realtime-event.model
 import { RealtimeConnectionState } from '../../../core/realtime/model/realtime-connection-state.model';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import { environment } from '../../../../environments/environment';
+import { MENSAJES_UI, CodigoMensajeUi } from '../../../core/messages/mensajes-ui';
+import { registrarTextoCatalogo, reiniciarCatalogoMensajesUi } from '../../../core/messages/catalogo-mensajes-ui';
 
 describe('ConsolidadoAsistenciaComponent (HU061)', () => {
   let http: HttpTestingController;
@@ -255,6 +257,36 @@ describe('ConsolidadoAsistenciaComponent (HU061)', () => {
       const fixture = crear(false);
       listar(fixture, 'coordinador', [{ ...grupo('ASG-1', 'Cálculo', 'DOC-1'), porcentajeInasistencia: 3.46, horasDictadas: 65 }]);
       expect(el(fixture).querySelector('[data-testid="inasistencia"]')?.textContent?.trim()).toBe('3,46 % · 2 h 15 min de 65 h');
+    });
+
+    // DEUDA-001 P4a TD-076: las horas dictadas son las del grupo (no por estudiante); el rótulo sale del catálogo.
+    describe('TD-076: rótulo «Horas dictadas por grupo»', () => {
+      const ROTULO = 'Horas dictadas por grupo';
+      const codigoRotulo = () => (Object.keys(MENSAJES_UI) as CodigoMensajeUi[]).find((c) => (MENSAJES_UI[c] as string) === ROTULO);
+      afterEach(() => reiniciarCatalogoMensajesUi());
+
+      it('el catálogo MENSAJES_UI define «Horas dictadas por grupo»', () => {
+        expect(codigoRotulo()).withContext('texto del rótulo en MENSAJES_UI').toBeDefined();
+      });
+
+      it('la tabla tiene la columna «Horas dictadas por grupo» y cada fila muestra las horas del grupo', () => {
+        const fixture = crear(false);
+        listar(fixture, 'coordinador', [{ ...grupo('ASG-1', 'Cálculo', 'DOC-1'), horasDictadas: 65 }]);
+
+        const encabezado = el(fixture).querySelector('th[data-testid="col-horas-dictadas"]');
+        expect(encabezado?.textContent?.trim()).toBe(ROTULO);
+        expect(el(fixture).querySelector('td[data-testid="horas-dictadas"]')?.textContent?.trim()).toBe('65 h');
+      });
+
+      it('el rótulo viene del catálogo, no de un literal de la plantilla', () => {
+        const codigo = codigoRotulo();
+        expect(codigo).withContext('código del rótulo en MENSAJES_UI').toBeDefined();
+        registrarTextoCatalogo(codigo as string, 'Horas del grupo (catálogo remoto)');
+        const fixture = crear(false);
+        listar(fixture, 'coordinador', [grupo('ASG-1', 'Cálculo', 'DOC-1')]);
+
+        expect(el(fixture).querySelector('th[data-testid="col-horas-dictadas"]')?.textContent?.trim()).toBe('Horas del grupo (catálogo remoto)');
+      });
     });
 
     it('sin horas dictadas la base es 0 min y no se inventa otra cifra', () => {

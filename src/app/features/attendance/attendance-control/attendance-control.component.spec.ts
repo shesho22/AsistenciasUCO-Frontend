@@ -6,7 +6,8 @@ import { TomaAsistenciaService } from '../../../core/services/toma-asistencia.se
 import { AsistenciaQrService } from '../../../core/services/asistencia-qr.service';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { apiHttpError } from '../../../core/testing/api-error.fixture';
-import { AttendanceControlComponent, MENSAJE_MATRICULA_DUPLICADA_DOCENTE } from './attendance-control.component';
+import * as moduloAttendanceControl from './attendance-control.component';
+import { AttendanceControlComponent } from './attendance-control.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CourseService } from '../../../core/services/course.service';
 import { SessionService } from '../../../core/services/session.service';
@@ -347,7 +348,8 @@ describe('AttendanceControlComponent contract corrections', () => {
     expect(component.studentFieldErrors()).toEqual({});
   });
 
-  it('el 409 ERR_MATRICULA_DUPLICADA indica matrícula activa', () => {
+  // DEUDA-001 P4a TD-CULM001-A-02: el texto del 409 lo entrega el backend; el frontend no guarda una copia local.
+  it('el 409 ERR_MATRICULA_DUPLICADA muestra el mensaje que entrega el backend', () => {
     const component = createComponent();
     component.selectedCourseId.set('grupo-1');
     studentService.enrollStudentInGroup.and.returnValue(
@@ -377,8 +379,12 @@ describe('AttendanceControlComponent contract corrections', () => {
     });
 
     expect(studentService.enrollStudentInGroup).toHaveBeenCalled();
-    expect(component.toastMessage()).toBe(MENSAJE_MATRICULA_DUPLICADA_DOCENTE);
+    expect(component.toastMessage()).toBe('Usted ya se encuentra registrado o matriculado en este grupo.');
     expect(component.toastMessage()).not.toContain('solicitud');
+  });
+
+  it('TD-CULM001-A-02: ya no existe la constante local MENSAJE_MATRICULA_DUPLICADA_DOCENTE', () => {
+    expect('MENSAJE_MATRICULA_DUPLICADA_DOCENTE' in moduloAttendanceControl).toBeFalse();
   });
 
   it('muestra feedback cuando falla la carga de sesiones', () => {
