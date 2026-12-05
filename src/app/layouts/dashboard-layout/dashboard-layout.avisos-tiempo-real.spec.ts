@@ -36,11 +36,12 @@ describe('DEUDA-001 P4b TD-083: aviso de eventos en el layout principal', () => 
     const toast = jasmine.createSpyObj('ToastService', ['dismiss'], {
       currentToast: signal({ visible: false, message: '', type: 'info' as const }).asReadonly(),
     });
-    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForUser', 'stopUser', 'events', 'allEvents'], {
+    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForUser', 'stopUser', 'events', 'allEvents', 'userEvents'], {
       userConnectionState$: NEVER,
     });
     realtime.events.and.returnValue(NEVER);
-    realtime.allEvents.and.callFake(() => eventos$.asObservable());
+    realtime.allEvents.and.returnValue(NEVER);
+    realtime.userEvents.and.callFake(() => eventos$.asObservable());
     const solicitudes = jasmine.createSpyObj<SolicitudesSesionMenuService>('SolicitudesSesionMenuService', ['iniciar', 'recargar'], {
       pendientes: signal(0),
     });

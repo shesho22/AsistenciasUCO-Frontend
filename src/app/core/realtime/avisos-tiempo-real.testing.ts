@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Subject, merge } from 'rxjs';
 import { RealtimeEvent } from './model/realtime-event.model';
 import { CodigoMensajeUi, mensajeUi } from '../messages/mensajes-ui';
 import { UserRole } from '../models/user.model';
@@ -50,17 +50,26 @@ export const EVENTO_ALERTA = (tipo: string) =>
 
 /** Stubs mínimos de RealtimeService y AuthService para los specs del aviso. */
 export function crearEscenario(rolInicial: UserRole | null = 'ESTUDIANTE') {
+  /** Canal del usuario (el único que escucha el aviso). */
   const eventos$ = new Subject<RealtimeEvent>();
+  /** Canal del grupo abierto: nunca debe producir aviso (decisión del orquestador 2026-12-05, hallazgo 3). */
+  const grupo$ = new Subject<RealtimeEvent>();
   const persona = (rol: UserRole | null) => (rol ? { id: 'u1', name: 'Persona', email: 'p@uco.edu.co', role: rol } : null);
   const usuario = signal<ReturnType<typeof persona>>(persona(rolInicial));
   return {
     eventos$,
+    grupo$,
     ponerRol(nuevo: UserRole | null) {
       usuario.set(persona(nuevo));
     },
+    /** Rol principal y roles efectivos del perfil (hallazgo 6). */
+    ponerRoles(principal: UserRole, roles: UserRole[]) {
+      usuario.set({ ...persona(principal)!, roles } as ReturnType<typeof persona>);
+    },
     realtimeStub: {
-      allEvents: () => eventos$.asObservable(),
-      events: () => eventos$.asObservable(),
+      userEvents: () => eventos$.asObservable(),
+      allEvents: () => merge(eventos$, grupo$),
+      events: () => grupo$.asObservable(),
       startForUser: () => undefined,
       stopUser: () => undefined,
     },

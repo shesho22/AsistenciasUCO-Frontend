@@ -60,6 +60,14 @@ describe('DEUDA-001 P4b TD-083: AvisosTiempoRealService', () => {
       expect(s.avisos().length).toBe(0);
     });
 
+    it('un evento que llega solo por el canal del grupo no produce aviso (hallazgo 3)', () => {
+      const s = montar();
+      esc.grupo$.next(EVENTO_SESION_CANCELADA());
+      esc.grupo$.next(EVENTO_RETIRADO());
+      expect(s.avisos().length).toBe(0);
+      expect(esc.grupo$.observed).toBeFalse();
+    });
+
     it('sin avisos al arrancar', () => {
       expect(montar().avisos()).toEqual([]);
     });
@@ -225,20 +233,32 @@ describe('DEUDA-001 P4b TD-083: AvisosTiempoRealService', () => {
       expect(s.avisos().length).toBe(0);
     }));
 
-    it('cerrar(id) cancela su temporizador (fakeAsync falla si queda alguno pendiente)', fakeAsync(() => {
+    it('cerrar(id) cancela su temporizador con clearTimeout (hallazgo 4)', () => {
+      const poner = spyOn(window, 'setTimeout').and.callThrough();
+      const quitar = spyOn(window, 'clearTimeout').and.callThrough();
       const s = montar();
       esc.eventos$.next(EVENTO_RETIRADO());
+      const ids = poner.calls.all().filter((c) => c.args[1] === DURACION_AVISO_MS).map((c) => c.returnValue);
+      expect(ids.length).toBe(1);
       s.cerrar(s.avisos()[0].id);
       expect(s.avisos().length).toBe(0);
-    }));
+      expect(quitar).toHaveBeenCalledWith(ids[0]);
+    });
 
-    it('detener() cancela los temporizadores pendientes', fakeAsync(() => {
+    it('detener() cancela con clearTimeout los temporizadores pendientes (hallazgo 4)', () => {
+      const poner = spyOn(window, 'setTimeout').and.callThrough();
+      const quitar = spyOn(window, 'clearTimeout').and.callThrough();
       const s = montar();
       esc.eventos$.next(EVENTO_RETIRADO());
       esc.eventos$.next(EVENTO_SESION_CANCELADA());
+      const ids = poner.calls.all().filter((c) => c.args[1] === DURACION_AVISO_MS).map((c) => c.returnValue);
+      expect(ids.length).toBe(2);
       s.detener();
       expect(s.avisos().length).toBe(0);
-    }));
+      for (const id of ids) {
+        expect(quitar).toHaveBeenCalledWith(id);
+      }
+    });
 
     it('no programa ningún setInterval (sin polling)', fakeAsync(() => {
       const intervalo = spyOn(window, 'setInterval').and.callThrough();

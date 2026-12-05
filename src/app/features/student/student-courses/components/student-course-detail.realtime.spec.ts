@@ -107,7 +107,7 @@ describe('StudentCourseDetailComponent — Tiempo real y estado CI (CULM-001 C.1
     expect(component.retry.emit).toHaveBeenCalledTimes(1);
   });
 
-  it('C-F-49 ante evento ALERTA_INASISTENCIA muestra notificación toast', () => {
+  it('C-F-49 ante evento ALERTA_INASISTENCIA ya no emite toast propio (lo da el aviso global, DEUDA-001 P4b) y recarga', () => {
     fixture.componentRef.setInput('materia', materiaActiva);
     fixture.detectChanges();
 
@@ -126,7 +126,8 @@ describe('StudentCourseDetailComponent — Tiempo real y estado CI (CULM-001 C.1
       },
     });
 
-    expect(toastSpy.warning).toHaveBeenCalled();
+    expect(toastSpy.warning).not.toHaveBeenCalled();
+    expect(component.retry.emit).toHaveBeenCalled();
   });
 
   it('C-F-50 llama a stop() al destruirse', () => {
