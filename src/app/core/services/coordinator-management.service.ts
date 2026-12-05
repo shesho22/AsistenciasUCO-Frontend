@@ -191,9 +191,6 @@ export class CoordinatorManagementService {
   private readonly periodosSignal = signal<PeriodoAcademicoItem[]>([]);
   public periodos = this.periodosSignal.asReadonly();
 
-  private readonly estudiantesSignal = signal<EstudianteDirectorioItem[]>([]);
-  public estudiantes = this.estudiantesSignal.asReadonly();
-
   private readonly programaService = inject(CoordinatorProgramService);
 
   /** S4: el programa seleccionado por el coordinador (nulo mientras no se conozcan sus programas). */
@@ -615,21 +612,6 @@ export class CoordinatorManagementService {
   }
 
   // --- DIRECTORIO INSTITUCIONAL DE ESTUDIANTES ---
-  getEstudiantesDirectorio(): Observable<ApiResponse<EstudianteDirectorioItem[]>> {
-    return obtenerTodasLasPaginas<EstudianteDirectorioItem>(
-      this.http,
-      `${environment.apiUrl}/coordinador/estudiantes`,
-      paramsPrograma(this.programaIdActual())
-    ).pipe(
-      map(({ elementos, total }) => ({ exitoso: true, datos: elementos.map(normalizarEstudianteDirectorio), total })),
-      tap((res) => {
-        if (res.exitoso && res.datos) {
-          this.estudiantesSignal.set(res.datos);
-        }
-      })
-    );
-  }
-
   getEstudiantesDirectorioPagina(
     query: DirectorioEstudiantesQuery
   ): Observable<EstudianteDirectorioPaginaApiDto> {

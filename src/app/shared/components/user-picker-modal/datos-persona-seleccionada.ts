@@ -21,18 +21,18 @@ export interface DatosPersonaSeleccionada {
 /**
  * Traduce la persona elegida en el selector a los campos de identidad del formulario de alta.
  * Los nombres y apellidos se toman tal como los entrega el backend: no se parten cadenas ni se deducen datos.
- * El tipo de identificación se busca en el catálogo por su código; si la persona no lo trae, se conserva el
- * comportamiento previo del formulario (primer tipo del catálogo).
+ * El tipo de identificación se busca en el catálogo por su código; si la persona no lo trae (o no está en el
+ * catálogo) queda vacío: el formulario obliga a elegirlo (TD-119).
  */
 export function datosDePersonaSeleccionada(
   persona: UserPickerItem,
   tipos: readonly TipoIdentificacionSeleccionable[],
 ): DatosPersonaSeleccionada {
   const tipoIdentificacionId =
-    tipos.find((t) => t.tipoIdentificacion === persona.tipoIdentificacion)?.id || (tipos.length > 0 ? tipos[0].id : '');
+    tipos.find((t) => t.tipoIdentificacion === persona.tipoIdentificacion)?.id ?? '';
   return {
     tipoIdentificacionId,
-    tipoIdentificacion: persona.tipoIdentificacion || 'CC',
+    tipoIdentificacion: persona.tipoIdentificacion || '',
     numeroIdentificacion: String(persona.numeroIdentificacion || ''),
     primerNombre: persona.primerNombre ?? '',
     segundoNombre: persona.segundoNombre ?? '',

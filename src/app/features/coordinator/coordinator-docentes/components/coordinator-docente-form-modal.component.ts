@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { getPersonNamesError, getStaffEmailError } from '../../../../core/validation/form-fields.util';
 import { parseIdentificationNumber } from '../../../../core/validation/request-form-validation.util';
 import { StudentRegistrationConfigService } from '../../../../core/services/student-registration-config.service';
@@ -59,7 +59,7 @@ const CLASE_CONTROL =
           <form (ngSubmit)="enviarNuevo()" class="space-y-4" autocomplete="off">
             <app-datos-persona
               [datos]="{
-                tipoIdentificacionId: form.tipoIdentificacionId || tiposIdentificacion()[0]?.id || '',
+                tipoIdentificacionId: form.tipoIdentificacionId,
                 numeroIdentificacion: form.numeroIdentificacion,
                 primerNombre: form.primerNombre,
                 segundoNombre: form.segundoNombre,
@@ -139,9 +139,6 @@ export class CoordinatorDocenteFormModalComponent {
     correo: '',
   };
 
-  /** Tipo de documento elegido o, por defecto, el primero del catalogo (nunca un identificador fijo en el cliente). */
-  readonly tipoIdentificacionEfectivo = computed(() => this.form.tipoIdentificacionId || this.tiposIdentificacion()[0]?.id || '');
-
   cambiarModo(modo: ModoVinculacion): void {
     this.modo.set(modo);
     this.error.set(null);
@@ -155,7 +152,7 @@ export class CoordinatorDocenteFormModalComponent {
 
   enviarNuevo(): void {
     const f = this.form;
-    const tipoId = this.form.tipoIdentificacionId || this.tipoIdentificacionEfectivo();
+    const tipoId = this.form.tipoIdentificacionId;
     const faltantes = !tipoId || !f.numeroIdentificacion.trim() || !f.primerNombre.trim() || !f.primerApellido.trim()
       || !f.correo.trim();
     if (faltantes) {

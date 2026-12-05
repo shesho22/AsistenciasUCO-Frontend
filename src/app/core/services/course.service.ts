@@ -8,7 +8,7 @@ import { AsignaturaDocenteApiDto } from '../api/models/asignatura-docente-api-dt
 import { GrupoProgramaItem } from '../models/asistencia-programa.model';
 import { GrupoFacultadApiDto } from '../api/models/grupo-facultad-api-dto.model';
 import { ApiPageResponse } from '../api/models/api-page-response.model';
-import { obtenerTodasLasPaginas, paramsSinVacios } from '../api/pagination.util';
+import { paramsSinVacios } from '../api/pagination.util';
 import { HorarioDocenteApiDto } from '../api/models/horario-docente-api-dto.model';
 import { Course, FranjaHorario } from '../models/course.model';
 import { PrevisualizacionHorarioGrupo, PrevisualizarHorarioPayload } from '../models/horario-grupo.model';
@@ -62,25 +62,6 @@ export class CourseService {
           datos: courses,
         };
       })
-    );
-  }
-
-  /**
-   * Grupos de la facultad del decano autenticado (GET /decano/grupos, ambito forzado en el backend).
-   * Nunca usa los endpoints del docente: `/docente/asignaturas` y `/docente/horarios` devuelven los grupos del docente
-   * autenticado y responden 403 a cualquier otro rol.
-   */
-  getDeanCourses(): Observable<ApiResponse<Course[]>> {
-    if (environment.useMocks) {
-      return this.getGroupsAsCourses();
-    }
-    // B2NM: `GET /decano/grupos` es una página; la UI aún no pagina, así que se leen las páginas de 100 (contrato §4.1).
-    return obtenerTodasLasPaginas<GrupoFacultadApiDto>(this.http, `${environment.apiUrl}/decano/grupos`).pipe(
-      map(({ elementos }) => ({
-        exitoso: true,
-        total: elementos.length,
-        datos: this.buildCoursesFromGruposFacultad(elementos),
-      }))
     );
   }
 
@@ -192,16 +173,6 @@ export class CourseService {
         colorCategory: colors[index % colors.length],
       };
     });
-  }
-
-  /** Solo con el simulador del frontend (USE_MOCKS): los grupos del estado local. */
-  private getGroupsAsCourses(): Observable<ApiResponse<Course[]>> {
-    const courses = [...this.coursesSignal()];
-    return of({
-      exitoso: true,
-      total: courses.length,
-      datos: courses,
-    }).pipe(delay(250));
   }
 
   private buildCourses(

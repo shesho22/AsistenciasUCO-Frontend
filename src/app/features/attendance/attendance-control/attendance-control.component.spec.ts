@@ -6,7 +6,8 @@ import { TomaAsistenciaService } from '../../../core/services/toma-asistencia.se
 import { AsistenciaQrService } from '../../../core/services/asistencia-qr.service';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { apiHttpError } from '../../../core/testing/api-error.fixture';
-import { AttendanceControlComponent, MENSAJE_MATRICULA_DUPLICADA_DOCENTE } from './attendance-control.component';
+import * as moduloAttendanceControl from './attendance-control.component';
+import { AttendanceControlComponent } from './attendance-control.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CourseService } from '../../../core/services/course.service';
 import { SessionService } from '../../../core/services/session.service';
@@ -90,7 +91,6 @@ describe('AttendanceControlComponent contract corrections', () => {
       'createSession',
     ]);
     groupService = jasmine.createSpyObj<GroupService>('GroupService', [
-      'getStudentsByGroup',
       'getAllGroups',
       'descargarPlanillaExcel',
     ]);
@@ -102,6 +102,7 @@ describe('AttendanceControlComponent contract corrections', () => {
     );
     studentService = jasmine.createSpyObj<StudentService>('StudentService', [
       'enrollStudentInGroup',
+      'getStudentsByGroup',
     ]);
     attendanceService = jasmine.createSpyObj<AttendanceService>(
       'AttendanceService',
@@ -205,7 +206,7 @@ describe('AttendanceControlComponent contract corrections', () => {
     students: EstudianteGrupoApiDto[] = [activeStudent],
     attendances: AsistenciaConsultadaApiDto[] = []
   ): AttendanceControlComponent {
-    groupService.getStudentsByGroup.and.returnValue(
+    studentService.getStudentsByGroup.and.returnValue(
       of({ exitoso: true, datos: students, total: students.length })
     );
     attendanceService.getAttendancesByGroup.and.returnValue(
@@ -347,7 +348,8 @@ describe('AttendanceControlComponent contract corrections', () => {
     expect(component.studentFieldErrors()).toEqual({});
   });
 
-  it('el 409 ERR_MATRICULA_DUPLICADA indica matrícula activa', () => {
+  // DEUDA-001 P4a TD-CULM001-A-02: el texto del 409 lo entrega el backend; el frontend no guarda una copia local.
+  it('el 409 ERR_MATRICULA_DUPLICADA muestra el mensaje que entrega el backend', () => {
     const component = createComponent();
     component.selectedCourseId.set('grupo-1');
     studentService.enrollStudentInGroup.and.returnValue(
@@ -377,8 +379,12 @@ describe('AttendanceControlComponent contract corrections', () => {
     });
 
     expect(studentService.enrollStudentInGroup).toHaveBeenCalled();
-    expect(component.toastMessage()).toBe(MENSAJE_MATRICULA_DUPLICADA_DOCENTE);
+    expect(component.toastMessage()).toBe('Usted ya se encuentra registrado o matriculado en este grupo.');
     expect(component.toastMessage()).not.toContain('solicitud');
+  });
+
+  it('TD-CULM001-A-02: ya no existe la constante local MENSAJE_MATRICULA_DUPLICADA_DOCENTE', () => {
+    expect('MENSAJE_MATRICULA_DUPLICADA_DOCENTE' in moduloAttendanceControl).toBeFalse();
   });
 
   it('muestra feedback cuando falla la carga de sesiones', () => {
@@ -625,7 +631,7 @@ describe('AttendanceControlComponent contract corrections', () => {
   it('F-DOC-S10: al seleccionar el grupo el padron y las asistencias se piden una sola vez', () => {
     createComponent([activeStudent], []);
 
-    expect(groupService.getStudentsByGroup).toHaveBeenCalledTimes(1);
+    expect(studentService.getStudentsByGroup).toHaveBeenCalledTimes(1);
     expect(attendanceService.getAttendancesByGroup).toHaveBeenCalledTimes(1);
   });
 
@@ -639,7 +645,7 @@ describe('AttendanceControlComponent contract corrections', () => {
 
     component.abrirInfoGrupo();
     expect(component.isGroupInfoModalOpen()).toBeTrue();
-    expect(groupService.getStudentsByGroup).toHaveBeenCalledWith('group-1');
+    expect(studentService.getStudentsByGroup).toHaveBeenCalledWith('group-1');
 
     component.abrirReclamosGrupo();
     expect(component.isGroupClaimsModalOpen()).toBeTrue();
@@ -831,22 +837,22 @@ describe('AttendanceControlComponent contract corrections', () => {
 
   it('HU176B: al matricularse un estudiante por QR refresca el listado solo si el listado del grupo está abierto', () => {
     const component = createComponent([activeStudent], []);
-    groupService.getStudentsByGroup.calls.reset();
+    studentService.getStudentsByGroup.calls.reset();
 
     // Listado cerrado: no hay nada que refrescar.
     component.onEstudianteMatriculado('group-1');
-    expect(groupService.getStudentsByGroup).not.toHaveBeenCalled();
+    expect(studentService.getStudentsByGroup).not.toHaveBeenCalled();
 
     component.abrirInfoGrupo();
-    groupService.getStudentsByGroup.calls.reset();
+    studentService.getStudentsByGroup.calls.reset();
 
     // Evento de otro grupo: se ignora.
     component.onEstudianteMatriculado('otro-grupo');
-    expect(groupService.getStudentsByGroup).not.toHaveBeenCalled();
+    expect(studentService.getStudentsByGroup).not.toHaveBeenCalled();
 
     // Evento del grupo con el listado abierto: vuelve a pedir el roster.
     component.onEstudianteMatriculado('group-1');
-    expect(groupService.getStudentsByGroup).toHaveBeenCalledOnceWith('group-1');
+    expect(studentService.getStudentsByGroup).toHaveBeenCalledOnceWith('group-1');
   });
 
   // CIERRE-W1A: el servidor filtra por grupo y pagina; el componente solo pide lo que muestra.

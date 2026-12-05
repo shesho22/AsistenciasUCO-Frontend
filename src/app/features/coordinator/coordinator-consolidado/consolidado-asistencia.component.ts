@@ -5,6 +5,7 @@ import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, W
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { ConsultasTransversalesService } from '../../../core/services/consultas-transversales.service';
 import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
 import { nivelDesdeCodigo } from '../../../core/utils/nivel-asistencia';
@@ -93,7 +94,7 @@ const NUMERO_ES = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
                   <th scope="col" class="py-2 pr-3 text-right">Activos</th>
                   <th scope="col" class="py-2 pr-3 text-right" title="Sesiones ya vencidas con asistencia registrada; las programadas a futuro no cuentan.">Sesiones ejecutadas</th>
                   <th scope="col" class="py-2 pr-3 text-right">% Asistencia</th>
-                  <th scope="col" class="py-2 pr-3 text-right">% Inasistencia</th>
+                  <th scope="col" class="py-2 pr-3 text-right">% Inasistencia <span class="block text-[10px] font-normal text-warm-500" data-testid="nota-horas-dictadas">{{ notaHorasDictadas() }}</span></th>
                   <th scope="col" class="py-2 pr-3 text-right" title="Horas con excusa aprobada o en trámite sobre las horas dictadas.">% Excusa</th>
                   <th scope="col" class="py-2 pr-3 text-right" title="Horas ya dictadas sin ningún registro de asistencia.">% Sin registro</th>
                   @if (hayPorDictar()) {
@@ -198,6 +199,8 @@ const NUMERO_ES = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
   `
 })
 export class ConsolidadoAsistenciaComponent implements OnInit {
+  /** TD-076: aclara que el porcentaje se calcula sobre las horas dictadas del grupo (texto del catálogo). */
+  protected readonly notaHorasDictadas = (): string => mensajeUi('UI_COORDINATOR_CONSOLIDADO_001');
   /** CULM-001: dentro de una pestaña, el título lo pone el cascarón. */
   readonly embebido = input(false);
   private readonly service = inject(ConsultasTransversalesService);

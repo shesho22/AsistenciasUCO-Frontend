@@ -225,13 +225,9 @@ describe('OverviewComponent', () => {
     coordinatorServiceSpy = jasmine.createSpyObj('CoordinatorManagementService', [
       'getPlanesEstudio',
       'getDocentes',
-      'getEstudiantesDirectorio',
     ]);
     coordinatorServiceSpy.getPlanesEstudio.and.returnValue(of({ exitoso: true, datos: mockPlanes }));
     coordinatorServiceSpy.getDocentes.and.returnValue(of({ exitoso: true, datos: mockDocentes }));
-    coordinatorServiceSpy.getEstudiantesDirectorio.and.returnValue(
-      of({ exitoso: true, datos: [{ id: 'est-1' } as never] })
-    );
 
     gruposResumenSpy = jasmine.createSpyObj('TeacherGruposResumenService', ['consultar']);
     gruposResumenSpy.consultar.and.returnValue(
@@ -647,7 +643,6 @@ describe('OverviewComponent', () => {
       expect(el.querySelector('app-overview-coordinator')).toBeNull();
       expect(coordinatorServiceSpy.getPlanesEstudio).not.toHaveBeenCalled();
       expect(coordinatorServiceSpy.getDocentes).not.toHaveBeenCalled();
-      expect(coordinatorServiceSpy.getEstudiantesDirectorio).not.toHaveBeenCalled();
       expect(coordinatorIndicatorsSpy.consultarKpis).not.toHaveBeenCalled();
       expect(coordinatorProgramSpy.cargar).not.toHaveBeenCalled();
       expect(component.isLoading()).toBeFalse();
@@ -675,7 +670,7 @@ describe('OverviewComponent', () => {
   it('F-COORD-01: los estudiantes registrados salen del servidor y no se descarga el directorio completo', async () => {
     // El directorio de la primera pagina trae 1 docente; el padron real del programa es 5007.
     await createComponentWithRole('COORDINADOR');
-    expect(coordinatorServiceSpy.getEstudiantesDirectorio).not.toHaveBeenCalled();
+    // DEUDA-001 P4a TD-114: getEstudiantesDirectorio ya no existe (lo exige deuda-001-p4a-servicios-limpieza.spec.ts).
     expect(texto('estudiantes')).toBe('5007');
     expect(texto('docentes')).toBe('12');
     expect(texto('grupos')).toBe('7');

@@ -19,7 +19,6 @@ import {
 import {
   PlanEstudioItem,
   AsignaturaPlanItem,
-  EstudianteDirectorioItem,
   PeriodoAcademicoItem,
 } from '../models/role-management.model';
 
@@ -510,9 +509,6 @@ describe('CoordinatorManagementService', () => {
     it('S4: las consultas del coordinador envían el programa seleccionado', () => {
       TestBed.inject(CoordinatorProgramService).programaId.set('prg-b');
 
-      service.getEstudiantesDirectorio().subscribe();
-      expect(http.expectOne(porUrl(`${environment.apiUrl}/coordinador/estudiantes`)).request.params.get('programaId')).toBe('prg-b');
-
       service.getEstudiantesDirectorioPagina({ page: 0, size: 6 }).subscribe();
       const directorio = http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/estudiantes` && r.params.get('tamano') === '6');
       expect(directorio.request.params.get('programaId')).toBe('prg-b');
@@ -780,46 +776,6 @@ describe('CoordinatorManagementService', () => {
       const plan = service.planes().find((p) => p.id === 'plan-1');
       expect(plan?.totalAsignaturas).toBe(51);
       expect(plan?.totalCreditos).toBe(163);
-    });
-
-  });
-
-  describe('Estudiantes y Matrículas', () => {
-    it('getEstudiantesDirectorio consulta el directorio institucional', () => {
-      const mockEstudiantes: EstudianteDirectorioItem[] = [
-        {
-          id: 'est-1',
-          documento: '1017009',
-          codigo: 'EST001',
-          nombreCompleto: 'Laura Restrepo',
-          correo: 'lrestrepo@uco.edu.co',
-          programa: 'Ingeniería de Sistemas',
-          semestreActual: 4,
-          estadoMatricula: 'ACTIVO',
-          gruposInscritos: ['grp-1'],
-        },
-      ];
-
-      service.getEstudiantesDirectorio().subscribe((res) => {
-        expect(res.exitoso).toBeTrue();
-        expect(res.datos?.length).toBe(1);
-        expect(res.total).toBe(1);
-      });
-
-      const req = http.expectOne(porUrl(`${environment.apiUrl}/coordinador/estudiantes`));
-      expect(req.request.method).toBe('GET');
-      // O2-B2: el backend responde una página con id, idUsuario, numeroIdentificacion, nombreCompleto, correo, idPrograma, nombrePrograma.
-      req.flush(
-        paginaApi([
-          { id: 'est-1', idUsuario: 'usr-1', numeroIdentificacion: 1017009, nombreCompleto: 'Laura Restrepo',
-            correo: 'lrestrepo@uco.edu.co', idPrograma: 'prg-a', nombrePrograma: 'Ingeniería de Sistemas' },
-        ])
-      );
-
-      expect(service.estudiantes()).toHaveSize(1);
-      expect(service.estudiantes()[0].documento).toBe('1017009');
-      expect(service.estudiantes()[0].programa).toBe('Ingeniería de Sistemas');
-      void mockEstudiantes;
     });
 
   });

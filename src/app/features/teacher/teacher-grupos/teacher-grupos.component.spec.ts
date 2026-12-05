@@ -111,7 +111,6 @@ describe('TeacherGruposComponent', () => {
     );
 
     const groupService = jasmine.createSpyObj<GroupService>('GroupService', [
-      'getStudentsByGroup',
       'getAllGroups',
     ]);
     groupService.getAllGroups.and.returnValue(

@@ -556,8 +556,6 @@ export class AdminDecanosComponent implements OnInit {
       next: (res) => {
         if (res.datos && res.datos.length > 0) {
           this.tiposIdentificacion.set(res.datos);
-          this.formData.tipoIdentificacionId = res.datos[0].id;
-          this.formData.tipoIdentificacion = res.datos[0].tipoIdentificacion;
         }
       },
       error: () => console.warn('Usando catálogo local de tipos de documento.'),
@@ -567,6 +565,12 @@ export class AdminDecanosComponent implements OnInit {
   /** Cambio de un dato personal desde el bloque compartido (el documento ya llega solo con digitos). */
   alCambiarDato(cambio: CambioDatoPersona): void {
     if (cambio.campo === 'tipoIdentificacionId') {
+      // Opción vacía: el tipo se limpia. Un id fuera del catálogo se ignora (lo exige alCambiarDato en los specs congelados).
+      if (cambio.valor === '') {
+        this.formData.tipoIdentificacion = '';
+        this.formData.tipoIdentificacionId = '';
+        return;
+      }
       const tipo = this.tiposIdentificacion().find((t) => t.id === cambio.valor);
       if (tipo) {
         this.formData.tipoIdentificacion = tipo.tipoIdentificacion;
@@ -619,8 +623,8 @@ export class AdminDecanosComponent implements OnInit {
 
   abrirFormularioRegistro(): void {
     this.formData = {
-      tipoIdentificacionId: this.tiposIdentificacion().length > 0 ? this.tiposIdentificacion()[0].id : '',
-      tipoIdentificacion: this.tiposIdentificacion().length > 0 ? this.tiposIdentificacion()[0].tipoIdentificacion : '',
+      tipoIdentificacionId: '',
+      tipoIdentificacion: '',
       numeroIdentificacion: '',
       primerNombre: '',
       segundoNombre: '',

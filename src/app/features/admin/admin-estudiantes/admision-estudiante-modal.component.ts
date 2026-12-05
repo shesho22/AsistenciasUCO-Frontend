@@ -310,9 +310,6 @@ export class AdmisionEstudianteModalComponent implements OnInit, OnDestroy {
       next: (res) => {
         const datos = res?.datos ?? [];
         this.tipos.set(datos);
-        if (datos.length > 0 && !this.tipoIdentificacionId()) {
-          this.tipoIdentificacionId.set(datos[0].id);
-        }
       },
       error: () => this.tipos.set([]),
     });

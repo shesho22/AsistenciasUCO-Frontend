@@ -191,12 +191,16 @@ describe('DeanCoordinadoresComponent', () => {
   it('abrirFormularioRegistro cambia la vista a REGISTRO', () => {
     flushInitialRequests();
     component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
     expect(component.vistaActual()).toBe('REGISTRO');
   });
 
   it('volverALista restablece la vista a LISTA', () => {
     flushInitialRequests();
     component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
     component.volverALista();
     expect(component.vistaActual()).toBe('LISTA');
   });
@@ -357,6 +361,8 @@ describe('DeanCoordinadoresComponent', () => {
   it('DEC-073: guardarCoordinador rechaza nombres con números y correos no institucionales', () => {
     flushInitialRequests();
     component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
     component.modoPrograma.set('VINCULAR');
     component.formData.tipoIdentificacionId = component.formData.tipoIdentificacionId || 'tipo-1';
     component.formData.numeroIdentificacion = '1017123456';
@@ -378,6 +384,8 @@ describe('DeanCoordinadoresComponent', () => {
   it('DEC-073: el nombre del programa nuevo no admite < > ni comillas', () => {
     flushInitialRequests();
     component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
     component.modoPrograma.set('CREAR');
     component.programaNuevo.nombre = 'Programa "X"';
     expect(component.errorPrograma()).toContain('solo admite');
@@ -386,6 +394,8 @@ describe('DeanCoordinadoresComponent', () => {
   it('guardarCoordinador valida campos obligatorios antes de enviar', () => {
     flushInitialRequests();
     component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
     component.modoPrograma.set('VINCULAR');
 
     // Sin documento
@@ -433,6 +443,8 @@ describe('DeanCoordinadoresComponent', () => {
   it('tras registrar un coordinador consulta y muestra el estado de acceso real (pendiente, sin declarar acceso)', () => {
     flushInitialRequests();
     component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
     component.formData.numeroIdentificacion = '1017555444';
     component.formData.primerNombre = 'Jorge';
     component.formData.primerApellido = 'Henao';
@@ -462,6 +474,8 @@ describe('DeanCoordinadoresComponent', () => {
   it('guardarCoordinador envía POST y agrega el nuevo coordinador a la lista', () => {
     flushInitialRequests();
     component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
     component.formData.numeroIdentificacion = '1017555444';
     component.formData.primerNombre = 'Jorge';
     component.formData.primerApellido = 'Henao';
@@ -511,6 +525,8 @@ describe('DeanCoordinadoresComponent', () => {
   it('bloquea el doble clic y libera el formulario tras el primer alta', () => {
     flushInitialRequests();
     component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
     component.formData.numeroIdentificacion = '1017555444';
     component.formData.primerNombre = 'Jorge';
     component.formData.primerApellido = 'Valencia';
@@ -622,6 +638,8 @@ describe('DeanCoordinadoresComponent', () => {
     flushInitialRequests();
     component.programasAcademicos.set([]);
     component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
     component.modoPrograma.set('SIN');
 
     component.formData.numeroIdentificacion = '1017666777';
@@ -688,6 +706,8 @@ describe('DeanCoordinadoresComponent', () => {
     beforeEach(() => {
       flushInitialRequests();
       component.abrirFormularioRegistro();
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.formData.tipoIdentificacionId = 'tipo-1';
       fixture.detectChanges();
     });
 

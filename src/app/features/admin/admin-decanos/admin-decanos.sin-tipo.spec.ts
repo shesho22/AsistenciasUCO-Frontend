@@ -1,0 +1,75 @@
+import { of } from 'rxjs';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { AdminDecanosComponent } from './admin-decanos.component';
+import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
+import { StudentRegistrationConfigService } from '../../../core/services/student-registration-config.service';
+import { ToastService } from '../../../shared/components/toast/toast.component';
+import { mensajeUi } from '../../../core/messages/mensajes-ui';
+import { environment } from '../../../../environments/environment';
+
+/**
+ * DEUDA-001 P4a, TD-119: el alta de decano empieza sin tipo de documento y no se puede guardar sin elegirlo.
+ */
+describe('DEUDA-001 P4a TD-119: AdminDecanosComponent sin tipo de documento preseleccionado', () => {
+  let fixture: ComponentFixture<AdminDecanosComponent>;
+  let component: AdminDecanosComponent;
+  let toast: jasmine.SpyObj<ToastService>;
+  let http: HttpTestingController;
+
+  const tipos = [
+    { id: 'tipo-1', tipoIdentificacion: 'CC', nombre: 'Cédula de Ciudadanía', codigo: 'CC', estado: 'ACTIVO' as const },
+    { id: 'tipo-2', tipoIdentificacion: 'CE', nombre: 'Cédula de Extranjería', codigo: 'CE', estado: 'ACTIVO' as const },
+  ];
+
+  beforeEach(() => {
+    toast = jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'warning']);
+    TestBed.configureTestingModule({
+      imports: [AdminDecanosComponent],
+      providers: [
+        provideHttpClient(withXhr()),
+        { provide: StudentRegistrationConfigService, useValue: { getEmailDomain: () => of('@uco.edu.co') } },
+        provideHttpClientTesting(),
+        { provide: ToastService, useValue: toast },
+        { provide: CoordinatorManagementService, useValue: { getDocentes: () => of({ exitoso: true, datos: [] }) } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AdminDecanosComponent);
+    component = fixture.componentInstance;
+
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/tipos-identificacion`).flush(tipos);
+    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [] });
+    http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
+    http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: [] });
+  });
+
+  afterEach(() => http.verify());
+
+  it('al cargar el catálogo de tipos el formulario no queda con el primer tipo elegido', () => {
+    expect(component.tiposIdentificacion().length).toBe(2);
+    expect(component.formData.tipoIdentificacionId).toBe('');
+    expect(component.formData.tipoIdentificacion).toBe('');
+  });
+
+  it('abrir el formulario de registro empieza sin tipo de documento', () => {
+    component.abrirFormularioRegistro();
+
+    expect(component.formData.tipoIdentificacionId).toBe('');
+    expect(component.formData.tipoIdentificacion).toBe('');
+  });
+
+  it('no se puede guardar sin elegir el tipo de documento: avisa y no envía', () => {
+    component.abrirFormularioRegistro();
+    Object.assign(component.formData, {
+      numeroIdentificacion: '1017555444', primerNombre: 'Jorge', primerApellido: 'Henao', correo: 'jorge.henao@uco.edu.co',
+    });
+
+    component.guardarDecano();
+
+    expect(toast.warning).toHaveBeenCalledWith(mensajeUi('UI_ADMIN_DECANOS_004'));
+    http.expectNone((r) => r.method === 'POST');
+  });
+});

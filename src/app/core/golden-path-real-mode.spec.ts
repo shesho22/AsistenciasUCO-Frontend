@@ -3,7 +3,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../environments/environment';
 import { CourseService } from './services/course.service';
-import { GroupService } from './services/group.service';
+import { StudentService } from './services/student.service';
 import { SessionService } from './services/session.service';
 import { AttendanceService } from './services/attendance.service';
 import { AuthService } from './services/auth.service';
@@ -52,8 +52,8 @@ describe('Golden Path en modo REAL (USE_MOCKS=false)', () => {
     horarios.flush({ exitoso: true, datos: [], total: 0 });
   });
 
-  it('GroupService → GET /grupos/{id}/estudiantes', () => {
-    TestBed.inject(GroupService).getStudentsByGroup('g1').subscribe();
+  it('StudentService → GET /grupos/{id}/estudiantes', () => {
+    TestBed.inject(StudentService).getStudentsByGroup('g1').subscribe();
     const req = http.expectOne(`${api()}/grupos/g1/estudiantes`);
     expect(req.request.method).toBe('GET');
     req.flush({ exitoso: true, datos: [], total: 0 });
@@ -95,7 +95,7 @@ describe('Golden Path en modo REAL (USE_MOCKS=false)', () => {
     });
     http.expectOne(`${environment.apiV2Url}/sesiones/grupo/g1`).flush(null, { status: 500, statusText: 'Server Error' });
 
-    TestBed.inject(GroupService).getStudentsByGroup('g1').subscribe({
+    TestBed.inject(StudentService).getStudentsByGroup('g1').subscribe({
       next: () => results.push('next'),
       error: () => results.push('error'),
     });
