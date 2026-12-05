@@ -372,7 +372,7 @@ const NOMBRE_MAXIMO = 50;
                 <option value="">{{ decanos().length === 0 ? '-- No hay decanos disponibles --' : '-- Seleccionar Profesional --' }}</option>
                 @for (dec of decanos(); track dec.id) {
                   <option [value]="dec.id">
-                    {{ dec.nombreCompleto || (dec.nombres + ' ' + dec.apellidos).trim() }} ({{ dec.tipoIdentificacion || 'CC' }} {{ dec.numeroIdentificacion }})
+                    {{ dec.nombreCompleto || (dec.nombres + ' ' + dec.apellidos).trim() }} ({{ (dec.tipoIdentificacion ? dec.tipoIdentificacion + ' ' : '') + dec.numeroIdentificacion }})
                   </option>
                 }
               </select>
@@ -390,7 +390,7 @@ const NOMBRE_MAXIMO = 50;
                   {{ decanoSeleccionadoObjeto()?.nombreCompleto || (decanoSeleccionadoObjeto()?.nombres + ' ' + decanoSeleccionadoObjeto()?.apellidos) }}
                 </p>
                 <p class="text-warm-600">
-                  <span class="text-warm-400">Documento:</span> {{ decanoSeleccionadoObjeto()?.tipoIdentificacion || 'CC' }} {{ decanoSeleccionadoObjeto()?.numeroIdentificacion }}
+                  <span class="text-warm-400">Documento:</span> {{ decanoSeleccionadoObjeto()?.tipoIdentificacion ? decanoSeleccionadoObjeto()?.tipoIdentificacion + ' ' : '' }}{{ decanoSeleccionadoObjeto()?.numeroIdentificacion }}
                 </p>
                 @if (decanoSeleccionadoObjeto()?.correo) {
                   <p class="text-warm-600 truncate">

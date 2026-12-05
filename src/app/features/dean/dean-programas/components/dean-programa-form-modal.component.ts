@@ -164,11 +164,8 @@ export class DeanProgramaFormModalComponent implements OnInit {
     );
   });
 
-  /** Datos del coordinador; sin tipo de documento elegido se toma el primero del catalogo (el que muestra el selector). */
-  readonly persona = computed<DatosPersona>(() => {
-    const p = this.datosIngresados();
-    return p.tipoIdentificacionId ? p : { ...p, tipoIdentificacionId: this.tiposIdentificacion()[0]?.id ?? '' };
-  });
+  /** Datos del coordinador tal como los ingresó el usuario; el tipo de documento no se preselecciona (TD-119). */
+  readonly persona = computed<DatosPersona>(() => this.datosIngresados());
 
   /** Mismas reglas del alta de coordinador (el backend sigue siendo la autoridad). */
   private personaValida(): boolean {

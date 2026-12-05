@@ -556,8 +556,6 @@ export class AdminDecanosComponent implements OnInit {
       next: (res) => {
         if (res.datos && res.datos.length > 0) {
           this.tiposIdentificacion.set(res.datos);
-          this.formData.tipoIdentificacionId = res.datos[0].id;
-          this.formData.tipoIdentificacion = res.datos[0].tipoIdentificacion;
         }
       },
       error: () => console.warn('Usando catálogo local de tipos de documento.'),
@@ -619,8 +617,8 @@ export class AdminDecanosComponent implements OnInit {
 
   abrirFormularioRegistro(): void {
     this.formData = {
-      tipoIdentificacionId: this.tiposIdentificacion().length > 0 ? this.tiposIdentificacion()[0].id : '',
-      tipoIdentificacion: this.tiposIdentificacion().length > 0 ? this.tiposIdentificacion()[0].tipoIdentificacion : '',
+      tipoIdentificacionId: '',
+      tipoIdentificacion: '',
       numeroIdentificacion: '',
       primerNombre: '',
       segundoNombre: '',

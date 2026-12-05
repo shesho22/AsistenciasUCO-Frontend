@@ -78,7 +78,7 @@ export class DeanManagementService {
             id: raw.id as string,
             idUsuario: raw.idUsuario,
             idPrograma: raw.idPrograma ?? null,
-            tipoIdentificacion: raw.tipoIdentificacion || 'CC',
+            tipoIdentificacion: raw.tipoIdentificacion || '',
             tipoIdentificacionId: raw.tipoIdentificacionId,
             numeroIdentificacion: String(raw.numeroIdentificacion || ''),
             nombreCompleto: raw.nombreCompleto ?? undefined,
