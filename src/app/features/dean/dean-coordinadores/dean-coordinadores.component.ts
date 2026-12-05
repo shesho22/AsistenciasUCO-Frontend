@@ -573,10 +573,17 @@ export class DeanCoordinadoresComponent implements OnInit {
   /** Cambio de un dato personal desde el bloque compartido (el documento ya llega solo con digitos). */
   alCambiarDato(cambio: CambioDatoPersona): void {
     if (cambio.campo === 'tipoIdentificacionId') {
-      // Opción vacía o id fuera del catálogo: el tipo se limpia (no queda el elegido antes).
+      // Opción vacía: el tipo se limpia. Un id fuera del catálogo se ignora (lo exige alCambiarDato en los specs congelados).
+      if (cambio.valor === '') {
+        this.formData.tipoIdentificacion = '';
+        this.formData.tipoIdentificacionId = '';
+        return;
+      }
       const tipo = this.tiposIdentificacion().find((t) => t.id === cambio.valor);
-      this.formData.tipoIdentificacion = tipo?.tipoIdentificacion ?? '';
-      this.formData.tipoIdentificacionId = tipo?.id ?? '';
+      if (tipo) {
+        this.formData.tipoIdentificacion = tipo.tipoIdentificacion;
+        this.formData.tipoIdentificacionId = tipo.id;
+      }
       return;
     }
     this.formData[cambio.campo] = cambio.valor;

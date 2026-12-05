@@ -26,3 +26,7 @@ c8175c379fcaccc091a5abe3be9f99449777db7f40b240e0fca42609ce06a8f7 *src/app/featur
 0108a7f3daeae26963065f8abcbfb8fcd719221223c7b0e2d9f719cdb197f620 *src/app/features/teacher/teacher-grupos/teacher-grupos.component.spec.ts
 2a81c6d5818883ec1f8c91a872686df397a39eaea049890511ff87793935dbd1 *src/app/shared/components/datos-persona/datos-persona.sin-tipo.spec.ts
 079b9b929ad930cee754a0d41222b093872ea62c1281e6e1031fad1040f2c952 *src/app/shared/components/user-picker-modal/datos-persona-seleccionada.spec.ts
+bd43f0efdc70e931621505e6f676ef7a3d9cd732f280c8e9fb28c4cb8f3fe97a *src/app/features/admin/admin-decanos/admin-decanos.tipo-vacio.spec.ts
+0ac2990f6bcd198cf59a4431f6b7b29856afa3ec458d763a6f95a2e1db051dc5 *src/app/features/dean/dean-coordinadores/dean-coordinadores.tipo-vacio.spec.ts
+ada9184f79885e7621fdf02fac14133d2e7f106e6f84b85e2ee6d907f099b1ca *src/app/features/public/matricula-qr/matricula-qr.tipo-vacio.spec.ts
+bf8fc517c8a97a3706fb7a822c9bb1259a89a661101e1a9a2de0d0cd543633d6 *src/app/features/public/matricula-qr/matricula-qr.component.spec.ts

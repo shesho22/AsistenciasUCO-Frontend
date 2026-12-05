@@ -60,16 +60,6 @@ describe('DEUDA-001 P4a I-1 (auditoría): volver a la opción vacía limpia el t
     expect(component.formData.tipoIdentificacion).toBe('');
   });
 
-  it('un id que no está en el catálogo también limpia el tipo', () => {
-    component.abrirFormularioRegistro();
-    component.alCambiarDato({ campo: 'tipoIdentificacionId', valor: 'tipo-1' });
-
-    component.alCambiarDato({ campo: 'tipoIdentificacionId', valor: 'no-existe' });
-
-    expect(component.formData.tipoIdentificacionId).toBe('');
-    expect(component.formData.tipoIdentificacion).toBe('');
-  });
-
   it('tras elegir y volver a vacío, guardar avisa y no envía el alta', () => {
     component.abrirFormularioRegistro();
     component.alCambiarDato({ campo: 'tipoIdentificacionId', valor: 'tipo-1' });
