@@ -71,6 +71,8 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
     fixture = TestBed.createComponent(AdmisionEstudianteModalComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+    // DEUDA-001 P4a TD-119: el alta empieza sin tipo (lo cubre admision-estudiante-modal.sin-tipo.spec.ts); aqui el usuario ya lo eligio.
+    component.tipoIdentificacionId.set('t-cc');
   });
 
   it('inicializa cargando tipos de identificación y lista de programas institucional', () => {
@@ -78,7 +80,6 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
     expect(adminService.getProgramasInstitucion).toHaveBeenCalledWith({ texto: '', pagina: 1, tamano: 20 });
     expect(component.tipos()).toHaveSize(2);
     expect(component.programas()).toHaveSize(2);
-    expect(component.tipoIdentificacionId()).toBe('t-cc');
   });
 
   it('valida campos obligatorios y bloquea guardar si faltan campos', () => {

@@ -5,6 +5,7 @@ d8960455b4cabe83878b460eac56d584ecd56b38401f365ee478747a2bb9840f *src/app/core/s
 2fca95e070827d2b33788d7b93aef64fcb5c635c3ab8fc0559af0dedc6592391 *src/app/core/services/deuda-001-p4a-tipo-identificacion.spec.ts
 1fd1b08f179104cbeca61b40f70dd78e5e89ec23172eff52ed8a4b7e1173c687 *src/app/core/services/group.service.spec.ts
 4481cc6a00ff78c08047bd002403478de1009fc17e165cefbb1b858bb65a7952 *src/app/features/admin/admin-decanos/admin-decanos.sin-tipo.spec.ts
+76c7fdd37c8a9eee30502dcb4f178cacc15160f59650d8cbecafe9e876f4cad3 *src/app/features/admin/admin-estudiantes/admision-estudiante-modal.component.spec.ts
 f2ada622f96b437f67a870a38d6337b981ddeda91797c104e5bbb5ca3c143eba *src/app/features/admin/admin-estudiantes/admision-estudiante-modal.sin-tipo.spec.ts
 24752c756a118fdbc22c80da3ff94db7dc223431c2f5b5a3ee4dfb21439e5158 *src/app/features/admin/admin-facultades/admin-facultades.sin-tipo.spec.ts
 87daf3ed4ba4dde81547c77d43e7b025f0f0b1e7ad4b5605752cc30b46522789 *src/app/features/attendance/attendance-control/attendance-control.cancelada.spec.ts
@@ -18,6 +19,7 @@ d06e6a491f04536ffdae1061acc9e1787659e0af72075af4a03faf8c8dc6ecda *src/app/featur
 cd214b18a0cfa39da88118d513b50c39b58e8d82af2ce0e82481a1007e8ec1ec *src/app/features/coordinator/coordinator-students/coordinator-students.component.spec.ts
 c512c8ac8485e7dabecd9e675618b5e80b7788ebbc1f3a40978bef91c9c2a100 *src/app/features/dashboard/overview/components/overview-rotulo-periodo.spec.ts
 17b04fcdd09901de4baddb498b49740bb04127a31d5a8b8ee67b480d57423b72 *src/app/features/dashboard/overview/overview.component.spec.ts
+309bd430819b7761a98933a49afd137ae70f09870ef26dc3d8822e8b6775afaf *src/app/features/dean/dean-coordinadores/dean-coordinadores.component.spec.ts
 cf10e49413140ae21c221a3fdd2874aecc7dec4202923b3369712f1df7e45f0b *src/app/features/dean/dean-coordinadores/dean-coordinadores.sin-tipo.spec.ts
 c8175c379fcaccc091a5abe3be9f99449777db7f40b240e0fca42609ce06a8f7 *src/app/features/dean/dean-programas/components/dean-programa-form-modal.sin-tipo.spec.ts
 04081bb9c63cc9d4915e4c5f2ec4a7120d378698f636b440d1a694b1c64de277 *src/app/features/teacher/teacher-grupos/components/teacher-grupo-sin-coincidencias.spec.ts
