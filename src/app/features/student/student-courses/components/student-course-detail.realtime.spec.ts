@@ -108,6 +108,7 @@ describe('StudentCourseDetailComponent — Tiempo real y estado CI (CULM-001 C.1
   });
 
   it('C-F-49 ante evento ALERTA_INASISTENCIA ya no emite toast propio (lo da el aviso global, DEUDA-001 P4b) y recarga', () => {
+    spyOn(component.retry, 'emit');
     fixture.componentRef.setInput('materia', materiaActiva);
     fixture.detectChanges();
 
