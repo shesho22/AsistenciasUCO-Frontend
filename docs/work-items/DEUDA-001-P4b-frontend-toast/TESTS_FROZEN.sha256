@@ -1,0 +1,5 @@
+55cbf6827d61e019f70da3d7e5b7c9fbe3d8d006fc72a9b26b856ef9b7d86bf4 *src/app/core/messages/mensajes-ui.aviso-tiempo-real.spec.ts
+49c932496d65d9996decc5ed7274db54b8955a6c0558e5e9b4a3e48f245745c3 *src/app/core/realtime/avisos-tiempo-real.component.spec.ts
+174f5025a35cd8523733a45f96cd36f046cf54645ed73c744f64321c25a96245 *src/app/core/realtime/avisos-tiempo-real.service.spec.ts
+d47b9ea5cd795f58372f19331f1ab0a290385b9e2591144939e7c8448c1c7c4b *src/app/core/realtime/avisos-tiempo-real.testing.ts
+e903b2a5f9f2d77722136c68a33a9a3817dcf4ea6da3e1309cd456484c8115e3 *src/app/layouts/dashboard-layout/dashboard-layout.avisos-tiempo-real.spec.ts
