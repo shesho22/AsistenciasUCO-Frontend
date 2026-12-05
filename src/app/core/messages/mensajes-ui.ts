@@ -33,6 +33,7 @@ export const MENSAJES_UI = {
   API_ERROR_UNAUTHORIZED: 'Su sesión institucional ha caducado. Por favor inicie sesión nuevamente.',
   API_ERROR_VALIDATION_ERROR: 'Los datos enviados no son válidos. Verifique los campos del formulario.',
   // Avisos de las pantallas (toasts).
+  UI_OVERVIEW_001: 'Periodo académico vigente',
   UI_ADMIN_AUDITORIA_001: 'ID de correlación copiado al portapapeles.',
   UI_ADMIN_DECANOS_001: 'Los datos se corrigieron; la cuenta de acceso queda pendiente de sincronizar.',
   UI_ADMIN_DECANOS_002: 'Los datos del decano fueron corregidos.',
@@ -94,6 +95,7 @@ export const MENSAJES_UI = {
   UI_ADMIN_SYSTEM_001: 'Debe seleccionar un período válido para ejecutar el cierre.',
   UI_ADMISION_ESTUDIANTE_MODAL_001: 'Estudiante admitido exitosamente. {aviso}',
   UI_ADMISION_ESTUDIANTE_MODAL_002: 'Estudiante admitido. La cuenta de acceso quedó en estado {estado}. {aviso}',
+  UI_COORDINATOR_CONSOLIDADO_001: 'Horas dictadas por grupo',
   UI_COORDINATOR_DOCENTES_001: 'Estado del docente actualizado.',
   UI_COORDINATOR_DOCENTES_002: 'Docente actualizado.',
   UI_COORDINATOR_DOCENTES_003: 'Docente vinculado al programa.',
@@ -134,6 +136,7 @@ export const MENSAJES_UI = {
   // HU178: aviso para el decano que aún no tiene facultad asignada (estado informativo, no un error).
   UI_DEAN_SIN_FACULTAD_001: 'Aún no tiene una facultad asignada',
   UI_DEAN_SIN_FACULTAD_002: 'Solicítela al administrador. Cuando la tenga, aquí verá los datos de su facultad.',
+  UI_DATOS_PERSONA_001: 'Seleccione el tipo de documento',
   UI_ERROR_GLOBAL_001: 'Ocurrió un error inesperado. Si se repite, recarga la página y reporta el código de referencia.',
   UI_ERROR_REFERENCIA: 'Código de referencia: {id}',
   UI_ERROR_INTERCEPTOR_001: 'Acceso denegado: No cuenta con los permisos necesarios para realizar esta acción.',
@@ -188,6 +191,7 @@ export const MENSAJES_UI = {
   UI_MESSAGE_ADMINISTRATION_001: 'No se pudo cargar la administración de mensajes. Avisa al administrador técnico.',
   UI_TEACHER_GRUPOS_008: 'Sesión actualizada.',
   UI_TEACHER_GRUPOS_009: 'No se pudo identificar al estudiante a retirar.',
+  UI_TEACHER_GRUPOS_012: 'Ningún estudiante del grupo coincide con la búsqueda.',
   UI_TEACHER_GRUPOS_011: 'Sesión cancelada. Estudiantes notificados: {notificados}.',
   UI_TEACHER_MATRICULA_MODAL_001: 'La matrícula por código quedó cerrada.',
   UI_TEACHER_MATRICULA_MODAL_002: 'PIN de matrícula copiado al portapapeles.',

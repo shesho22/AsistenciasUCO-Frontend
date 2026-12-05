@@ -1,3 +1,4 @@
+import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import { Component, ChangeDetectionStrategy, OnDestroy, input, output } from '@angular/core';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 
@@ -40,7 +41,7 @@ import { EstudianteGrupoItem } from '../../../../core/models/estudiante-grupo-it
         [vacio]="estudiantes().length === 0"
         [mensajeVacio]="
           busqueda().trim()
-            ? 'Ningún estudiante del grupo coincide con la búsqueda.'
+            ? sinCoincidencias()
             : 'No hay estudiantes matriculados en este grupo actualmente.'
         "
         [paginada]="true"
@@ -99,6 +100,8 @@ import { EstudianteGrupoItem } from '../../../../core/models/estudiante-grupo-it
   `
 })
 export class TeacherGrupoEstudiantesComponent implements OnDestroy {
+  /** TD-113: texto del catálogo para la búsqueda sin resultados. */
+  protected readonly sinCoincidencias = (): string => mensajeUi('UI_TEACHER_GRUPOS_012');
   /** CIERRE-W1A: filas de la página vigente que entrega el servidor; el componente no recorta ni filtra el padrón. */
   estudiantes = input<EstudianteGrupoItem[]>([]);
   /** Total de matrículas que cumplen la búsqueda según el servidor; sin él se usa la longitud de `estudiantes`. */

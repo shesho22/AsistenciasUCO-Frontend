@@ -1,4 +1,5 @@
 import { RangoHorarioPipe } from '../../../../shared/pipes/fecha-hora.pipes';
+import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import { Component, ChangeDetectionStrategy, computed, effect, input, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -31,7 +32,7 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
         <div class="superficie px-3 py-2 sm:px-4 sm:py-3 flex flex-col justify-between h-full">
           <span class="rotulo-uco">Asignaturas a Cargo</span>
           <p class="text-xl font-serif font-bold text-warm-900 mt-0.5" data-testid="kpi-asignaturas" [attr.aria-busy]="isLoading()">{{ isLoading() ? '—' : courses().length }}</p>
-          <span class="text-[11px] text-primary-700 font-medium">Semestre 2026-II</span>
+          <span class="text-[11px] text-primary-700 font-medium" data-testid="rotulo-periodo">{{ rotuloPeriodo() }}</span>
         </div>
         <div class="superficie px-3 py-2 sm:px-4 sm:py-3 flex flex-col justify-between h-full">
           <span class="rotulo-uco">Alumnos Matriculados</span>
@@ -221,6 +222,11 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
   `,
 })
 export class OverviewTeacherComponent {
+  /** TD-113: rótulo del periodo desde el catálogo de mensajes (no se calcula en el cliente). */
+  protected rotuloPeriodo(): string {
+    return mensajeUi('UI_OVERVIEW_001');
+  }
+
   courses = input<Course[]>([]);
   /** CIERRE-W3I: estudiantes activos de sus grupos habilitados (GET /docente/resumen-grupos); `null` mientras no llega o si falla. */
   totalStudentsCount = input<number | null>(null);
