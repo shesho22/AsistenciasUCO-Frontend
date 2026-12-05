@@ -73,10 +73,6 @@ import { ATTENDANCE_NOW } from '../../../core/utils/attendance-now.token';
 /** Re-evaluación máxima de la ventana aunque no haya límite cercano (suspensión, reloj ajustado). */
 const MAX_ATTENDANCE_WINDOW_TICK_MS = 30_000;
 
-/** Certificación F3: 409 ERR_MATRICULA_DUPLICADA visto por el docente. */
-export const MENSAJE_MATRICULA_DUPLICADA_DOCENTE =
-  'El estudiante ya tiene una matrícula activa en este grupo.';
-
 type StudentEnrollmentField =
   | 'tipoIdentificacionId'
   | 'primerNombre'
@@ -702,7 +698,7 @@ export class AttendanceControlComponent {
 
   private cargarEstudiantesGrupo(courseId: string): void {
     this.isLoadingGroupStudents.set(true);
-    this.groupService
+    this.studentService
       .getStudentsByGroup(courseId)
       .pipe(finalize(() => this.isLoadingGroupStudents.set(false)))
       .subscribe({
@@ -1307,13 +1303,7 @@ export class AttendanceControlComponent {
         error: (error: unknown) => {
           this.toastType.set('error');
           this.setStudentApiFieldErrors(error);
-          // Certificación F3: el mensaje del catálogo habla al estudiante ("Usted ya se encuentra registrado…"). Para
-          // el docente se informa la matrícula activa; el retirado se vuelve a matricular por esta misma vía (DEC-009).
-          this.toastMessage.set(
-            getApiErrorCode(error) === 'ERR_MATRICULA_DUPLICADA'
-              ? MENSAJE_MATRICULA_DUPLICADA_DOCENTE
-              : getApiErrorMessage(error) || 'Error al matricular estudiante.'
-          );
+          this.toastMessage.set(getApiErrorMessage(error) || 'Error al matricular estudiante.');
           this.showToast.set(true);
         },
       });
@@ -1439,7 +1429,7 @@ export class AttendanceControlComponent {
     }
 
     forkJoin({
-      students: this.groupService.getStudentsByGroup(courseId),
+      students: this.studentService.getStudentsByGroup(courseId),
       attendances: this.attendanceService.getAttendancesByGroup(courseId, sessionId),
     })
       .pipe(

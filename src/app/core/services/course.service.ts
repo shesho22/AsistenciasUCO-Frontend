@@ -66,25 +66,6 @@ export class CourseService {
   }
 
   /**
-   * Grupos de la facultad del decano autenticado (GET /decano/grupos, ambito forzado en el backend).
-   * Nunca usa los endpoints del docente: `/docente/asignaturas` y `/docente/horarios` devuelven los grupos del docente
-   * autenticado y responden 403 a cualquier otro rol.
-   */
-  getDeanCourses(): Observable<ApiResponse<Course[]>> {
-    if (environment.useMocks) {
-      return this.getGroupsAsCourses();
-    }
-    // B2NM: `GET /decano/grupos` es una página; la UI aún no pagina, así que se leen las páginas de 100 (contrato §4.1).
-    return obtenerTodasLasPaginas<GrupoFacultadApiDto>(this.http, `${environment.apiUrl}/decano/grupos`).pipe(
-      map(({ elementos }) => ({
-        exitoso: true,
-        total: elementos.length,
-        datos: this.buildCoursesFromGruposFacultad(elementos),
-      }))
-    );
-  }
-
-  /**
    * Una página de los grupos de la facultad del decano (GET /decano/grupos): la búsqueda, el programa, el periodo y la
    * paginación los resuelve el servidor; `totalElementos` es el total real, no el tamaño de la página.
    */

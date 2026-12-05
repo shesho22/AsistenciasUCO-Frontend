@@ -615,21 +615,6 @@ export class CoordinatorManagementService {
   }
 
   // --- DIRECTORIO INSTITUCIONAL DE ESTUDIANTES ---
-  getEstudiantesDirectorio(): Observable<ApiResponse<EstudianteDirectorioItem[]>> {
-    return obtenerTodasLasPaginas<EstudianteDirectorioItem>(
-      this.http,
-      `${environment.apiUrl}/coordinador/estudiantes`,
-      paramsPrograma(this.programaIdActual())
-    ).pipe(
-      map(({ elementos, total }) => ({ exitoso: true, datos: elementos.map(normalizarEstudianteDirectorio), total })),
-      tap((res) => {
-        if (res.exitoso && res.datos) {
-          this.estudiantesSignal.set(res.datos);
-        }
-      })
-    );
-  }
-
   getEstudiantesDirectorioPagina(
     query: DirectorioEstudiantesQuery
   ): Observable<EstudianteDirectorioPaginaApiDto> {
