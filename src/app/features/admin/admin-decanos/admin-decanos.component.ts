@@ -565,11 +565,10 @@ export class AdminDecanosComponent implements OnInit {
   /** Cambio de un dato personal desde el bloque compartido (el documento ya llega solo con digitos). */
   alCambiarDato(cambio: CambioDatoPersona): void {
     if (cambio.campo === 'tipoIdentificacionId') {
+      // Opción vacía o id fuera del catálogo: el tipo se limpia (no queda el elegido antes).
       const tipo = this.tiposIdentificacion().find((t) => t.id === cambio.valor);
-      if (tipo) {
-        this.formData.tipoIdentificacion = tipo.tipoIdentificacion;
-        this.formData.tipoIdentificacionId = tipo.id;
-      }
+      this.formData.tipoIdentificacion = tipo?.tipoIdentificacion ?? '';
+      this.formData.tipoIdentificacionId = tipo?.id ?? '';
       return;
     }
     this.formData[cambio.campo] = cambio.valor;
