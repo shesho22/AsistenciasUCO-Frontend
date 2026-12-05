@@ -3,3 +3,6 @@
 7535f92fe61b7d89ebb6e9da484fb1167924d497f2da0c01f58c3b035f956ec1 *src/app/core/realtime/avisos-tiempo-real.service.spec.ts
 3d1d7510ad8724c7ec34a571cbf6bfef78070fbb360caa79cc1192e5316daef9 *src/app/core/realtime/avisos-tiempo-real.testing.ts
 d315fef75b7ca8b06112919f7893421ed2c42639d1010759298da740ad3ad1c3 *src/app/layouts/dashboard-layout/dashboard-layout.avisos-tiempo-real.spec.ts
+ccf0b7f2607e5938414ba04d712cf50aefb92709dee0033c6e13f8c2b675cc6d *src/app/core/realtime/avisos-tiempo-real.auditoria.spec.ts
+65c18c70aa85a68b916e27f4efb5ca6f3aaeb687cb2d2005fd8e0e633c0c7fa1 *src/app/core/realtime/realtime.service.user-events.spec.ts
+4f7e0ae7e2a4861fc22d8d62e3db43b19e353bc15c9fa135bddedf9abcfa054a *src/app/features/student/student-alerts/student-alerts.alerta-realtime.spec.ts
