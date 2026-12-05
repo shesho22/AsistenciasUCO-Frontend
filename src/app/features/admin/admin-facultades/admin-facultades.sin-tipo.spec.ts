@@ -43,7 +43,7 @@ describe('DEUDA-001 P4a TD-119: AdminFacultadesComponent sin «CC» inventado en
   afterEach(() => http.verify());
 
   const opcion = (texto: string) =>
-    Array.from<HTMLOptionElement>(document.querySelectorAll('#fac-decano-directorio option')).find((o) => o.textContent?.includes(texto));
+    Array.from<HTMLOptionElement>(document.querySelectorAll('[id="fac-decano-directorio"] option')).find((o) => o.textContent?.includes(texto));
 
   it('la opción del decano sin tipo muestra solo el número, sin «CC»', () => {
     const sinTipo = opcion('12345678');
