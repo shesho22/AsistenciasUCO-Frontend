@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CoordinatorSolicitudesSesionComponent } from './coordinator-solicitudes-sesion.component';
@@ -6,6 +7,8 @@ import { ToastService } from '../../../shared/components/toast/toast.component';
 import { SolicitudSesionItem } from '../../../core/models/coordinador-solicitud-sesion.model';
 import { environment } from '../../../../environments/environment';
 import { paginaApi, porUrl } from '../../../core/testing/pagina-api';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { RealtimeEvent } from '../../../core/realtime/model/realtime-event.model';
 
 describe('CoordinatorSolicitudesSesionComponent (DEC-065 (2))', () => {
   const base = `${environment.apiUrl}/coordinador`;
@@ -276,4 +279,51 @@ describe('CoordinatorSolicitudesSesionComponent (DEC-065 (2))', () => {
     expect(component.solicitudes()).toEqual([]);
     expect(component.total()).toBe(0);
   });
+});
+
+describe('CoordinatorSolicitudesSesionComponent: tiempo real (H-39)', () => {
+  const base = `${environment.apiUrl}/coordinador`;
+  const solicitudesUrl = `${base}/sesiones/solicitudes`;
+  let eventos: Subject<RealtimeEvent>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    try { sessionStorage.removeItem('coordinador.programaId'); } catch { /* sin almacenamiento */ }
+    eventos = new Subject<RealtimeEvent>();
+    TestBed.configureTestingModule({
+      imports: [CoordinatorSolicitudesSesionComponent],
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        { provide: RealtimeService, useValue: { allEvents: () => eventos.asObservable() } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    try { sessionStorage.removeItem('coordinador.programaId'); } catch { /* sin almacenamiento */ }
+    http.verify();
+  });
+
+  const evento = (type: string): RealtimeEvent => ({ eventId: type, type, occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} } as unknown as RealtimeEvent);
+
+  it('recarga la página vigente del servidor cuando un docente solicita una sesión, sin recargar la pantalla', fakeAsync(() => {
+    const fixture = TestBed.createComponent(CoordinatorSolicitudesSesionComponent);
+    fixture.detectChanges();
+    http.expectOne(porUrl(`${base}/planes-estudio`)).flush(paginaApi([{ id: 'pl-1', idPrograma: 'p-1', nombrePrograma: 'Sistemas' }]));
+    http.expectOne((r) => r.method === 'GET' && r.url === solicitudesUrl).flush(paginaApi([], 1, 20, 0));
+    fixture.componentInstance.pagina.set(2);
+
+    eventos.next(evento('ASISTENCIAS_SESION_ACTUALIZADAS'));
+    tick(500);
+    http.expectNone((r) => r.url === solicitudesUrl);
+
+    eventos.next(evento('SESION_SOLICITUD_CREADA'));
+    tick(500);
+    const req = http.expectOne((r) => r.method === 'GET' && r.url === solicitudesUrl);
+    expect(req.request.params.get('pagina')).toBe('2');
+    expect(req.request.params.get('programaId')).toBe('p-1');
+    req.flush(paginaApi([], 2, 20, 0));
+  }));
 });

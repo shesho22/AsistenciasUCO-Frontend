@@ -1,7 +1,8 @@
-import { Component, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Subscription, finalize } from 'rxjs';
 
 import { ActivatedRoute, Router } from '@angular/router';
+import { esMatriculaOperable, soloMatriculasActivas } from '../../../core/utils/matricula-activa.util';
 import { StudentManagementService } from '../../../core/services/student-management.service';
 import { MatriculaQrService } from '../../../core/services/matricula-qr.service';
 import { AttendanceClaimService, IdentificadorInvalidoError } from '../../../core/services/attendance-claim.service';
@@ -29,6 +30,7 @@ import {
 // Subcomponentes Desacoplados
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { onRealtimeReconnect } from '../../../core/realtime/realtime-reconnect-trigger';
+import { EVENTOS_RECLAMOS, EVENTOS_RETIRO_MATRICULA, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import {
   REALTIME_EVENT_TYPE,
   RealtimeEvent,
@@ -170,6 +172,7 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
   private readonly sessionTimeZone = inject(SessionTimeZoneService);
   private readonly realtime = inject(RealtimeService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
   private realtimeSub: Subscription | null = null;
 
   vistaActual = signal<VistaEstudiante>('LISTA');
@@ -252,6 +255,13 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
     this.cargarMaterias();
     this.cargarCategoriasJustificacion();
     this.cargarConfiguracionReclamos();
+    // H-39: por el canal del usuario, el retiro de una matrícula recarga «Mis materias» y el cambio de un reclamo recarga las
+    // sesiones del detalle abierto, que muestran su estado (SSE, sin polling).
+    recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_RETIRO_MATRICULA, () => this.cargarMaterias());
+    recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_RECLAMOS, () => {
+      const materia = this.selectedMateria();
+      if (materia && this.vistaActual() === 'DETALLE') this.recargarSesionesFrescas(materia);
+    });
 
     // HU176B & F-EST-012: el login devuelve aqui con `?matricula=<PIN>` o `?t=<TOKEN>`
     const paramToken = this.route.snapshot.queryParamMap.get('t');
@@ -293,7 +303,7 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
     const enlace = this.enlaceMateria;
     this.enlaceMateria = null;
     if (!enlace) return;
-    const candidatas = this.materias().filter((materia) => materia.id === enlace.materia);
+    const candidatas = soloMatriculasActivas(this.materias()).filter((materia) => materia.id === enlace.materia);
     const materia = candidatas.find((candidata) => candidata.idGrupo === enlace.grupo) ?? candidatas[0];
     if (materia) this.verDetalleCompleto(materia);
   }
@@ -354,6 +364,8 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
   }
 
   verDetalleCompleto(materia: MateriaEstudianteItem): void {
+    // H-18: una matrícula cancelada o retirada es de solo lectura: no abre el detalle operativo.
+    if (!esMatriculaOperable(materia)) return;
     this.paginaSesiones.set(1);
     this.selectedMateria.set(materia);
     this.vistaActual.set('DETALLE');

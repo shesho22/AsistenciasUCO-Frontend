@@ -160,6 +160,9 @@ export class StudentPortalMapper {
       indicadores: dto.indicadores ?? null,
       estado: null,
       estadoMatricula: dto.estadoMatricula ?? null,
+      codigoEstadoMatricula: dto.codigoEstadoMatricula ?? null,
+      nombreEstadoMatricula: texto(dto.nombreEstadoMatricula),
+      esMatriculaActiva: typeof dto.esMatriculaActiva === 'boolean' ? dto.esMatriculaActiva : null,
       horasProgramadas: cantidadNoNegativa(dto.horasProgramadas),
       sesionesProgramadas: cantidadNoNegativa(dto.sesionesProgramadas),
     };

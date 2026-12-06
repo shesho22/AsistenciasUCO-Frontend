@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Router } from '@angular/router';
@@ -8,13 +8,14 @@ import { ToastService } from '../../../shared/components/toast/toast.component';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
 import { StudyPlansListComponent } from './components/study-plans-list.component';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 
 @Component({
     selector: 'app-coordinator-study-plans',
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'block w-full' },
-    imports: [PageHeaderComponent, StudyPlansListComponent],
+    imports: [PageHeaderComponent, StudyPlansListComponent, ConfirmDialogComponent],
     template: `
     <div class="space-y-4 animate-fade-in">
       <!-- Header Bento -->
@@ -92,6 +93,18 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
         (toggleEstado)="toggleEstadoPlan($event)"
         (viewMalla)="verMallaCurricular($event)"
       />
+
+      @defer (when planACambiarEstado() !== null) {
+        <app-confirm-dialog
+          [isOpen]="planACambiarEstado() !== null"
+          [title]="confirmacionEstado().titulo"
+          [message]="confirmacionEstado().mensaje"
+          [confirmLabel]="confirmacionEstado().titulo"
+          [destructive]="confirmacionEstado().inactivar"
+          (confirmed)="confirmarCambioEstadoPlan()"
+          (cancelled)="planACambiarEstado.set(null)"
+        />
+      }
     </div>
   `
 })
@@ -107,6 +120,29 @@ export class CoordinatorStudyPlansComponent implements OnInit {
   totalPlanes = signal(0);
   totalVigentes = signal(0);
   totalAsignaturasVinculadas = signal(0);
+
+  /** H-57: plan al que se le pide confirmar el cambio de estado antes de llamar al backend. */
+  planACambiarEstado = signal<PlanEstudioItem | null>(null);
+
+  /** H-57: textos del diálogo según el estado actual del plan; inactivar es la acción con impacto. */
+  confirmacionEstado = computed(() => {
+    const plan = this.planACambiarEstado();
+    const nombre = plan?.nombre ?? '';
+    const inactivar = plan?.estado === 'VIGENTE';
+    return inactivar
+      ? {
+          inactivar,
+          titulo: 'Inactivar plan',
+          mensaje:
+            `¿Inactivar «${nombre}»? Dejará de contarse como plan vigente para las cohortes actuales. ` +
+            'Las asignaturas y los grupos que ya existen no se eliminan.',
+        }
+      : {
+          inactivar,
+          titulo: 'Activar plan',
+          mensaje: `¿Activar «${nombre}»? Volverá a contarse como plan vigente para las cohortes actuales.`,
+        };
+  });
 
   ngOnInit(): void {
     this.cargarPlanes();
@@ -146,7 +182,15 @@ export class CoordinatorStudyPlansComponent implements OnInit {
     void this.router.navigate(['/app/coordinador/programa/periodos']);
   }
 
+  /** H-57: pide confirmación (ConfirmDialogComponent) antes de activar o inactivar el plan. */
   toggleEstadoPlan(plan: PlanEstudioItem): void {
+    this.planACambiarEstado.set(plan);
+  }
+
+  confirmarCambioEstadoPlan(): void {
+    const plan = this.planACambiarEstado();
+    this.planACambiarEstado.set(null);
+    if (!plan) return;
     this.coordService.toggleEstadoPlanEstudio(plan.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (res.exitoso) {

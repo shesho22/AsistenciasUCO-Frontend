@@ -24,7 +24,6 @@ import { etiquetaResultadoAprobacion } from '../../../../core/utils/reclamo-esta
 import { MotivosJustificacionComponent } from './motivos-justificacion.component';
 import { RealtimeService } from '../../../../core/realtime/realtime.service';
 import { REALTIME_EVENT_TYPE } from '../../../../core/realtime/model/realtime-event.model';
-import { ToastService } from '../../../../shared/components/toast/toast.component';
 
 @Component({
     selector: 'app-student-course-detail',
@@ -104,7 +103,7 @@ import { ToastService } from '../../../../shared/components/toast/toast.componen
                 <app-attendance-status-badge [codigoPermanencia]="ind.codigoPermanencia" />
               </div>
               <div class="text-xs text-warm-500 space-y-0.5 border-t border-warm-200/80 pt-2">
-                <p data-testid="detalle-horas">{{ ind.horasFalta | horasMinutos }} de falta de {{ ind.horasDictadas | horasMinutos }} dictadas</p>
+                <p data-testid="detalle-horas">{{ ind.horasFalta | horasMinutos }} de falta de @if (materia()?.horasProgramadas) {{{ materia()?.horasProgramadas | horasMinutos }} programadas} @else {{{ ind.horasDictadas | horasMinutos }} dictadas}</p>
                 <p>{{ ind.horasExcusa | horasMinutos }} con excusa</p>
                 <p>Advertencia desde {{ ind.umbralAdvertencia }}% · pérdida desde {{ ind.umbralPerdida }}%</p>
               </div>
@@ -359,7 +358,6 @@ import { ToastService } from '../../../../shared/components/toast/toast.componen
 })
 export class StudentCourseDetailComponent implements OnDestroy {
   private readonly realtime = inject(RealtimeService, { optional: true });
-  private readonly toast = inject(ToastService, { optional: true });
   private subRealtime?: Subscription;
 
   materia = input<MateriaEstudianteItem | null>(null);
@@ -415,12 +413,7 @@ export class StudentCourseDetailComponent implements OnDestroy {
           ) {
             this.retry.emit();
           } else if (evt.type === REALTIME_EVENT_TYPE.ALERTA_INASISTENCIA) {
-            if (this.toast) {
-              const msg =
-                (evt.payload as { mensaje?: string } | null | undefined)?.mensaje ||
-                'Se ha generado una alerta sobre tu porcentaje de inasistencia.';
-              this.toast.warning(msg);
-            }
+            // DEUDA-001 P4b: el aviso global (core/realtime) sustituye al toast propio; aquí solo se recarga.
             this.retry.emit();
           }
         })

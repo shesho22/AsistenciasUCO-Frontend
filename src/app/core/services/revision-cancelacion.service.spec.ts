@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { RevisionCancelacionService } from './revision-cancelacion.service';
 import { environment } from '../../../environments/environment';
-import { RevisionCancelacion } from '../models/revision-cancelacion.model';
+import { RevisionCancelacion, ResumenRevisionesPendientes } from '../models/revision-cancelacion.model';
 import { ApiPageResponse } from '../api/models/api-page-response.model';
 import { ApiDataResponse } from '../api/models/api-data-response.model';
 
@@ -166,6 +166,41 @@ describe('RevisionCancelacionService (CULM-001 C.1)', () => {
     const req = httpMock.expectOne((r) => r.url === `${environment.apiUrl}/docente/revisiones-cancelacion`);
     req.flush({ ...mockPage, totalElementos: undefined });
     expect(total).toBe(0);
+  });
+
+  it('TD-117 resumenPendientes("DOCENTE") devuelve el grupo cuando hay exactamente una revisión pendiente', () => {
+    let resumen: ResumenRevisionesPendientes | undefined;
+    service.resumenPendientes('DOCENTE').subscribe((r) => (resumen = r));
+    const req = httpMock.expectOne((r) => r.url === `${environment.apiUrl}/docente/revisiones-cancelacion`);
+    req.flush({ ...mockPage, totalElementos: 1, elementos: [{ ...mockPage.elementos[0], grupo: { id: 'g-9', codigo: 9, nombre: 'G9' } }] });
+    expect(resumen).toEqual({ total: 1, grupoUnicoId: 'g-9' });
+  });
+
+  it('TD-117 resumenPendientes no fija grupo con varias revisiones, ni si la fila no trae grupo', () => {
+    const resumenes: ResumenRevisionesPendientes[] = [];
+    service.resumenPendientes('DOCENTE').subscribe((r) => resumenes.push(r));
+    httpMock.expectOne((r) => r.url === `${environment.apiUrl}/docente/revisiones-cancelacion`).flush({ ...mockPage, totalElementos: 3 });
+    service.resumenPendientes('DOCENTE').subscribe((r) => resumenes.push(r));
+    httpMock
+      .expectOne((r) => r.url === `${environment.apiUrl}/docente/revisiones-cancelacion`)
+      .flush({ ...mockPage, totalElementos: 1, elementos: [{ ...mockPage.elementos[0], grupo: undefined }] });
+    service.resumenPendientes('DOCENTE').subscribe((r) => resumenes.push(r));
+    httpMock.expectOne((r) => r.url === `${environment.apiUrl}/docente/revisiones-cancelacion`).flush({ ...mockPage, totalElementos: 1, elementos: undefined });
+    expect(resumenes).toEqual([
+      { total: 3, grupoUnicoId: null },
+      { total: 1, grupoUnicoId: null },
+      { total: 1, grupoUnicoId: null },
+    ]);
+  });
+
+  it('TD-117 el menú y el KPI comparten una sola petición en vuelo', () => {
+    let total = -1;
+    let resumen: ResumenRevisionesPendientes | undefined;
+    service.contarPendientes('DOCENTE').subscribe((t) => (total = t));
+    service.resumenPendientes('DOCENTE').subscribe((r) => (resumen = r));
+    httpMock.expectOne((r) => r.url === `${environment.apiUrl}/docente/revisiones-cancelacion`).flush({ ...mockPage, totalElementos: 2 });
+    expect(total).toBe(2);
+    expect(resumen?.total).toBe(2);
   });
 
   it('C-F-11 propaga errores 409 con el mensaje del backend', () => {

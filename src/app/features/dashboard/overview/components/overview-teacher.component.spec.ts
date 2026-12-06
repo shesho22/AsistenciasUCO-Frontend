@@ -55,6 +55,50 @@ describe('OverviewTeacherComponent (F-DOC-S02)', () => {
     expect(el.querySelector('[data-testid="tabla-datos-vacia"]')?.textContent).toContain('No tienes asignaturas programadas');
   });
 
+  it('H-76: mientras carga, "Asignaturas a Cargo" muestra «—» y no un 0 inventado', () => {
+    TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(OverviewTeacherComponent);
+    fixture.componentRef.setInput('courses', []);
+    fixture.componentRef.setInput('isLoading', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const kpi = (): string => (el.querySelector('[data-testid="kpi-asignaturas"]')?.textContent ?? '').trim();
+    expect(kpi()).toBe('—');
+
+    fixture.componentRef.setInput('isLoading', false);
+    fixture.detectChanges();
+    expect(kpi()).toBe('0');
+
+    fixture.componentRef.setInput('courses', [curso({}), curso({ id: 'g-2' })]);
+    fixture.detectChanges();
+    expect(kpi()).toBe('2');
+  });
+
+  it('H-76: con reclamos sin respuesta (null) muestra «—» y no "Bandeja al día"', () => {
+    TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(OverviewTeacherComponent);
+    fixture.componentRef.setInput('pendingClaimsCount', null);
+    fixture.detectChanges();
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).not.toContain('Bandeja al día');
+    expect(texto).not.toContain('Requieren revisión');
+  });
+
+  it('H-76: mientras carga el horario, "Próxima clase" dice "Cargando…" y no "Sin clases próximas"', () => {
+    TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(OverviewTeacherComponent);
+    fixture.componentRef.setInput('proximaClaseCargando', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="proxima-clase-cargando"]')?.textContent).toContain('Cargando…');
+    expect(el.textContent).not.toContain('Sin clases próximas');
+
+    fixture.componentRef.setInput('proximaClaseCargando', false);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="proxima-clase-cargando"]')).toBeNull();
+    expect(el.textContent).toContain('Sin clases próximas');
+  });
+
   it('DEC-065: muestra el KPI de revisiones pendientes de decisión con enlace a los grupos', () => {
     TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(OverviewTeacherComponent);

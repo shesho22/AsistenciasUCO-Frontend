@@ -150,6 +150,11 @@ export interface MateriaEstudianteItem {
   indicadores: IndicadoresAsistenciaMateria | null;
   estado: 'Al día' | 'Riesgo' | 'Crítico' | null;
   estadoMatricula?: string | null;
+  /** H-18: estado de matrícula del período vigente según el backend; el texto se muestra tal cual. */
+  codigoEstadoMatricula?: string | null;
+  nombreEstadoMatricula?: string | null;
+  /** H-18: `false` = materia cancelada por inasistencia o retirada (solo lectura); ausente se trata como activa. */
+  esMatriculaActiva?: boolean | null;
   /**
    * Horas de todas las sesiones no canceladas del grupo, dictadas o por dictar. Las calcula el backend; `null` o
    * ausente = no se conocen (nunca se sustituyen por cero).
@@ -601,6 +606,8 @@ export interface AdmisionEstudianteDto {
   idUsuario: string;
   esUsuarioNuevo: boolean;
   estadoCuenta: EstadoCuentaAdmision;
+  /** H-53: nombre legible del estado de la cuenta (catálogo del backend); null = usar el código. */
+  nombreEstadoCuenta?: string | null;
   cuentaReparada?: boolean;
 }
 

@@ -9,6 +9,7 @@ import {
   paginarEnCliente,
 } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 import { CoordinadorItem } from '../../../../core/models/role-management.model';
+import { SIN_PROGRAMA_ASIGNADO } from '../../../../core/services/dean-management.service';
 import { KpisDecano } from '../../../../core/models/dean-indicators.model';
 import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/utils/cifra-indicador';
 
@@ -57,7 +58,7 @@ import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/ut
           </a>
         </div>
 
-        @if (coordinadores().length === 0) {
+        @if (coordinadoresConPrograma().length === 0) {
           <app-empty-state
             title="No hay coordinadores asignados en esta facultad."
             causa="Asigna un coordinador a cada programa desde la gestión de coordinadores."
@@ -68,7 +69,7 @@ import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/ut
             [columnas]="6"
             anchoMinimo="52rem"
             [paginada]="true"
-            [totalItems]="coordinadores().length"
+            [totalItems]="coordinadoresConPrograma().length"
             [pagina]="pagina()"
             [tamanoPagina]="tamanoPagina()"
             (paginaChange)="pagina.set($event)"
@@ -106,6 +107,22 @@ import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/ut
             </tbody>
           </app-tabla-datos>
         }
+
+        @if (coordinadoresSinPrograma().length > 0) {
+          <div class="mt-4 rounded-xl border border-warm-200 bg-warm-50 p-4" data-testid="coordinadores-sin-programa">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-warm-600">
+              Coordinadores sin programa asignado ({{ coordinadoresSinPrograma().length }})
+            </h4>
+            <ul class="mt-2 space-y-1 text-sm text-warm-800">
+              @for (coord of coordinadoresSinPrograma(); track coord.id) {
+                <li data-testid="coordinador-sin-programa-fila">
+                  <span class="font-semibold">{{ coord.nombres + ' ' + coord.apellidos }}</span>
+                  <span class="text-warm-600"> · {{ coord.correo }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
       </section>
     </div>
   `
@@ -119,7 +136,10 @@ export class OverviewDeanComponent {
 
   readonly pagina = signal(1);
   readonly tamanoPagina = signal(TAMANO_PAGINA_TABLA);
-  readonly coordinadoresPagina = computed(() => paginarEnCliente(this.coordinadores(), this.pagina(), this.tamanoPagina()));
+  /** H-77: «Sin Programa Asignado» no es un programa: esas filas se presentan aparte y no en la tabla de programas. */
+  readonly coordinadoresConPrograma = computed(() => this.coordinadores().filter((c) => c.programaAcademico !== SIN_PROGRAMA_ASIGNADO));
+  readonly coordinadoresSinPrograma = computed(() => this.coordinadores().filter((c) => c.programaAcademico === SIN_PROGRAMA_ASIGNADO));
+  readonly coordinadoresPagina = computed(() => paginarEnCliente(this.coordinadoresConPrograma(), this.pagina(), this.tamanoPagina()));
 
   cambiarTamano(tamano: number): void {
     this.tamanoPagina.set(tamano);

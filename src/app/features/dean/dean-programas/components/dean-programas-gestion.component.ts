@@ -3,12 +3,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DeanProgramasService } from '../../../../core/services/dean-programas.service';
 import { DeanManagementService } from '../../../../core/services/dean-management.service';
+import { CatalogService, TipoIdentificacionItem } from '../../../../core/services/catalog.service';
+import { StudentRegistrationConfigService } from '../../../../core/services/student-registration-config.service';
 import { ToastService } from '../../../../shared/components/toast/toast.component';
 import { BadgeComponent } from '../../../../shared/components/badge/badge.component';
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 import { getApiErrorMessage } from '../../../../core/api/errors/api-error.util';
 import {
   CatalogoPrograma,
+  CoordinadorConProgramaPayload,
   CoordinadorOpcion,
   ProgramaAcademico,
   ProgramaPayload,
@@ -118,9 +121,12 @@ import { mensajeUi } from '../../../../core/messages/mensajes-ui';
         [tiposPrograma]="tipos()"
         [modalidades]="modalidades()"
         [jornadas]="jornadas()"
+        [tiposIdentificacion]="tiposIdentificacion()"
+        [dominioCorreo]="dominioCorreo()"
         [error]="errorFormulario()"
         [guardando]="guardando()"
         (guardar)="guardar($event)"
+        (guardarConCoordinador)="guardarConCoordinador($event)"
         (cerrar)="cerrarFormulario()"
       />
     }
@@ -139,6 +145,8 @@ export class DeanProgramasGestionComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly service = inject(DeanProgramasService);
   private readonly deanService = inject(DeanManagementService);
+  private readonly catalogService = inject(CatalogService);
+  private readonly registroConfig = inject(StudentRegistrationConfigService);
   private readonly toast = inject(ToastService);
 
   readonly tamano = 10;
@@ -152,6 +160,11 @@ export class DeanProgramasGestionComponent implements OnInit {
   readonly tipos = signal<CatalogoPrograma[]>([]);
   readonly modalidades = signal<CatalogoPrograma[]>([]);
   readonly jornadas = signal<CatalogoPrograma[]>([]);
+
+  /** H-63: datos para registrar al coordinador en el alta del programa; se cargan solo si no hay coordinadores libres. */
+  readonly tiposIdentificacion = signal<TipoIdentificacionItem[]>([]);
+  readonly dominioCorreo = signal<string | null>(null);
+  private catalogosPersonaCargados = false;
 
   readonly formularioAbierto = signal(false);
   readonly programaEnEdicion = signal<ProgramaAcademico | null>(null);
@@ -206,6 +219,27 @@ export class DeanProgramasGestionComponent implements OnInit {
     this.programaEnEdicion.set(null);
     this.errorFormulario.set('');
     this.formularioAbierto.set(true);
+    if (this.coordinadoresDisponibles().length === 0) {
+      this.cargarCatalogosPersona();
+    }
+  }
+
+  private cargarCatalogosPersona(): void {
+    if (this.catalogosPersonaCargados) {
+      return;
+    }
+    this.catalogosPersonaCargados = true;
+    this.catalogService.getTiposIdentificacion().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res) => this.tiposIdentificacion.set(res.datos),
+      error: (e) => {
+        this.catalogosPersonaCargados = false;
+        this.toast.error(getApiErrorMessage(e));
+      },
+    });
+    this.registroConfig.getEmailDomain().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (dominio) => this.dominioCorreo.set(dominio),
+      error: (e) => this.toast.error(getApiErrorMessage(e)),
+    });
   }
 
   abrirEditar(programa: ProgramaAcademico): void {
@@ -228,6 +262,26 @@ export class DeanProgramasGestionComponent implements OnInit {
       next: (res) => {
         this.guardando.set(false);
         this.toast.success(res.mensajeUsuario || (enEdicion ? mensajeUi('UI_DEAN_PROGRAMAS_GESTION_001') : mensajeUi('UI_DEAN_PROGRAMAS_GESTION_002')));
+        this.cerrarFormulario();
+        this.cargar();
+        this.cargarCoordinadores();
+      },
+      error: (e) => {
+        this.guardando.set(false);
+        const mensaje = getApiErrorMessage(e);
+        this.errorFormulario.set(mensaje);
+        this.toast.error(mensaje);
+      },
+    });
+  }
+
+  /** H-63: sin coordinadores libres, registra al coordinador y crea el programa con la llamada del flujo combinado. */
+  guardarConCoordinador(payload: CoordinadorConProgramaPayload): void {
+    this.guardando.set(true);
+    this.deanService.createCoordinador({ ...payload }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res) => {
+        this.guardando.set(false);
+        this.toast.success(res.mensajeUsuario || mensajeUi('UI_DEAN_PROGRAMAS_GESTION_005'));
         this.cerrarFormulario();
         this.cargar();
         this.cargarCoordinadores();

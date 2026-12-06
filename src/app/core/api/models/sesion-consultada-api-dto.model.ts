@@ -22,6 +22,8 @@ export interface SesionV2ApiDto {
   /** DEC-065 (2): ausentes en un backend anterior; `estadoSolicitud` null = sesión sin solicitud. */
   estadoSolicitud?: EstadoSolicitudSesion | null;
   pendienteAprobacion?: boolean;
+  /** H-46: la sesión ya tiene asistencia registrada; ausente en un backend anterior. */
+  tieneAsistencia?: boolean;
 }
 
 export interface CrearSesionV2Request {

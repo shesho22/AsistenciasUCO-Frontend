@@ -32,6 +32,19 @@ describe('StudentPortalMapper', () => {
       expect(materia.claveGrupo).toBe(`${ASIGNATURA}:${GRUPO}`);
     });
 
+    it('H-18 conserva el estado de matrícula del backend y deja null lo ausente (se trata como activa)', () => {
+      const cancelada = StudentPortalMapper.toMateria({ ...dto, codigoEstadoMatricula: 'CI', nombreEstadoMatricula: ' Cancelada por inasistencia ', esMatriculaActiva: false })!;
+      expect(cancelada.codigoEstadoMatricula).toBe('CI');
+      expect(cancelada.nombreEstadoMatricula).toBe('Cancelada por inasistencia');
+      expect(cancelada.esMatriculaActiva).toBeFalse();
+      const activa = StudentPortalMapper.toMateria({ ...dto, codigoEstadoMatricula: 'A', nombreEstadoMatricula: 'Activa', esMatriculaActiva: true })!;
+      expect(activa.esMatriculaActiva).toBeTrue();
+      const ausente = StudentPortalMapper.toMateria(dto)!;
+      expect(ausente.codigoEstadoMatricula).toBeNull();
+      expect(ausente.nombreEstadoMatricula).toBeNull();
+      expect(ausente.esMatriculaActiva).toBeNull();
+    });
+
     it('no inventa codigo, docente, aula, horario, creditos ni indicadores de asistencia', () => {
       const materia = StudentPortalMapper.toMateria(dto)!;
       expect(materia.codigo).toBeNull();

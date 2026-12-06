@@ -164,6 +164,17 @@ describe('GroupSessionsOverviewComponent', () => {
     expect(opcion('grupo-reclamos').textContent).toContain('Justificaciones (3)');
   });
 
+  it('H-46: sin grupo seleccionado no ofrece crear sesión ni el menú de acciones del grupo', () => {
+    fixture = TestBed.createComponent(GroupSessionsOverviewComponent);
+    fixture.componentRef.setInput('course', undefined);
+    fixture.componentRef.setInput('sessions', []);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="acciones-grupo"]')).toBeNull();
+    expect(el.textContent).not.toContain('Nueva Sesión');
+    expect(el.textContent).not.toContain('Programar Primera Sesión');
+  });
+
   it('UX densidad: sin sesiones usa el estado vacio compartido con su accion de crear la primera', () => {
     const comp = render([]);
     const el = fixture.nativeElement as HTMLElement;
@@ -241,21 +252,27 @@ describe('GroupSessionsOverviewComponent', () => {
       expect(etiquetas()).toEqual(['Tomar asistencia', 'Ver detalles', 'Ajustar horario']);
     });
 
-    it('una sesión cancelada no se toma, no se proyecta, no se reprograma ni se vuelve a cancelar; sí muestra detalles', () => {
+    it('una sesión cancelada solo ofrece ver detalles (H-46)', () => {
       const comp = renderConBanderas([{ ...session(1), estado: 'CANCELADA' }]);
       const items = comp.accionesDe({ ...session(1), estado: 'CANCELADA' });
-      expect(items.map((i) => [i.id, !!i.disabled])).toEqual([
-        ['tomar', true], ['proyectar', true], ['detalle', false], ['ajustar', true],
-      ]);
+      // H-46: las acciones que no aplican al estado no se ofrecen (ni siquiera deshabilitadas).
+      expect(items.map((i) => i.id)).toEqual(['detalle']);
     });
 
-    it('una sesión pendiente de aprobación no se toma ni se proyecta, pero sí se puede ajustar o cancelar', () => {
+    it('una sesión pendiente de aprobación no ofrece tomar ni proyectar (H-46), pero sí detalles, ajustar o cancelar', () => {
       const comp = renderConBanderas([session(1)]);
       const pendiente = { ...session(1), pendienteAprobacion: true };
       const items = comp.accionesDe(pendiente);
-      expect(items.map((i) => [i.id, !!i.disabled])).toEqual([
-        ['tomar', true], ['proyectar', true], ['detalle', false], ['ajustar', false], ['cancelar', false],
-      ]);
+      expect(items.map((i) => i.id)).toEqual(['detalle', 'ajustar', 'cancelar']);
+    });
+
+    it('H-46: una sesión con asistencia registrada no ofrece cancelar; sin el dato (backend viejo) sí', () => {
+      const comp = renderConBanderas([session(1)]);
+      const conAsistencia = comp.accionesDe({ ...session(1), tieneAsistencia: true });
+      expect(conAsistencia.map((i) => i.id)).toEqual(['tomar', 'proyectar', 'detalle', 'ajustar']);
+      const sinAsistencia = comp.accionesDe({ ...session(1), tieneAsistencia: false });
+      expect(sinAsistencia.map((i) => i.id)).toContain('cancelar');
+      expect(comp.accionesDe(session(1)).map((i) => i.id)).toContain('cancelar');
     });
 
     it('DEC-065 (2): una sesión pendiente explica por qué no se puede tomar todavía', () => {

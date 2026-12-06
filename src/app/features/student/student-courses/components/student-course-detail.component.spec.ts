@@ -63,6 +63,17 @@ describe('StudentCourseDetailComponent', () => {
     expect(component.back.emit).toHaveBeenCalled();
   });
 
+  it('H-16: el detalle muestra las horas de falta sobre las programadas cuando el backend las informa; si no, sobre las dictadas', () => {
+    fixture.componentRef.setInput('materia', { ...mockMateria, horasProgramadas: 24 });
+    fixture.detectChanges();
+    const etiqueta = () => (fixture.nativeElement.querySelector('[data-testid="detalle-horas"]') as HTMLElement).textContent!.replace(/\s+/g, ' ');
+    expect(etiqueta()).toContain('2 h de falta de 24 h programadas');
+
+    fixture.componentRef.setInput('materia', { ...mockMateria, horasProgramadas: null });
+    fixture.detectChanges();
+    expect(etiqueta()).toContain('2 h de falta de 20 h dictadas');
+  });
+
   it('debe retornar variantes correctas en getBadgeVariant', () => {
     expect(component.getBadgeVariant('Al día')).toBe('success');
     expect(component.getBadgeVariant('Riesgo')).toBe('warning');

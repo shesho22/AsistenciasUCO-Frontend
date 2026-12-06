@@ -71,6 +71,8 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
     fixture = TestBed.createComponent(AdmisionEstudianteModalComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+    // DEUDA-001 P4a TD-119: el alta empieza sin tipo (lo cubre admision-estudiante-modal.sin-tipo.spec.ts); aqui el usuario ya lo eligio.
+    component.tipoIdentificacionId.set('t-cc');
   });
 
   it('inicializa cargando tipos de identificación y lista de programas institucional', () => {
@@ -78,7 +80,6 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
     expect(adminService.getProgramasInstitucion).toHaveBeenCalledWith({ texto: '', pagina: 1, tamano: 20 });
     expect(component.tipos()).toHaveSize(2);
     expect(component.programas()).toHaveSize(2);
-    expect(component.tipoIdentificacionId()).toBe('t-cc');
   });
 
   it('valida campos obligatorios y bloquea guardar si faltan campos', () => {
@@ -215,6 +216,29 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
       'Estudiante admitido. La cuenta de acceso quedó en estado PENDIENTE_SINCRONIZACION. ' +
         'Aparecerá en la lista de estudiantes cuando esté inscrito en un grupo.'
     );
+  });
+
+  it('H-53: el aviso usa nombreEstadoCuenta; si viene null cae al código', () => {
+    const intentar = (nombreEstadoCuenta: string | null): void => {
+      adminService.admitirEstudiante.and.returnValue(of({
+        exitoso: true,
+        datos: {
+          idEstudiante: 'est-12', idUsuario: 'usr-12', esUsuarioNuevo: true,
+          estadoCuenta: 'PENDIENTE_SINCRONIZACION', nombreEstadoCuenta, cuentaReparada: false,
+        } as AdmisionEstudianteDto,
+      }));
+      component.numeroIdentificacion.set('1017000444');
+      component.primerNombre.set('Laura');
+      component.primerApellido.set('Ramírez');
+      component.correo.set('laura.ramirez@uco.edu.co');
+      component.idPrograma.set('prog-2');
+      component.onGuardar();
+    };
+    intentar('Pendiente de sincronización');
+    expect(toastService.warning).toHaveBeenCalledWith(jasmine.stringContaining('quedó en estado Pendiente de sincronización.'));
+    toastService.warning.calls.reset();
+    intentar(null);
+    expect(toastService.warning).toHaveBeenCalledWith(jasmine.stringContaining('quedó en estado PENDIENTE_SINCRONIZACION.'));
   });
 
   it('IDENT-002: no hay campo de contraseña y el formulario explica la activación por correo', () => {

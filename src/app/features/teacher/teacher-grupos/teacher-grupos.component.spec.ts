@@ -111,7 +111,6 @@ describe('TeacherGruposComponent', () => {
     );
 
     const groupService = jasmine.createSpyObj<GroupService>('GroupService', [
-      'getStudentsByGroup',
       'getAllGroups',
     ]);
     groupService.getAllGroups.and.returnValue(
@@ -121,11 +120,12 @@ describe('TeacherGruposComponent', () => {
     realtimeEvents$ = new Subject();
     // Angular 19 ejecuta los effect() de componente durante la deteccion de cambios: la sabana del hub ya
     // arranca su tiempo real en estas pruebas y lee connectionState$ (antes el effect quedaba en microtarea).
-    realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['listenType', 'startForGroup', 'stop', 'events'], {
+    realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['listenType', 'startForGroup', 'stop', 'events', 'allEvents'], {
       connectionState$: of('CONNECTED'),
     });
     realtime.listenType.and.callFake(((tipo: string) => realtimeEvents$.pipe(filter((e) => e.type === tipo))) as never);
     realtime.events.and.returnValue(new Subject<RealtimeEvent>().asObservable());
+    realtime.allEvents.and.returnValue(new Subject<RealtimeEvent>().asObservable());
 
     gruposResumen = jasmine.createSpyObj<TeacherGruposResumenService>('TeacherGruposResumenService', ['consultar']);
     gruposResumen.consultar.and.returnValue(

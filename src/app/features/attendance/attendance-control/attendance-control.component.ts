@@ -13,6 +13,8 @@ import { SessionService } from '../../../core/services/session.service';
 import { AttendanceService } from '../../../core/services/attendance.service';
 import { GroupService } from '../../../core/services/group.service';
 import { AttendanceRealtimeSyncService } from './attendance-realtime-sync.service';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { EVENTOS_RECLAMOS, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import { ToastComponent } from '../../../shared/components/toast/toast.component';
 import { SelectOption } from '../../../shared/components/form-select/form-select.component';
 import { CatalogService } from '../../../core/services/catalog.service';
@@ -71,10 +73,6 @@ import { ATTENDANCE_NOW } from '../../../core/utils/attendance-now.token';
 /** Re-evaluación máxima de la ventana aunque no haya límite cercano (suspensión, reloj ajustado). */
 const MAX_ATTENDANCE_WINDOW_TICK_MS = 30_000;
 
-/** Certificación F3: 409 ERR_MATRICULA_DUPLICADA visto por el docente. */
-export const MENSAJE_MATRICULA_DUPLICADA_DOCENTE =
-  'El estudiante ya tiene una matrícula activa en este grupo.';
-
 type StudentEnrollmentField =
   | 'tipoIdentificacionId'
   | 'primerNombre'
@@ -126,7 +124,7 @@ type StudentEnrollmentField =
         (markAllAbsent)="markAllAbsent()"
         (openEnrollment)="openStudentRegistration()"
         (openNewSession)="openNewSessionModal()"
-        (openProjection)="abrirSelectorModo()"
+        (openProjection)="proyectarDesdeCabecera()"
         [exportingExcel]="descargandoPlanilla()"
         (exportExcel)="descargarPlanillaExcel()"
         (courseChange)="seleccionarCurso($event)"
@@ -251,9 +249,20 @@ type StudentEnrollmentField =
               [grupoId]="selectedCourseId()"
               [titulo]="tituloProyeccion()"
               (cerrarToma)="solicitarCierreToma()"
+              (dejarDeProyectar)="ocultarProyeccion()"
             />
           }
         }
+      }
+      @if (confirmandoProyeccion() && tomaAbierta(); as abierta) {
+        <div data-testid="proyeccion-confirmar-dialogo">
+          <app-toma-cierre-dialog
+            modo="nueva"
+            [numeroToma]="abierta.numero"
+            (confirmar)="confirmarProyeccion()"
+            (cancelar)="cancelarProyeccion()"
+          />
+        </div>
       }
       @defer (when cierrePendiente()) {
         @if (cierrePendiente() && tomaAbierta(); as abierta) {
@@ -312,6 +321,7 @@ export class AttendanceControlComponent {
   private readonly studentService = inject(StudentService);
   private readonly attendanceService = inject(AttendanceService);
   private readonly attendanceRealtimeSync = inject(AttendanceRealtimeSyncService);
+  private readonly realtimeUsuario = inject(RealtimeService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private readonly catalogService = inject(CatalogService);
   private readonly attendanceClaimService = inject(AttendanceClaimService);
@@ -376,6 +386,8 @@ export class AttendanceControlComponent {
   abriendoToma = signal<boolean>(false);
   modoSelectorAbierto = signal<boolean>(false);
   cierrePendiente = signal<boolean>(false);
+  /** H-11: "Proyectar QR" con una toma abierta que no es QR cerraría esa toma; se pide confirmación antes de ofrecer el modo. */
+  confirmandoProyeccion = signal<boolean>(false);
   tomaProyectada = signal<TomaAsistencia | null>(null);
   qrActual = signal<QrToma | null>(null);
 
@@ -492,6 +504,31 @@ export class AttendanceControlComponent {
     this.modoSelectorAbierto.set(true);
   }
 
+  /**
+   * H-11: "Proyectar QR" de la cabecera. Con una toma QR abierta reutiliza su código (no cierra ni crea tomas); con otra toma
+   * abierta pide confirmación porque el servidor la cerraría al abrir la nueva; sin toma abierta ofrece el selector de modo.
+   */
+  proyectarDesdeCabecera(): void {
+    if (!this.selectedSessionId()) return;
+    const abierta = this.tomaAbierta();
+    if (abierta?.modo === 'QR') {
+      this.proyectarQr(abierta);
+    } else if (abierta) {
+      this.confirmandoProyeccion.set(true);
+    } else {
+      this.abrirSelectorModo();
+    }
+  }
+
+  confirmarProyeccion(): void {
+    this.confirmandoProyeccion.set(false);
+    this.abrirSelectorModo();
+  }
+
+  cancelarProyeccion(): void {
+    this.confirmandoProyeccion.set(false);
+  }
+
   onModoElegido(modo: ModoToma): void {
     const sesionId = this.selectedSessionId();
     this.modoSelectorAbierto.set(false);
@@ -514,7 +551,7 @@ export class AttendanceControlComponent {
   private avisarAperturaToma(nueva: TomaAsistencia): void {
     const anterior = nueva.tomaCerradaAnterior;
     const texto = anterior
-      ? `Se cerró la toma ${anterior.numero} (${anterior.totalAusentesMarcados} ${anterior.totalAusentesMarcados === 1 ? 'ausente' : 'ausentes'}) y se abrió la toma ${nueva.numero}.`
+      ? `Se cerró la toma ${anterior.numero} (${anterior.totalAusentesMarcados} con falta) y se abrió la toma ${nueva.numero}.`
       : `Se abrió la toma ${nueva.numero}.`;
     this.mostrarNotificacion({ tipo: 'success', texto });
   }
@@ -536,6 +573,16 @@ export class AttendanceControlComponent {
   dejarDeProyectar(): void {
     this.tomaProyectada.set(null);
     this.qrActual.set(null);
+  }
+
+  /**
+   * E2E H-11: el docente oculta la proyección sin cerrar la toma. Se recargan las tomas para que la lista y una nueva
+   * proyección muestren el total de presentes vigente.
+   */
+  ocultarProyeccion(): void {
+    this.dejarDeProyectar();
+    const sesionId = this.selectedSessionId();
+    if (sesionId) this.cargarTomas(sesionId);
   }
 
   solicitarCierreToma(): void {
@@ -651,7 +698,7 @@ export class AttendanceControlComponent {
 
   private cargarEstudiantesGrupo(courseId: string): void {
     this.isLoadingGroupStudents.set(true);
-    this.groupService
+    this.studentService
       .getStudentsByGroup(courseId)
       .pipe(finalize(() => this.isLoadingGroupStudents.set(false)))
       .subscribe({
@@ -911,6 +958,12 @@ export class AttendanceControlComponent {
         );
         this.showToast.set(true);
       });
+
+    // H-39: un reclamo radicado, retirado o resuelto recarga la lista y el contador «Justificaciones» del grupo abierto (SSE, sin polling).
+    recargarPorEventos(this.realtimeUsuario, this.destroyRef, EVENTOS_RECLAMOS, () => {
+      const grupo = this.selectedCourseId();
+      if (grupo) this.cargarReclamosDocente(grupo, true);
+    });
 
     this.destroyRef.onDestroy(() => this.attendanceRealtimeSync.disconnect());
 
@@ -1250,13 +1303,7 @@ export class AttendanceControlComponent {
         error: (error: unknown) => {
           this.toastType.set('error');
           this.setStudentApiFieldErrors(error);
-          // Certificación F3: el mensaje del catálogo habla al estudiante ("Usted ya se encuentra registrado…"). Para
-          // el docente se informa la matrícula activa; el retirado se vuelve a matricular por esta misma vía (DEC-009).
-          this.toastMessage.set(
-            getApiErrorCode(error) === 'ERR_MATRICULA_DUPLICADA'
-              ? MENSAJE_MATRICULA_DUPLICADA_DOCENTE
-              : getApiErrorMessage(error) || 'Error al matricular estudiante.'
-          );
+          this.toastMessage.set(getApiErrorMessage(error) || 'Error al matricular estudiante.');
           this.showToast.set(true);
         },
       });
@@ -1382,7 +1429,7 @@ export class AttendanceControlComponent {
     }
 
     forkJoin({
-      students: this.groupService.getStudentsByGroup(courseId),
+      students: this.studentService.getStudentsByGroup(courseId),
       attendances: this.attendanceService.getAttendancesByGroup(courseId, sessionId),
     })
       .pipe(
@@ -1523,7 +1570,7 @@ export class AttendanceControlComponent {
       });
   }
 
-  /** Descarga de la planilla Excel en curso (estado de carga del botón del encabezado). */
+  /** Descarga en curso del reporte de asistencia en Excel (solo lectura; estado de carga del botón del encabezado). */
   readonly descargandoPlanilla = signal(false);
 
   descargarPlanillaExcel(): void {
@@ -1537,7 +1584,7 @@ export class AttendanceControlComponent {
         const a = document.createElement('a');
         a.href = url;
         const course = this.currentCourse();
-        const fileName = `Planilla_Asistencias_${course?.code || 'Curso'}.xlsx`;
+        const fileName = `Reporte_Asistencia_${course?.code || 'Curso'}.xlsx`;
         a.download = fileName;
         document.body.appendChild(a);
         a.click();
@@ -1545,14 +1592,13 @@ export class AttendanceControlComponent {
         window.URL.revokeObjectURL(url);
 
         this.toastType.set('success');
-        this.toastMessage.set('Planilla Excel descargada correctamente.');
+        this.toastMessage.set('Reporte de asistencia (Excel) descargado.');
         this.showToast.set(true);
       },
       error: (err: unknown) => {
         this.toastType.set('error');
-        this.toastMessage.set(
-          getApiErrorMessage(err) || 'Error al descargar la planilla Excel de asistencia.'
-        );
+        // getApiErrorMessage siempre devuelve un texto (el del backend o el mensaje por defecto del catalogo UI).
+        this.toastMessage.set(getApiErrorMessage(err));
         this.showToast.set(true);
       },
     });

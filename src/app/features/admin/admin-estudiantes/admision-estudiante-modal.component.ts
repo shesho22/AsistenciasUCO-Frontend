@@ -310,9 +310,6 @@ export class AdmisionEstudianteModalComponent implements OnInit, OnDestroy {
       next: (res) => {
         const datos = res?.datos ?? [];
         this.tipos.set(datos);
-        if (datos.length > 0 && !this.tipoIdentificacionId()) {
-          this.tipoIdentificacionId.set(datos[0].id);
-        }
       },
       error: () => this.tipos.set([]),
     });
@@ -466,7 +463,7 @@ export class AdmisionEstudianteModalComponent implements OnInit, OnDestroy {
           this.toast.success(mensajeUi('UI_ADMISION_ESTUDIANTE_MODAL_001', { aviso: this.avisoSinGrupo }));
         } else {
           this.toast.warning(
-            mensajeUi('UI_ADMISION_ESTUDIANTE_MODAL_002', { estado: dto.estadoCuenta, aviso: this.avisoSinGrupo })
+            mensajeUi('UI_ADMISION_ESTUDIANTE_MODAL_002', { estado: dto.nombreEstadoCuenta ?? dto.estadoCuenta, aviso: this.avisoSinGrupo })
           );
         }
         this.admitido.emit(dto);

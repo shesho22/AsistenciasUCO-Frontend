@@ -2,7 +2,7 @@ openapi: 3.1.2
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: AsistenciasUCO — Golden Path API
-  version: 1.7.0
+  version: 1.8.0
   description: |
     Contrato canónico LB-001C.1 para el Golden Path del backend AsistenciasUCO.
     Sigue el estilo PRAGMATIC_RESOURCE_PLUS_BUSINESS_COMMAND. HTTP/DB es la fuente
@@ -21,6 +21,8 @@ info:
     tambien es solo ADMINISTRADOR (diagnostico del canal, fuera de este contrato). Sin cambios en schemas existentes.
     1.7.0 (DEC-065 (2), HU030/HU047): Sesion y SesionV2 agregan estadoSolicitud (PENDIENTE|APROBADA|RECHAZADA; null si la sesion no nacio como
     solicitud) y pendienteAprobacion (boolean). Cambio aditivo: una sesion creada por el docente queda pendiente del aval del coordinador.
+    1.8.0 (E2E 2026-11-30, H-46): SesionV2 agrega tieneAsistencia (boolean): la sesion ya tiene asistencia o toma registrada y la base de datos
+    no permite cancelarla (misma regla de usp_cancelar_sesion). Cambio aditivo en la respuesta; Sesion (v1) no cambia.
 servers:
   - url: /
     description: Servidor que publica esta especificación
@@ -1639,7 +1641,7 @@ components:
     SesionV2:
       type: object
       additionalProperties: false
-      required: [sesion, grupo, nombre, numero, codigo, numeroSemana, codigoGrupo, nombreGrupo, fechaHoraInicio, fechaHoraFin, estadoTemporal, procedenciaTemporal, estado, cancelacion, estadoSolicitud, pendienteAprobacion]
+      required: [sesion, grupo, nombre, numero, codigo, numeroSemana, codigoGrupo, nombreGrupo, fechaHoraInicio, fechaHoraFin, estadoTemporal, procedenciaTemporal, estado, cancelacion, estadoSolicitud, pendienteAprobacion, tieneAsistencia]
       properties:
         sesion:
           type: string
@@ -1687,6 +1689,9 @@ components:
         pendienteAprobacion:
           type: boolean
           description: DEC-065 (2). true mientras la solicitud espera el aval del coordinador; una sesion pendiente no admite tomas ni asistencia.
+        tieneAsistencia:
+          type: boolean
+          description: E2E H-46. true si la sesion ya tiene asistencia o una toma registrada (aunque sin lecturas); la base de datos no permite cancelarla (SES_012 / SES_016), por eso la interfaz no ofrece cancelar.
     CancelacionSesion:
       type: [object, 'null']
       additionalProperties: false

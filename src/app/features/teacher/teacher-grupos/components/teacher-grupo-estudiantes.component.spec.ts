@@ -59,6 +59,31 @@ describe('TeacherGrupoEstudiantesComponent', () => {
     expect(text).toContain('2 de 30 Cupos');
   });
 
+  it('H-25: los cupos cuentan las matrículas activas que entrega el servidor, no las filas del padrón (con retirados)', () => {
+    fixture.componentRef.setInput('curso', { ...mockCourse, cupoMaximo: 3 });
+    fixture.componentRef.setInput('estudiantes', [
+      { idEstudiante: 'e1', nombreCompleto: 'Ana', codigoEstado: 'A', nombreEstado: 'Activo' },
+      { idEstudiante: 'e2', nombreCompleto: 'Beto', codigoEstado: 'A', nombreEstado: 'Activo' },
+      { idEstudiante: 'e3', nombreCompleto: 'Cami', codigoEstado: 'A', nombreEstado: 'Activo' },
+      { idEstudiante: 'e4', nombreCompleto: 'Emilio José', codigoEstado: 'I', nombreEstado: 'Retirado' },
+    ]);
+    fixture.componentRef.setInput('totalEstudiantes', 4);
+    fixture.componentRef.setInput('matriculadosActivos', 3);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('3 de 3 Cupos');
+    expect(text).not.toContain('4 de 3 Cupos');
+    expect(text).toContain('Retirado');
+  });
+
+  it('H-25: sin el conteo de activos del servidor, los cupos muestran la cifra del padrón (compatibilidad)', () => {
+    fixture.componentRef.setInput('curso', mockCourse);
+    fixture.componentRef.setInput('estudiantes', mockEstudiantes);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('2 de 30 Cupos');
+  });
+
   it('HU051 RT-07 muestra la forma del backend y solo los activos tienen "Retirar"', () => {
     const retirar = jasmine.createSpy('retirar');
     component.retirar.subscribe(retirar);

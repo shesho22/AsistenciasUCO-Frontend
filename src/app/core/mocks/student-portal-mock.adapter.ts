@@ -36,6 +36,9 @@ export function mockMateriasToDto(materias: MockMateriaEstudiante[]): MateriaEst
     nombreAsignatura: m.nombre,
     idGrupo: mockUuid(`grupo:${m.id}:${m.grupo}`),
     nombreGrupo: m.grupo,
+    codigoEstadoMatricula: m.codigoEstadoMatricula ?? 'A',
+    nombreEstadoMatricula: m.nombreEstadoMatricula ?? 'Activa',
+    esMatriculaActiva: m.esMatriculaActiva ?? true,
   }));
 }
 
@@ -58,7 +61,9 @@ export function mockResumenMateriasToDto(
   materias: MockMateriaEstudiante[],
   sesionesPorMateria: Record<string, MockSesionMateria[]>
 ): ResumenMateriasEstudianteApiDto {
-  const minutosFalta = materias
+  // El backend cuenta solo las matrículas activas en el resumen.
+  const activas = materias.filter((m) => m.esMatriculaActiva !== false);
+  const minutosFalta = activas
     .flatMap((m) => sesionesPorMateria[m.id] ?? [])
     .filter((s) => s.estadoAsistencia === 'AUSENTE')
     .reduce((suma, s) => {
@@ -66,10 +71,10 @@ export function mockResumenMateriasToDto(
       return suma + minutosEntre(inicio, fin);
     }, 0);
   return {
-    totalMaterias: materias.length,
-    materiasEnRiesgo: materias.filter((m) => m.estado !== 'Al día').length,
+    totalMaterias: activas.length,
+    materiasEnRiesgo: activas.filter((m) => m.estado !== 'Al día').length,
     totalHorasFalta: Math.round((minutosFalta / 60) * 100) / 100,
-    totalCreditos: materias.reduce((suma, m) => suma + m.creditos, 0),
+    totalCreditos: activas.reduce((suma, m) => suma + m.creditos, 0),
   };
 }
 

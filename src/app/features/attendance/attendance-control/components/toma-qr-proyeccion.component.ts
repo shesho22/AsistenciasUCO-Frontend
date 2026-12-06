@@ -55,7 +55,9 @@ const ESTADOS_SIN_CANAL: ReadonlySet<RealtimeConnectionState> = new Set<Realtime
       [ciclo]="ciclo()"
       [margenVigiaSegundos]="margenVigiaSegundos"
       (rotacionVencida)="alVencerRotacion($event)"
-      [mostrarCerrar]="false"
+      etiquetaCerrar="Dejar de proyectar"
+      testidCerrar="qr-dejar-proyectar"
+      (cerrar)="dejarDeProyectar.emit()"
       [accionesMenu]="acciones()"
       (accionElegida)="alElegirAccion($event)"
     >
@@ -93,11 +95,14 @@ export class TomaQrProyeccionComponent {
   /** Programa seleccionado en grupos mixtos (opcional). */
   readonly programa = input<string | null>(null);
 
-  /**
-   * ATA: se retiró "Dejar de proyectar" (cerraba el QR y al volver a proyectar el contador parecía reiniciado). La
-   * proyección termina al cerrar la toma (menú "Más") o cuando la cierra el servidor.
-   */
+  /** Cierra la toma (menú "Más"); el padre pide la confirmación. */
   readonly cerrarToma = output<void>();
+  /**
+   * E2E H-11 (2026-12-04): "Dejar de proyectar" (botón o Escape) solo oculta la proyección; la toma sigue abierta y el QR
+   * sigue rotando en el servidor. El padre recarga las tomas para que al volver a proyectar el contador de presentes no
+   * parezca reiniciado (motivo por el que ATA había retirado el botón).
+   */
+  readonly dejarDeProyectar = output<void>();
 
   private readonly qrRecibido = signal<QrToma | null>(null);
   private readonly presentesRecibidos = signal<number | null>(null);

@@ -15,6 +15,14 @@ declare module 'minifront-mensajes' {
     onUnauthorized?: (error: unknown) => void;
   }
 
+  /** Detalle del evento `error` del widget (`onEvent('error', ...)`): `status` 0 es fallo de red o tiempo agotado. */
+  export interface MessageAdminErrorDetail {
+    message?: string;
+    status?: number;
+    code?: string;
+    where?: string;
+  }
+
   export interface MessageAdminHandle {
     unmount: () => void;
     refresh: () => void;

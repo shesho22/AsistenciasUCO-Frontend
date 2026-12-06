@@ -53,8 +53,10 @@ describe('TeacherGrupoDecisionesComponent', () => {
     eventos$ = new Subject<RealtimeEvent>();
     servicio = jasmine.createSpyObj('RevisionCancelacionService', ['consultarDocente', 'decidir']);
     servicio.consultarDocente.and.returnValue(of(pagina([revision])));
-    realtime = jasmine.createSpyObj('RealtimeService', ['startForGroup', 'stop', 'events']);
+    realtime = jasmine.createSpyObj('RealtimeService', ['startForGroup', 'stop', 'events', 'allEvents']);
     realtime.events.and.returnValue(eventos$.asObservable());
+    // H-01 (E2E 2026-11-30): las revisiones llegan a sus destinatarios por el canal del usuario; la vista escucha ambos canales.
+    realtime.allEvents.and.returnValue(eventos$.asObservable());
     toast = jasmine.createSpyObj('ToastService', ['info', 'success', 'error']);
     TestBed.configureTestingModule({
       imports: [TeacherGrupoDecisionesComponent],
@@ -183,6 +185,16 @@ describe('TeacherGrupoDecisionesComponent', () => {
       expect(toast.info).not.toHaveBeenCalled();
     });
   }
+
+  it('H-01: escucha el canal del usuario y solo recarga con eventos de su grupo', () => {
+    crear('g1');
+    expect(realtime.allEvents).toHaveBeenCalled();
+    servicio.consultarDocente.calls.reset();
+    eventos$.next({ ...evento('REVISION_CANCELACION_RESUELTA'), payload: { grupo: 'otro-grupo', revision: 'rev-9' } });
+    expect(servicio.consultarDocente).not.toHaveBeenCalled();
+    eventos$.next({ ...evento('REVISION_CANCELACION_RESUELTA'), payload: { grupo: 'g1', revision: 'rev-1' } });
+    expect(servicio.consultarDocente).toHaveBeenCalledTimes(1);
+  });
 
   it('ignora eventos ajenos y eventos vacíos', () => {
     crear();

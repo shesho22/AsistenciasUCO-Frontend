@@ -20,7 +20,7 @@ const KPIS_INSTITUCION: KpisInstitucion = {
 
 const KPIS_DECANO: KpisDecano = {
   idFacultad: 'FAC-1', nombreFacultad: 'Facultad de Ingeniería', idPeriodoAcademico: 'PER-2026-2', nombrePeriodoAcademico: '2026-2',
-  totalProgramas: 1, totalEstudiantes: 35, estudiantesRegulares: 27, estudiantesRiesgo: 6, estudiantesPerdida: 2, tasaRetencion: 94.29,
+  totalProgramas: 1, totalEstudiantes: 35, estudiantesRegulares: 27, estudiantesRiesgo: 6, estudiantesPerdida: 2, estudiantesCanceladosInasistencia: 1, tasaRetencion: 94.29,
   sesionesEjecutadas: 14, faltasSinJustaCausa: 12, porcentajeAusentismo: 8.5, porcentajeAsistencia: 91.5, gruposActivos: 2, cupoTotal: 60,
   matriculadosActivos: 35, tasaAforo: 58.33, ...UMBRALES, totalCoordinadores: 1, totalDocentes: 3,
 };

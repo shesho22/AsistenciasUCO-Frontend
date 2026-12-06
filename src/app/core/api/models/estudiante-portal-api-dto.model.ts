@@ -15,6 +15,10 @@ export interface MateriaEstudianteApiDto {
   indicadores?: IndicadoresAsistenciaResponse | null;
   /** CULM-001 C.1: estado de matricula ('A' = ACTIVA, 'CI' = CANCELADA_POR_INASISTENCIA, etc.). */
   estadoMatricula?: string | null;
+  /** H-18: estado de la matrícula en el período vigente (activa, cancelada por inasistencia, retirada); ausentes en respuestas anteriores. */
+  codigoEstadoMatricula?: string | null;
+  nombreEstadoMatricula?: string | null;
+  esMatriculaActiva?: boolean | null;
   /** CULM-001 D.9-a: creditos de la asignatura. */
   creditos?: number | null;
   /** B2: caracter de la asignatura (OBL/OPT) cuando el backend lo informa. */

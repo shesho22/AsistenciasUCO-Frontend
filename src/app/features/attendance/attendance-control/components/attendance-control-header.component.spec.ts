@@ -72,7 +72,7 @@ describe('AttendanceControlHeaderComponent', () => {
 
   it('con features activas, sesión seleccionada y sin guardado, "Todos Presentes/Ausentes" están habilitados', () => {
     expect(button(/Todos Presentes/).disabled).toBeFalse();
-    expect(accionMenu(/Todos ausentes/i).disabled).toBeFalse();
+    expect(accionMenu(/Todos con falta/i).disabled).toBeFalse();
   });
 
   it('deshabilita el marcado masivo solo por features, guardado en curso o falta de sesión', () => {
@@ -83,7 +83,7 @@ describe('AttendanceControlHeaderComponent', () => {
 
     fixture.componentRef.setInput('sessionsEnabled', false);
     fixture.detectChanges();
-    expect(accionMenu(/Todos ausentes/i).disabled).toBeTrue();
+    expect(accionMenu(/Todos con falta/i).disabled).toBeTrue();
     expect(text()).toContain('Sesiones deshabilitadas');
     fixture.componentRef.setInput('sessionsEnabled', true);
 
@@ -99,27 +99,35 @@ describe('AttendanceControlHeaderComponent', () => {
 
   // HU175 (CULM-001 B.2): la ventana de asistencia la calcula la BD. Con la ventana cerrada (sesion futura,
   // finalizada o cancelada) no se ofrece proyectar un QR: el backend respondería 409 al abrir la toma.
-  describe('Descargar planilla (Excel)', () => {
+  // El botón exporta un reporte de solo lectura (una fila por estudiante y sesión); no es una plantilla para cargar datos:
+  // la carga masiva por Excel se retiró (DEC-074). El texto no debe sugerir "plantilla" ni "planilla" para llenar.
+  describe('Exportar asistencia (Excel)', () => {
     it('muestra el botón accesible y emite exportExcel al pulsarlo', () => {
       const emitido = jasmine.createSpy('exportExcel');
       component.exportExcel.subscribe(emitido);
-      const boton = button(/Descargar planilla \(Excel\)/);
+      const boton = button(/Exportar asistencia \(Excel\)/);
       expect(boton).toBeTruthy();
       expect(boton.disabled).toBeFalse();
       boton.click();
       expect(emitido).toHaveBeenCalledTimes(1);
     });
 
+    it('explica en el tooltip que es un reporte de solo lectura y no menciona plantilla ni planilla', () => {
+      const anfitrion = button(/Exportar asistencia \(Excel\)/).closest('app-button')!;
+      expect(anfitrion.getAttribute('title')).toContain('reporte de solo lectura');
+      expect(text()).not.toMatch(/plantilla|Descargar planilla/i);
+    });
+
     it('con la descarga en curso queda deshabilitado', () => {
       fixture.componentRef.setInput('exportingExcel', true);
       fixture.detectChanges();
-      expect(button(/Descargar planilla \(Excel\)/).disabled).toBeTrue();
+      expect(button(/Exportar asistencia \(Excel\)/).disabled).toBeTrue();
     });
 
     it('sin grupo seleccionado no se muestra', () => {
       fixture.componentRef.setInput('selectedCourseId', '');
       fixture.detectChanges();
-      expect(button(/Descargar planilla/)).toBeUndefined();
+      expect(button(/Exportar asistencia/)).toBeUndefined();
     });
   });
 
@@ -162,14 +170,20 @@ describe('AttendanceControlHeaderComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="action-menu-trigger"]')).not.toBeNull();
     });
 
-    it('elegir "Todos ausentes" y "Proyectar QR" del menu emite sus eventos', () => {
+    it('H-44: la accion masiva usa el vocabulario de la toma ("Todos con falta", no "ausentes")', () => {
+      const boton = accionMenu(/Todos con falta/i);
+      expect((boton.textContent || '').trim()).toBe('Todos con falta');
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role="menu"]')?.textContent).not.toMatch(/ausentes/i);
+    });
+
+    it('elegir "Todos con falta" y "Proyectar QR" del menu emite sus eventos', () => {
       fixture.componentRef.setInput('selectedSessionId', 'ses-1');
       fixture.componentRef.setInput('attendanceWindowOpen', true);
       fixture.detectChanges();
       const emitidos: string[] = [];
       component.markAllAbsent.subscribe(() => emitidos.push('ausentes'));
       component.openProjection.subscribe(() => emitidos.push('proyectar'));
-      accionMenu(/Todos ausentes/i).click();
+      accionMenu(/Todos con falta/i).click();
       fixture.detectChanges();
       accionMenu(/Proyectar QR/).click();
       expect(emitidos).toEqual(['ausentes', 'proyectar']);

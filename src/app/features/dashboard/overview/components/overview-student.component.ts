@@ -1,5 +1,6 @@
 import { HorasMinutosPipe } from '../../../../shared/pipes/horas-minutos.pipe';
 import { RangoHorarioPipe } from '../../../../shared/pipes/fecha-hora.pipes';
+import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import { Component, ChangeDetectionStrategy, computed, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -27,7 +28,7 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
           } @else {
             <p class="text-base font-serif font-bold text-warm-500 mt-1" data-testid="materias-no-disponible">No disponible</p>
           }
-          <span class="text-[11px] text-primary-700 font-medium">Semestre 2026-II</span>
+          <span class="text-[11px] text-primary-700 font-medium" data-testid="rotulo-periodo">{{ rotuloPeriodo() }}</span>
         </div>
         <div class="superficie px-3 py-2 sm:px-4 sm:py-3 flex flex-col justify-between h-full">
           <span class="rotulo-uco">Materias en riesgo</span>
@@ -72,6 +73,8 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
               <p class="text-xs font-semibold text-primary-800 truncate mt-0.5" [title]="pc.materia">{{ pc.materia }}</p>
               <span class="text-[11px] text-warm-500 font-medium block truncate mt-0.5">{{ pc.tiempoDetalleBadge }}</span>
             </div>
+          } @else if (proximaClaseCargando()) {
+            <p class="text-sm font-semibold text-warm-500 mt-2" data-testid="proxima-clase-cargando" aria-busy="true">Cargando…</p>
           } @else {
             <div>
               <p class="text-sm font-semibold text-warm-500 mt-2">Sin clases próximas</p>
@@ -239,6 +242,11 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
   `
 })
 export class OverviewStudentComponent {
+  /** TD-113: rótulo del periodo desde el catálogo de mensajes (no se calcula en el cliente). */
+  protected rotuloPeriodo(): string {
+    return mensajeUi('UI_OVERVIEW_001');
+  }
+
   materias = input<MateriaEstudianteItem[]>([]);
   /** El estado vacio solo se muestra con la consulta resuelta: pendiente o fallida no es "0 materias". */
   estadoMaterias = input<'CARGANDO' | 'LISTO' | 'ERROR'>('LISTO');
@@ -247,4 +255,6 @@ export class OverviewStudentComponent {
   /** Materias en riesgo del backend; `null` = sin resumen o sin umbrales configurados. */
   materiasEnRiesgo = computed(() => this.resumen()?.materiasEnRiesgo ?? null);
   proximaClase = input<ProximaClaseInfo | null>(null);
+  /** H-76: el horario aún no responde; "Próxima clase" dice "Cargando…" en vez de "Sin clases próximas". */
+  proximaClaseCargando = input<boolean>(false);
 }

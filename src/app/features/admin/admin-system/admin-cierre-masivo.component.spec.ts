@@ -73,6 +73,7 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
   it('ejecutar pide confirmacion en un alertdialog y no usa window.confirm', () => {
     const nativo = spyOn(window, 'confirm');
     adminServiceSpy.ejecutarCierreMasivo.and.returnValue(of({ exitoso: true, datos: undefined }));
+    component.periodoSeleccionadoCierre = 'per-1';
     component.iniciarCierreSemestral();
     fixture.detectChanges();
     expect(el().querySelector('[role="alertdialog"]')).toBeTruthy();
@@ -84,6 +85,7 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
   });
 
   it('FE-1: el diálogo de confirmación nombra el período y no muestra su identificador', () => {
+    component.periodoSeleccionadoCierre = 'per-1';
     component.iniciarCierreSemestral();
     fixture.detectChanges();
     const texto = el().querySelector('[role="alertdialog"]')?.textContent ?? '';
@@ -114,7 +116,7 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
     expect(component.periodoEnConfirmacion()).toBe('período 2026-9');
   });
 
-  it('F-ADM-005: selecciona por defecto el período con esVigente === true', () => {
+  it('H-70: aunque haya un período vigente, el cierre abre con la opción vacía y sin poder ejecutarse', () => {
     const periodosConVigente = [
       { id: '3f0c1d2e-0000-4000-8000-000000000001', codigo: '2026-1', nombre: 'P1', fechaInicio: '2026-01-01', fechaFin: '2026-06-01', estado: 'FINALIZADO' as const, esVigente: false },
       { id: '3f0c1d2e-0000-4000-8000-000000000002', codigo: '2026-2', nombre: 'P2', fechaInicio: '2026-08-01', fechaFin: '2026-12-01', estado: 'ACTIVO' as const, esVigente: true },
@@ -124,7 +126,25 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    expect(component.periodoSeleccionadoCierre).toBe('3f0c1d2e-0000-4000-8000-000000000002');
+    expect(component.periodoSeleccionadoCierre).toBe('');
+    const select = el().querySelector('#cierre-periodo') as HTMLSelectElement;
+    expect(select.options[0].textContent).toContain('Seleccione un período');
+    expect(select.options.length).toBe(3);
+    const ejecutar = Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.includes('Ejecutar cierre definitivo')) as HTMLButtonElement;
+    expect(ejecutar.disabled).toBeTrue();
+
+    component.iniciarCierreSemestral();
+    fixture.detectChanges();
+    expect(el().querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('H-70: una selección que ya no está en la lista de períodos se vacía', () => {
+    component.periodoSeleccionadoCierre = 'per-1';
+    (coordServiceSpy as unknown as { _periodosSignal: { set(v: unknown): void } })._periodosSignal.set([
+      { id: 'per-otro', codigo: '2026-3', nombre: 'P3', fechaInicio: '', fechaFin: '', estado: 'ACTIVO' as const },
+    ]);
+    fixture.detectChanges();
+    expect(component.periodoSeleccionadoCierre).toBe('');
   });
 
   it('F-ADM-005: si la lista de períodos está vacía muestra mensaje claro y no deja ejecutar cierre', () => {
@@ -209,6 +229,7 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
     it('recarga el historial tras un cierre exitoso', () => {
       adminServiceSpy.ejecutarCierreMasivo.and.returnValue(of({ exitoso: true, datos: undefined, mensajeUsuario: 'Listo' }));
       adminServiceSpy.cargarHistorialCierres.calls.reset();
+      component.periodoSeleccionadoCierre = 'per-1';
       component.confirmarCierre();
       expect(adminServiceSpy.cargarHistorialCierres).toHaveBeenCalledTimes(1);
       expect(toastServiceSpy.success).toHaveBeenCalledWith('Listo');
@@ -217,6 +238,7 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
     it('no recarga el historial si el cierre falla', () => {
       adminServiceSpy.ejecutarCierreMasivo.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
       adminServiceSpy.cargarHistorialCierres.calls.reset();
+      component.periodoSeleccionadoCierre = 'per-1';
       component.confirmarCierre();
       expect(adminServiceSpy.cargarHistorialCierres).not.toHaveBeenCalled();
       expect(toastServiceSpy.error).toHaveBeenCalled();

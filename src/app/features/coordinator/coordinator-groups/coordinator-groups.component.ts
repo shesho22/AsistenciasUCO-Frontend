@@ -3,8 +3,8 @@ import { FechaCivilPipe } from '../../../shared/pipes/fecha-hora.pipes';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { FormsModule } from '@angular/forms';
-import { EMPTY, forkJoin, of } from 'rxjs';
-import { catchError, expand, map, reduce, switchMap } from 'rxjs/operators';
+import { EMPTY, Subject, forkJoin, of } from 'rxjs';
+import { catchError, debounceTime, expand, map, reduce, switchMap } from 'rxjs/operators';
 import { CourseService, GrupoCoordinadorPayload } from '../../../core/services/course.service';
 import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
 import { Course, FranjaHorario } from '../../../core/models/course.model';
@@ -18,6 +18,7 @@ import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load
 import { franjaNueva, validarFranjas } from '../../../core/validation/franjas.util';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
+import { periodoVigenteId } from '../../../shared/utils/periodo-vigente';
 import { FranjasEditorComponent } from '../../../shared/components/franjas-editor/franjas-editor.component';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { getSafeTextError } from '../../../core/validation/form-fields.util';
@@ -67,19 +68,34 @@ interface GrupoForm {
       </app-page-header>
 
       @if (vista() === 'LISTA') {
+        <!-- E2E H-32: búsqueda y período se resuelven en el servidor; por defecto el período vigente. -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="filtros-grupos">
+          <input type="text" aria-label="Buscar grupo por nombre, código o asignatura" data-testid="buscar-grupo"
+            [ngModel]="busqueda()" (ngModelChange)="onBusqueda($event)" maxlength="100"
+            placeholder="Buscar por nombre, código o asignatura..."
+            class="sm:col-span-2 w-full px-3.5 py-2.5 bg-white border border-warm-200 rounded-xl text-sm text-warm-900 placeholder-warm-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500" />
+          <select aria-label="Período académico" data-testid="selector-periodo" [ngModel]="idPeriodo()" (ngModelChange)="onPeriodo($event)"
+            class="w-full px-3.5 py-2.5 bg-white border border-warm-200 rounded-xl text-sm text-warm-800 focus:outline-none focus:ring-2 focus:ring-primary-500/20">
+            <option value="">Todos los períodos</option>
+            @for (p of periodos(); track p.id) {
+              <option [value]="p.id">{{ p.nombre }}{{ p.estado === 'ACTIVO' ? ' (en curso)' : '' }}</option>
+            }
+          </select>
+        </div>
         <div class="superficie tabla-scroll">
           @if (cargando()) {
             <p class="p-6 text-sm text-warm-500">Cargando grupos...</p>
           } @else if (errorCarga()) {
             <app-error-carga [error]="errorCarga()!" (reintentar)="cargarGrupos()" />
           } @else if (listado.filas().length === 0) {
-            <p class="p-6 text-sm text-warm-500" data-testid="sin-grupos">El programa aún no tiene grupos.</p>
+            <p class="p-6 text-sm text-warm-500" data-testid="sin-grupos">{{ hayFiltros() ? 'No hay grupos que coincidan con la búsqueda y el período elegidos.' : 'El programa aún no tiene grupos.' }}</p>
           } @else {
             <table class="w-full text-sm">
               <thead class="bg-warm-50 text-xs text-warm-600 text-left">
                 <tr>
                   <th scope="col" class="px-4 py-3">Asignatura</th>
                   <th scope="col" class="px-4 py-3">Grupo</th>
+                  <th scope="col" class="px-4 py-3">Período</th>
                   <th scope="col" class="px-4 py-3">Docente</th>
                   <th scope="col" class="px-4 py-3">Responsable</th>
                   <th scope="col" class="px-4 py-3">Horario semanal</th>
@@ -92,6 +108,7 @@ interface GrupoForm {
                   <tr class="border-t border-warm-100">
                     <td class="px-4 py-3 font-medium text-warm-900">{{ grupo.name }}</td>
                     <td class="px-4 py-3">{{ grupo.section }}</td>
+                    <td class="px-4 py-3" data-testid="periodo-grupo">{{ grupo.nombrePeriodoAcademico || '—' }}</td>
                     <td class="px-4 py-3">{{ nombreDocente(grupo.docenteId, grupo.docenteName) }}</td>
                     <td class="px-4 py-3" data-testid="programa-responsable">{{ grupo.nombreProgramaResponsable || 'Sin programa responsable' }}</td>
                     <td class="px-4 py-3">{{ grupo.schedule || 'Sin horario' }}</td>
@@ -305,9 +322,22 @@ export class CoordinatorGroupsComponent implements OnInit {
   guardando = signal<boolean>(false);
   /** Los grupos del programa se pagina en el servidor (CIERRE-W2A): `total` y `totalPaginas` son los del servidor. */
   readonly listado = new ListadoPaginado<Course>(
-    (pagina, tamano) => this.courseService.getCoordinatorCoursesPage({ pagina, tamano }),
+    (pagina, tamano) =>
+      this.courseService.getCoordinatorCoursesPage({
+        busqueda: this.busqueda().trim() || null,
+        idPeriodo: this.idPeriodo() || null,
+        pagina,
+        tamano,
+      }),
     (mensaje) => this.toast.error(mensaje || mensajeUi('UI_COORDINATOR_GROUPS_001'))
   );
+  /** E2E H-32: texto de búsqueda y período elegido ('' = todos); los dos se aplican en el servidor. */
+  readonly busqueda = signal('');
+  readonly idPeriodo = signal('');
+  private readonly busqueda$ = new Subject<void>();
+  /** La primera carga espera a los períodos para partir del vigente; después los filtros mandan. */
+  private listaIniciada = false;
+  readonly hayFiltros = computed(() => this.busqueda().trim() !== '' || this.idPeriodo() !== '');
   cargando = this.listado.cargando;
   errorCarga = this.listado.error;
   asignaturas = signal<AsignaturaPlanItem[]>([]);
@@ -337,9 +367,22 @@ export class CoordinatorGroupsComponent implements OnInit {
 
   form: GrupoForm = this.formVacio();
 
+  constructor() {
+    this.busqueda$.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.listado.buscar());
+  }
+
   ngOnInit(): void {
-    this.cargarGrupos();
     this.cargarCatalogos();
+  }
+
+  onBusqueda(valor: string): void {
+    this.busqueda.set(valor);
+    this.busqueda$.next();
+  }
+
+  onPeriodo(id: string): void {
+    this.idPeriodo.set(id);
+    this.listado.buscar();
   }
 
   cargarGrupos(): void {
@@ -396,7 +439,15 @@ export class CoordinatorGroupsComponent implements OnInit {
           return of({ exitoso: false, datos: [] as PeriodoAcademicoItem[] });
         })
       )
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe((res) => this.periodos.set(res.datos ?? []));
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe((res) => {
+        this.periodos.set(res.datos ?? []);
+        if (!this.listaIniciada) {
+          // E2E H-32: sin elegir otro, el listado parte del período vigente (el que la base marca ACTIVO).
+          this.listaIniciada = true;
+          this.idPeriodo.set(periodoVigenteId(res.datos ?? []));
+          this.listado.buscar();
+        }
+      });
   }
 
   readonly horas = minutosAHoras;

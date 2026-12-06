@@ -43,6 +43,23 @@ describe('DeanAreasComponent', () => {
     http.verify();
   });
 
+  it('H-76: mientras la consulta no responde muestra «Cargando…» y no un 0', () => {
+    const otro = TestBed.createComponent(DeanAreasComponent);
+    otro.detectChanges();
+
+    const el = otro.nativeElement as HTMLElement;
+    expect(otro.componentInstance.areasTotal()).toBe('Cargando…');
+    expect(el.querySelector('[data-testid="areas-cargando"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('0 Áreas');
+    expect(el.textContent).not.toContain('No se encontraron áreas de conocimiento.');
+
+    http.expectOne(`${environment.apiUrl}/admin/areas`).flush({ exitoso: true, datos: [] });
+    otro.detectChanges();
+    expect(otro.componentInstance.areasTotal()).toBe('0');
+    expect(el.querySelector('[data-testid="areas-cargando"]')).toBeNull();
+    expect(el.textContent).toContain('0 Áreas');
+  });
+
   it('carga las áreas de la facultad y permite filtrar', () => {
     expect(component.areas()).toHaveSize(2);
     expect(component.areasTotal()).toBe('2');

@@ -20,6 +20,7 @@ import { CoordinadorSesionesService } from '../../../core/services/coordinador-s
 import { CoordinatorProgramService } from '../../../core/services/coordinator-program.service';
 import { AdminIndicatorsService } from '../../../core/services/admin-indicators.service';
 import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
+import { soloMatriculasActivas } from '../../../core/utils/matricula-activa.util';
 import { StudentManagementService } from '../../../core/services/student-management.service';
 import { AttendanceClaimService } from '../../../core/services/attendance-claim.service';
 import { SesionCalendarioService } from '../../../core/services/sesion-calendario.service';
@@ -125,6 +126,7 @@ import { OverviewStudentComponent } from './components/overview-student.componen
               [totalStudentsCount]="totalStudentsCount()"
               [pendingClaimsCount]="pendingClaimsCount()"
               [proximaClase]="proximaClase()"
+              [proximaClaseCargando]="proximaClaseCargando()"
               [isLoading]="isLoading()"
             />
           } @placeholder {
@@ -138,6 +140,7 @@ import { OverviewStudentComponent } from './components/overview-student.componen
               [estadoMaterias]="estadoMateriasEstudiante()"
               [resumen]="studentResumen()"
               [proximaClase]="proximaClase()"
+              [proximaClaseCargando]="proximaClaseCargando()"
             />
           } @placeholder {
             <div class="min-h-56 rounded-2xl bg-white animate-pulse" aria-hidden="true"></div>
@@ -187,13 +190,15 @@ export class OverviewComponent implements OnInit {
   horariosDocente = signal<HorarioDocenteItem[]>([]);
   horariosEstudiante = signal<HorarioItem[]>([]);
   proximaClase = signal<ProximaClaseInfo | null>(null);
+  /** H-76: hasta que el horario responde (éxito o error) "Próxima clase" no afirma "Sin clases próximas". */
+  proximaClaseCargando = signal<boolean>(true);
   /** Sesiones extraordinarias aprobadas (con fecha) de los próximos días; se suman al horario semanal en "Próxima clase". */
   sesionesExtraordinarias = signal<SesionCalendario[]>([]);
 
   // Datos Docente
   courses: Course[] = [];
-  /** Total de reclamos pendientes del servidor; `null` si la consulta falló (la vista no muestra cifra). */
-  pendingClaimsCount = signal<number | null>(0);
+  /** Total de reclamos pendientes del servidor; `null` mientras no responde o si falló (H-76: la vista no muestra una cifra provisional). */
+  pendingClaimsCount = signal<number | null>(null);
   /** CIERRE-W3I: estudiantes activos de sus grupos habilitados, calculados en la base; `null` mientras no llega o si falla. */
   totalStudentsCount = signal<number | null>(null);
 
@@ -343,7 +348,9 @@ export class OverviewComponent implements OnInit {
               this.horariosDocente.set(res.datos);
               this.recalcularProximaClase();
             }
+            this.proximaClaseCargando.set(false);
           },
+          error: () => this.proximaClaseCargando.set(false),
         });
         this.courseService.getTeacherCourses(this.user()?.id || '').subscribe({
           next: (res) => {
@@ -376,7 +383,9 @@ export class OverviewComponent implements OnInit {
               this.horariosEstudiante.set(res.datos);
               this.recalcularProximaClase();
             }
+            this.proximaClaseCargando.set(false);
           },
+          error: () => this.proximaClaseCargando.set(false),
         });
         // CIERRE-W2B: los indicadores (materias, en riesgo, horas de falta) los calcula el backend con las mismas materias del
         // listado; el cliente no cuenta ni suma nada.
@@ -388,7 +397,8 @@ export class OverviewComponent implements OnInit {
         this.studentService.getMaterias().subscribe({
           next: (res) => {
             if (res.exitoso && res.datos) {
-              this.materias.set(res.datos);
+              // H-18: el tablero opera solo con matrículas activas; las canceladas o retiradas se ven en Mis Materias.
+              this.materias.set(soloMatriculasActivas(res.datos));
               this.estadoMateriasEstudiante.set('LISTO');
               this.recalcularProximaClase();
             } else {

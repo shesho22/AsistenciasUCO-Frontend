@@ -356,6 +356,60 @@ describe('StudentClaimFormComponent', () => {
       expect(submitBtn.disabled).toBeTrue();
     });
 
+    it('H-15: desactiva el botón mientras quede un adjunto rechazado, aunque la categoría no exija soporte', () => {
+      prepare();
+      fixture.componentRef.setInput('categorias', [
+        { id: 'c-lab', codigo: 'LAB', nombre: 'Laboral', descripcion: 'Obligación laboral', requiereSoporte: false },
+      ]);
+      component.categoria.set('Laboral');
+      component.justificacion.set('Turno laboral imprevisto');
+      fixture.componentRef.setInput('archivos', [
+        { nombre: 'eicar.pdf', estado: 'RECHAZADO', error: 'El contenido del archivo no coincide con su extensión declarada.', tamanioKb: 1 },
+      ]);
+      fixture.detectChanges();
+
+      const submitBtn = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find((b) => b.textContent?.includes('Radicar Reclamo')) as HTMLButtonElement;
+      expect(submitBtn.disabled).toBeTrue();
+      const emitted: unknown[] = [];
+      component.submitted.subscribe((value) => emitted.push(value));
+      component.onSubmit();
+      expect(emitted).toEqual([]);
+    });
+
+    it('H-15: al quitar el adjunto rechazado se puede radicar si la categoría no exige soporte', () => {
+      prepare();
+      fixture.componentRef.setInput('categorias', [
+        { id: 'c-lab', codigo: 'LAB', nombre: 'Laboral', descripcion: 'Obligación laboral', requiereSoporte: false },
+      ]);
+      component.categoria.set('Laboral');
+      component.justificacion.set('Turno laboral imprevisto');
+      fixture.componentRef.setInput('archivos', [{ nombre: 'eicar.pdf', estado: 'RECHAZADO', error: 'Rechazado', tamanioKb: 1 }]);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('archivos', []);
+      fixture.detectChanges();
+
+      const submitBtn = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find((b) => b.textContent?.includes('Radicar Reclamo')) as HTMLButtonElement;
+      expect(submitBtn.disabled).toBeFalse();
+    });
+
+    it('H-15: con la categoría que exige soporte, un adjunto rechazado y otro listo siguen bloqueando hasta quitar el rechazado', () => {
+      prepare();
+      fixture.componentRef.setInput('categorias', [
+        { id: 'c-med', codigo: 'MED', nombre: 'Médico / Salud', descripcion: 'Enfermedad comprobada', requiereSoporte: true },
+      ]);
+      component.categoria.set('Médico / Salud');
+      component.justificacion.set('Cita médica programada');
+      fixture.componentRef.setInput('archivos', [
+        { nombre: 'ok.pdf', estado: 'LISTO', fileId: 'f-1', tamanioKb: 10 },
+        { nombre: 'virus.pdf', estado: 'RECHAZADO', error: 'Rechazado', tamanioKb: 1 },
+      ]);
+      fixture.detectChanges();
+      expect(component.botonDesactivado()).toBeTrue();
+      fixture.componentRef.setInput('archivos', [{ nombre: 'ok.pdf', estado: 'LISTO', fileId: 'f-1', tamanioKb: 10 }]);
+      fixture.detectChanges();
+      expect(component.botonDesactivado()).toBeFalse();
+    });
+
     it('emite quitar con el índice del archivo al hacer clic en remover', () => {
       spyOn(component.quitar, 'emit');
       prepare();

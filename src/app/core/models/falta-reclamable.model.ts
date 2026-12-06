@@ -1,6 +1,7 @@
 /**
  * ATA D10 (J.2): una toma en falta que el estudiante aún puede reclamar. Una fila por toma; las tomas de una misma sesión
- * comparten `idSesion`. Las fechas llegan en ISO UTC con `Z`; `fechaLimiteReclamoUtc` es el instante exclusivo del plazo.
+ * comparten `idSesion`. Las fechas llegan en ISO UTC con `Z`; `fechaLimiteReclamoUtc` es el último instante
+ * admitido del plazo (fin del día local D+N, H-47).
  */
 export interface FaltaReclamable {
   idGrupo: string;

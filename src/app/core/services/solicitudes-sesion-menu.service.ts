@@ -1,17 +1,10 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { UserRole } from '../models/user.model';
-import { REALTIME_EVENT_TYPE } from '../realtime/model/realtime-event.model';
+import { EVENTOS_SOLICITUDES_SESION } from '../realtime/recargar-por-eventos';
 import { RealtimeService } from '../realtime/realtime.service';
 import { CoordinadorSesionesService } from './coordinador-sesiones.service';
 import { DocenteSolicitudesSesionService } from './docente-solicitudes-sesion.service';
-
-/** Eventos que cambian el total de solicitudes pendientes (ATA D6). */
-const EVENTOS_QUE_RECUENTAN: readonly string[] = [
-  REALTIME_EVENT_TYPE.SESION_SOLICITUD_CREADA,
-  REALTIME_EVENT_TYPE.SESION_SOLICITUD_RECHAZADA,
-  REALTIME_EVENT_TYPE.SESION_MANUAL_CREADA,
-];
 
 /**
  * ATA D6: contador de «Solicitudes de sesión» del menú. Es el `total` de la consulta del rol con
@@ -43,7 +36,7 @@ export class SolicitudesSesionMenuService {
       return;
     }
     this.suscripcion = this.realtime.allEvents().subscribe((evento) => {
-      if (EVENTOS_QUE_RECUENTAN.includes(evento?.type)) this.recargar();
+      if (EVENTOS_SOLICITUDES_SESION.includes(evento?.type)) this.recargar();
     });
     this.recargar();
   }

@@ -69,7 +69,8 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     tomasEvents$ = new Subject<unknown>();
     const courseService = jasmine.createSpyObj<CourseService>('CourseService', ['getCurrentTeacherCourses']);
     const sessionService = jasmine.createSpyObj('SessionService', ['getSessionsByGroup', 'createSession']);
-    const groupService = jasmine.createSpyObj('GroupService', ['getStudentsByGroup']);
+    const groupService = jasmine.createSpyObj('GroupService', ['descargarPlanillaExcel']);
+    const studentService = jasmine.createSpyObj('StudentService', ['enrollStudentInGroup', 'getStudentsByGroup']);
     attendanceService = jasmine.createSpyObj('AttendanceService', ['getAttendancesByGroup', 'saveBatchAttendance']);
     tomaService = jasmine.createSpyObj('TomaAsistenciaService', [
       'abrirToma', 'consultarTomas', 'cerrarToma', 'registrarAsistencias', 'consultarFaltantes', 'consultarAsistencias',
@@ -84,7 +85,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
 
     courseService.getCurrentTeacherCourses.and.returnValue(of<never>({ exitoso: true, datos: [course] } as never));
     sessionService.getSessionsByGroup.and.returnValue(of({ exitoso: true, datos: [session], total: 1 } as never));
-    groupService.getStudentsByGroup.and.returnValue(of({
+    studentService.getStudentsByGroup.and.returnValue(of({
       exitoso: true, total: 1,
       datos: [{ id: 'm-1', idEstudiante: 'student-1', documento: '1', nombreCompleto: 'Ada', correo: 'a@x.test', codigoEstado: 'A', nombreEstado: 'Activo' }],
     }));
@@ -110,7 +111,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
         { provide: CourseService, useValue: courseService },
         { provide: SessionService, useValue: sessionService },
         { provide: GroupService, useValue: groupService },
-        { provide: StudentService, useValue: jasmine.createSpyObj('StudentService', ['enrollStudentInGroup']) },
+        { provide: StudentService, useValue: studentService },
         { provide: AttendanceService, useValue: attendanceService },
         { provide: AttendanceClaimService, useValue: claims },
         { provide: CatalogService, useValue: { getIdentityDocumentTypes: () => of([]) } },
@@ -120,7 +121,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
         { provide: TomaAsistenciaService, useValue: tomaService },
         { provide: TeacherMatrizAsistenciaService, useValue: { consultarResumenSesiones: () => NEVER } },
         { provide: AsistenciaQrService, useValue: qrService },
-        { provide: RealtimeService, useValue: { startForGroup: () => undefined, listenType: () => NEVER, connectionState$: NEVER } },
+        { provide: RealtimeService, useValue: { startForGroup: () => undefined, listenType: () => NEVER, allEvents: () => NEVER, connectionState$: NEVER } },
         { provide: ATTENDANCE_NOW, useValue: () => nowMs },
       ],
     });
@@ -164,7 +165,8 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     expect(qrService.abrirQr).not.toHaveBeenCalled();
   });
 
-  it('ATA D9 si el servidor cerro la toma anterior, el aviso dice cuantos ausentes se marcaron y la toma nueva', () => {
+  // H-44: el aviso usa el vocabulario de la toma ("con falta"), igual que la fila y el cierre.
+  it('ATA D9 si el servidor cerro la toma anterior, el aviso dice cuantos quedaron con falta y la toma nueva', () => {
     const c = entrar();
     tomaService.abrirToma.and.returnValue(of({
       exitoso: true,
@@ -172,18 +174,18 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     }));
     c.onModoElegido('MANUAL');
     expect(c.toastType()).toBe('success');
-    expect(c.toastMessage()).toBe('Se cerró la toma 2 (5 ausentes) y se abrió la toma 3.');
+    expect(c.toastMessage()).toBe('Se cerró la toma 2 (5 con falta) y se abrió la toma 3.');
     expect(c.showToast()).toBeTrue();
   });
 
-  it('ATA D9 con un solo ausente marcado usa el singular', () => {
+  it('ATA D9 con una sola falta marcada el aviso es gramatical ("1 con falta")', () => {
     const c = entrar();
     tomaService.abrirToma.and.returnValue(of({
       exitoso: true,
       datos: toma({ numero: 2, tomaCerradaAnterior: { idToma: 'toma-prev', numero: 1, totalAusentesMarcados: 1 } }),
     }));
     c.onModoElegido('MANUAL');
-    expect(c.toastMessage()).toBe('Se cerró la toma 1 (1 ausente) y se abrió la toma 2.');
+    expect(c.toastMessage()).toBe('Se cerró la toma 1 (1 con falta) y se abrió la toma 2.');
   });
 
   it('ATA D9 sin toma cerrada anterior (null o ausente) el aviso es el de apertura normal', () => {
@@ -207,6 +209,34 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     await blocks[5]!.render(DeferBlockState.Complete);
     expect(qrService.abrirQr).toHaveBeenCalledOnceWith('toma-1');
     expect(hijo(TomaQrProyeccionComponent)).not.toBeNull();
+  });
+
+  it('E2E H-11 "Dejar de proyectar" oculta la proyeccion sin cerrar la toma y recarga las tomas de la sesion', async () => {
+    const c = await entrarYEsperarVista();
+    tomaService.abrirToma.and.returnValue(of({ exitoso: true, datos: toma({ modo: 'QR' }) }));
+    qrService.abrirQr.and.returnValue(of({ exitoso: true, datos: qr }));
+    c.onModoElegido('QR');
+    fixture.detectChanges();
+    const blocks = await fixture.getDeferBlocks();
+    await blocks[5]!.render(DeferBlockState.Complete);
+    tomaService.consultarTomas.calls.reset();
+
+    hijo(TomaQrProyeccionComponent)!.dejarDeProyectar.emit();
+    fixture.detectChanges();
+
+    expect(c.tomaProyectada()).toBeNull();
+    expect(hijo(TomaQrProyeccionComponent)).toBeNull();
+    expect(tomaService.cerrarToma).not.toHaveBeenCalled();
+    expect(tomaService.consultarTomas).toHaveBeenCalledOnceWith('session-1');
+  });
+
+  it('E2E H-11 ocultar la proyeccion sin sesion elegida no consulta tomas', () => {
+    const c = entrar();
+    c.selectedSessionId.set('');
+    tomaService.consultarTomas.calls.reset();
+    c.ocultarProyeccion();
+    expect(c.tomaProyectada()).toBeNull();
+    expect(tomaService.consultarTomas).not.toHaveBeenCalled();
   });
 
   it('B2-F-09 si abrir la toma falla muestra el mensaje del backend y no pide QR', () => {

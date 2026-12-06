@@ -160,6 +160,8 @@ describe('SessionTomasPanelComponent (CULM-001 B.2 + UX toma)', () => {
   it('UX-toma sin tomas explica que aun no hay ninguna', () => {
     render(tomasSesion({ tomas: [] }));
     expect(el('sin-tomas')).not.toBeNull();
+    // H-44: el vacío cuenta todas las tomas, no solo las abiertas.
+    expect(texto('sin-tomas')).toBe('Aún no hay tomas en esta sesión.');
     expect(el('tabs-tomas')).toBeNull();
   });
 
@@ -379,6 +381,14 @@ describe('TomaModoSelectorComponent (CULM-001 B.2)', () => {
     expect(qr.className).toContain('min-h-[44px]');
   });
 
+  it('H-44: la tarjeta Manual usa el vocabulario de la toma (Presente, Falta o Excusa)', () => {
+    const fixture = TestBed.configureTestingModule({ imports: [TomaModoSelectorComponent] }).createComponent(TomaModoSelectorComponent);
+    fixture.detectChanges();
+    const manual = fixture.nativeElement.querySelector('[data-testid="modo-manual"]') as HTMLButtonElement;
+    expect(manual.textContent).toContain('Presente, Falta o Excusa');
+    expect(manual.textContent).not.toContain('ausentes');
+  });
+
   it('ATA: el selector de modo se superpone al menu lateral (z-[60], como los demas dialogos de la toma)', () => {
     const fixture = TestBed.configureTestingModule({ imports: [TomaModoSelectorComponent] }).createComponent(TomaModoSelectorComponent);
     fixture.detectChanges();
@@ -410,7 +420,7 @@ describe('TomaModoSelectorComponent (CULM-001 B.2)', () => {
 });
 
 describe('TomaCierreDialogComponent (CULM-001 B.2)', () => {
-  it('B2-F-08 avisa que los no marcados quedan ausentes y confirma con marcarAusentes=true', () => {
+  it('B2-F-08 avisa que los no marcados quedan con falta y confirma con marcarAusentes=true', () => {
     const fixture = TestBed.configureTestingModule({ imports: [TomaCierreDialogComponent] }).createComponent(TomaCierreDialogComponent);
     fixture.componentRef.setInput('numeroToma', 2);
     fixture.detectChanges();
@@ -419,7 +429,8 @@ describe('TomaCierreDialogComponent (CULM-001 B.2)', () => {
     fixture.componentInstance.confirmar.subscribe(confirmar);
     fixture.componentInstance.cancelar.subscribe(cancelar);
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no estén marcados quedan ausentes');
+    // H-44: vocabulario de la toma ("Falta"), no "ausentes".
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no estén marcados quedan con falta');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('mientras la sesión siga abierta');
     (fixture.nativeElement.querySelector('[data-testid="cierre-confirmar"]') as HTMLButtonElement).click();
     (fixture.nativeElement.querySelector('[data-testid="cierre-cancelar"]') as HTMLButtonElement).click();

@@ -1,3 +1,4 @@
+import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import { Component, ChangeDetectionStrategy, OnDestroy, input, output } from '@angular/core';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 
@@ -17,7 +18,7 @@ import { EstudianteGrupoItem } from '../../../../core/models/estudiante-grupo-it
           <p class="text-xs text-warm-500">Listado oficial de estudiantes con asistencia habilitada para este grupo.</p>
         </div>
         <span class="px-3 py-1 rounded-full text-xs font-bold bg-success-100 text-success-800 border border-success-200">
-          {{ totalEstudiantes() ?? estudiantes().length }} de {{ curso()?.cupoMaximo ?? '—' }} Cupos
+          {{ matriculadosActivos() ?? totalEstudiantes() ?? estudiantes().length }} de {{ curso()?.cupoMaximo ?? '—' }} Cupos
         </span>
       </div>
 
@@ -40,7 +41,7 @@ import { EstudianteGrupoItem } from '../../../../core/models/estudiante-grupo-it
         [vacio]="estudiantes().length === 0"
         [mensajeVacio]="
           busqueda().trim()
-            ? 'Ningún estudiante del grupo coincide con la búsqueda.'
+            ? sinCoincidencias()
             : 'No hay estudiantes matriculados en este grupo actualmente.'
         "
         [paginada]="true"
@@ -99,10 +100,14 @@ import { EstudianteGrupoItem } from '../../../../core/models/estudiante-grupo-it
   `
 })
 export class TeacherGrupoEstudiantesComponent implements OnDestroy {
+  /** TD-113: texto del catálogo para la búsqueda sin resultados. */
+  protected readonly sinCoincidencias = (): string => mensajeUi('UI_TEACHER_GRUPOS_012');
   /** CIERRE-W1A: filas de la página vigente que entrega el servidor; el componente no recorta ni filtra el padrón. */
   estudiantes = input<EstudianteGrupoItem[]>([]);
   /** Total de matrículas que cumplen la búsqueda según el servidor; sin él se usa la longitud de `estudiantes`. */
   totalEstudiantes = input<number | null>(null);
+  /** H-25: matrículas ACTIVAS del grupo según el servidor (lo que ocupa cupo); el padrón también lista a los retirados. */
+  matriculadosActivos = input<number | null>(null);
   pagina = input<number>(1);
   tamano = input<number>(15);
   busqueda = input<string>('');

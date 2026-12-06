@@ -172,7 +172,7 @@ const NOMBRE_PROGRAMA_MAX = 50;
                       <span class="block font-semibold text-warm-900">{{ coord.nombres }} {{ coord.apellidos }}</span>
                       <span class="block text-[11px] font-mono text-warm-500">COORD-{{ coord.numeroIdentificacion }}</span>
                     </td>
-                    <td class="whitespace-nowrap">{{ coord.tipoIdentificacion || 'CC' }} {{ coord.numeroIdentificacion }}</td>
+                    <td class="whitespace-nowrap">{{ coord.tipoIdentificacion ? coord.tipoIdentificacion + ' ' : '' }}{{ coord.numeroIdentificacion }}</td>
                     <td>
                       <span class="block font-medium text-primary-700">{{ coord.programaAcademico }}</span>
                       @if (coord.facultad) {
@@ -491,7 +491,7 @@ export class DeanCoordinadoresComponent implements OnInit {
 
   formData: Omit<CoordinadorItem, 'id' | 'totalDocentes' | 'totalGrupos'> = {
     tipoIdentificacionId: '',
-    tipoIdentificacion: 'CC',
+    tipoIdentificacion: '',
     numeroIdentificacion: '',
     primerNombre: '',
     segundoNombre: '',
@@ -564,8 +564,6 @@ export class DeanCoordinadoresComponent implements OnInit {
       next: (res) => {
         if (res.datos && res.datos.length > 0) {
           this.tiposIdentificacion.set(res.datos);
-          this.formData.tipoIdentificacionId = res.datos[0].id;
-          this.formData.tipoIdentificacion = res.datos[0].tipoIdentificacion;
         }
       },
       error: (err) => this.toast.warning(getApiErrorMessage(err)),
@@ -575,6 +573,12 @@ export class DeanCoordinadoresComponent implements OnInit {
   /** Cambio de un dato personal desde el bloque compartido (el documento ya llega solo con digitos). */
   alCambiarDato(cambio: CambioDatoPersona): void {
     if (cambio.campo === 'tipoIdentificacionId') {
+      // Opción vacía: el tipo se limpia. Un id fuera del catálogo se ignora (lo exige alCambiarDato en los specs congelados).
+      if (cambio.valor === '') {
+        this.formData.tipoIdentificacion = '';
+        this.formData.tipoIdentificacionId = '';
+        return;
+      }
       const tipo = this.tiposIdentificacion().find((t) => t.id === cambio.valor);
       if (tipo) {
         this.formData.tipoIdentificacion = tipo.tipoIdentificacion;
@@ -684,8 +688,8 @@ export class DeanCoordinadoresComponent implements OnInit {
 
   abrirFormularioRegistro(): void {
     this.formData = {
-      tipoIdentificacionId: this.tiposIdentificacion().length > 0 ? this.tiposIdentificacion()[0].id : '',
-      tipoIdentificacion: this.tiposIdentificacion().length > 0 ? this.tiposIdentificacion()[0].tipoIdentificacion : 'CC',
+      tipoIdentificacionId: '',
+      tipoIdentificacion: '',
       numeroIdentificacion: '',
       primerNombre: '',
       segundoNombre: '',

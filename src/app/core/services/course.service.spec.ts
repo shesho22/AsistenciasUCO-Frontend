@@ -117,6 +117,23 @@ describe('CourseService', () => {
     expect(courses[0].enrolledStudentsCount).toBe(7);
   });
 
+  it('E2E H-32: «Mis Grupos» trae el período de cada grupo para distinguir grupos del mismo nombre de períodos distintos', () => {
+    const { courses } = loadCourses([
+      asignacion({ idGrupo: 'g-2026-2', idPeriodoAcademico: 'per-2', nombrePeriodoAcademico: '2026-2' }),
+      asignacion({ idGrupo: 'g-2026-1', idPeriodoAcademico: 'per-1', nombrePeriodoAcademico: '2026-1' }),
+      asignacion({ idGrupo: 'g-sin-periodo' }),
+    ], []);
+
+    expect(courses.map((c) => c.nombrePeriodoAcademico)).toEqual(['2026-2', '2026-1', null]);
+    expect(courses.map((c) => c.idPeriodoAcademico)).toEqual(['per-2', 'per-1', null]);
+  });
+
+  it('H-56: nombreDocente de la asignación llena docenteName; si viene null o falta, queda sin definir', () => {
+    const { courses } = loadCourses([asignacion({ nombreDocente: 'Ana Pérez' })], []);
+    expect(courses[0].docenteName).toBe('Ana Pérez');
+    expect(loadCourses([asignacion({ nombreDocente: null })], []).courses[0].docenteName).toBeUndefined();
+  });
+
   it('HU058: conserva el tipo de programa (nivel formativo) de la asignación', () => {
     const { courses } = loadCourses([asignacion({ idTipoPrograma: 'TP-PRE', nombreTipoPrograma: 'pregrado' })], []);
 
@@ -358,21 +375,6 @@ describe('CourseService', () => {
     ...over,
   });
 
-  it('getDeanCourses lee GET /decano/grupos y nunca los endpoints del docente', () => {
-    let courses: Course[] = [];
-    service.getDeanCourses().subscribe((res) => (courses = res.datos));
-
-    const req = http.expectOne(porUrl(`${environment.apiUrl}/decano/grupos`));
-    expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('tamano')).toBe('100');
-    req.flush(paginaApi([grupoFacultadApi(), grupoFacultadApi({ idGrupo: 'g2', codigo: 'SIS-102', programas: ['Sistemas', 'Software'] })]));
-
-    expect(courses).toHaveSize(2);
-    expect(courses[1].programas).toEqual(['Sistemas', 'Software']);
-    http.expectNone(`${environment.apiUrl}/docente/asignaturas`);
-    http.expectNone(`${environment.apiUrl}/docente/horarios`);
-  });
-
   describe('getDeanCoursesPage (listado paginado en el servidor)', () => {
     const URL_GRUPOS = `${environment.apiUrl}/decano/grupos`;
 
@@ -444,7 +446,29 @@ describe('CourseService', () => {
     const req = http.expectOne(porUrl(`${environment.apiUrl}/coordinador/grupos`));
     expect(req.request.params.has('busqueda')).toBeFalse();
     expect(req.request.params.has('idPeriodo')).toBeFalse();
+    expect(req.request.params.has('codigoCaracter')).toBeFalse();
     req.flush(paginaApi([]));
+  });
+
+  it('E2E H-33: getCoordinatorCoursesPage envía el código del carácter para que el servidor filtre los grupos', () => {
+    service.getCoordinatorCoursesPage({ codigoCaracter: 'OPT', pagina: 1, tamano: 12 }).subscribe();
+    const req = http.expectOne(porUrl(`${environment.apiUrl}/coordinador/grupos`));
+    expect(req.request.params.get('codigoCaracter')).toBe('OPT');
+    req.flush(paginaApi([]));
+  });
+
+  it('E2E H-32: el grupo del coordinador conserva el período que entrega el servidor (o nulo si no lo trae)', () => {
+    let courses: Course[] = [];
+    service.getCoordinatorCoursesPage({ pagina: 1, tamano: 10 }).subscribe((res) => (courses = res.elementos));
+    http.expectOne(porUrl(`${environment.apiUrl}/coordinador/grupos`)).flush(paginaApi([
+      grupoProgramaApi({ idPeriodoAcademico: 'per-2', nombrePeriodoAcademico: '2026-2' }),
+      grupoProgramaApi({ id: 'g2' }),
+    ]));
+
+    expect(courses[0].idPeriodoAcademico).toBe('per-2');
+    expect(courses[0].nombrePeriodoAcademico).toBe('2026-2');
+    expect(courses[1].idPeriodoAcademico).toBeNull();
+    expect(courses[1].nombrePeriodoAcademico).toBeNull();
   });
 
   it('getCoordinatorCoursesPage mapea cupo, docente, asignatura y código del grupo; los datos ausentes quedan sin definir', () => {
@@ -498,7 +522,7 @@ describe('CourseService', () => {
 
   it('el mapeo del grupo conserva solo lo que entrega el contrato', () => {
     let courses: Course[] = [];
-    service.getDeanCourses().subscribe((res) => (courses = res.datos));
+    service.getDeanCoursesPage({ pagina: 1, tamano: 10 }).subscribe((res) => (courses = res.elementos));
     http.expectOne(porUrl(`${environment.apiUrl}/decano/grupos`)).flush(paginaApi([grupoFacultadApi()]));
 
     expect(courses[0]).toEqual(jasmine.objectContaining({
@@ -526,19 +550,18 @@ describe('CourseService', () => {
     expect(courses.map((c) => c.colorCategory)).toEqual(['emerald', 'amber', 'blue', 'purple', 'emerald']);
   });
 
-  it('una respuesta sin datos produce una lista vacía exitosa', () => {
-    let resultado: { exitoso: boolean; total?: number; datos: Course[] } | null = null;
-    service.getDeanCourses().subscribe((res) => (resultado = res));
+  it('una respuesta sin datos produce una página vacía con total 0', () => {
+    let resultado: { elementos: Course[]; totalElementos: number } | null = null;
+    service.getDeanCoursesPage({ pagina: 1, tamano: 10 }).subscribe((res) => (resultado = res));
     http.expectOne(porUrl(`${environment.apiUrl}/decano/grupos`)).flush(paginaApi([]));
 
-    expect(resultado!.exitoso).toBeTrue();
-    expect(resultado!.datos).toEqual([]);
-    expect(resultado!.total).toBe(0);
+    expect(resultado!.elementos).toEqual([]);
+    expect(resultado!.totalElementos).toBe(0);
   });
 
   it('un 403 del backend se propaga sin reintentar con otro endpoint', () => {
     let status = 0;
-    service.getDeanCourses().subscribe({ error: (err) => (status = err.status) });
+    service.getDeanCoursesPage({ pagina: 1, tamano: 10 }).subscribe({ error: (err) => (status = err.status) });
     http.expectOne(porUrl(`${environment.apiUrl}/decano/grupos`)).flush({ message: 'No autorizado' }, { status: 403, statusText: 'Forbidden' });
 
     expect(status).toBe(403);

@@ -5,6 +5,7 @@ import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, W
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { ConsultasTransversalesService } from '../../../core/services/consultas-transversales.service';
 import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
 import { nivelDesdeCodigo } from '../../../core/utils/nivel-asistencia';
@@ -93,7 +94,7 @@ const NUMERO_ES = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
                   <th scope="col" class="py-2 pr-3 text-right">Activos</th>
                   <th scope="col" class="py-2 pr-3 text-right" title="Sesiones ya vencidas con asistencia registrada; las programadas a futuro no cuentan.">Sesiones ejecutadas</th>
                   <th scope="col" class="py-2 pr-3 text-right">% Asistencia</th>
-                  <th scope="col" class="py-2 pr-3 text-right">% Inasistencia</th>
+                  <th scope="col" class="py-2 pr-3 text-right">% Inasistencia <span class="block text-[10px] font-normal text-warm-500" data-testid="nota-horas-dictadas">{{ notaHorasDictadas() }}</span></th>
                   <th scope="col" class="py-2 pr-3 text-right" title="Horas con excusa aprobada o en trámite sobre las horas dictadas.">% Excusa</th>
                   <th scope="col" class="py-2 pr-3 text-right" title="Horas ya dictadas sin ningún registro de asistencia.">% Sin registro</th>
                   @if (hayPorDictar()) {
@@ -101,7 +102,7 @@ const NUMERO_ES = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
                   }
                   <th scope="col" class="py-2 pr-3">Distribución</th>
                   <th scope="col" class="py-2 pr-3 text-right">En riesgo</th>
-                  <th scope="col" class="py-2 text-right">Pérdida</th>
+                  <th scope="col" class="py-2 text-right" title="Matrículas del grupo en pérdida. Un estudiante que pierde dos grupos cuenta en cada uno; por eso este total puede superar el de estudiantes en pérdida de los indicadores.">Matrículas en pérdida</th>
                 </tr>
               </thead>
               <tbody>
@@ -149,7 +150,7 @@ const NUMERO_ES = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
                       </div>
                     </td>
                     <td class="py-2 pr-3 text-right" data-label="En riesgo" [class]="g.estudiantesRiesgo > 0 ? 'text-warning-700 font-semibold' : 'text-warm-700'">{{ g.estudiantesRiesgo }}</td>
-                    <td class="py-2 text-right" data-label="Pérdida" [class]="g.estudiantesPerdida > 0 ? 'text-danger-700 font-semibold' : 'text-warm-700'">{{ g.estudiantesPerdida }}</td>
+                    <td class="py-2 text-right" data-label="Matrículas en pérdida" [class]="g.estudiantesPerdida > 0 ? 'text-danger-700 font-semibold' : 'text-warm-700'">{{ g.estudiantesPerdida }}</td>
                   </tr>
                   @if (expandido() === clave(g)) {
                     <tr [id]="'sesiones-grupo-' + clave(g)" [attr.data-testid]="'sesiones-' + g.idGrupo" class="bg-warm-50/60">
@@ -198,6 +199,8 @@ const NUMERO_ES = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
   `
 })
 export class ConsolidadoAsistenciaComponent implements OnInit {
+  /** TD-076: aclara que el porcentaje se calcula sobre las horas dictadas del grupo (texto del catálogo). */
+  protected readonly notaHorasDictadas = (): string => mensajeUi('UI_COORDINATOR_CONSOLIDADO_001');
   /** CULM-001: dentro de una pestaña, el título lo pone el cascarón. */
   readonly embebido = input(false);
   private readonly service = inject(ConsultasTransversalesService);

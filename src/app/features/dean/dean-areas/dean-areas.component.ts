@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, i
 import { FormsModule } from '@angular/forms';
 import { AdminManagementService } from '../../../core/services/admin-management.service';
 import { BadgeComponent } from '../../../shared/components/badge/badge.component';
+import { TEXTO_CARGANDO } from '../../../core/utils/cifra-indicador';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import {
   TablaDatosComponent,
@@ -28,7 +29,7 @@ import {
       >
         <div cabecera-acciones class="flex items-center gap-2.5">
           <span class="px-3.5 py-2 rounded-xl bg-warm-100 text-xs font-bold text-warm-800 border border-warm-200">
-            {{ areasTotal() }} Áreas
+            {{ cargandoAreas() ? areasTotal() : areasTotal() + ' Áreas' }}
           </span>
         </div>
       </app-page-header>
@@ -72,7 +73,11 @@ import {
       <!-- Áreas de Conocimiento -->
       <div>
         <h2 class="font-serif font-bold text-lg text-warm-900 mb-3">Áreas Temáticas y de Conocimiento</h2>
-        @if (errorAreas()) {
+        @if (cargandoAreas()) {
+          <div class="bg-white rounded-2xl border border-warm-200 p-8 text-center shadow-warm-sm" role="status" data-testid="areas-cargando">
+            <p class="text-sm text-warm-500">Cargando áreas de conocimiento…</p>
+          </div>
+        } @else if (errorAreas()) {
           <div class="bg-white rounded-2xl border border-danger-200 p-8 text-center shadow-warm-sm" role="alert">
             <p class="text-sm text-danger-700">No fue posible cargar las áreas de conocimiento.</p>
           </div>
@@ -126,7 +131,12 @@ export class DeanAreasComponent implements OnInit {
 
   /** Un error HTTP (403/500) no es «0 registros»: se conserva aparte para mostrar «—» y un aviso. */
   errorAreas = signal(false);
-  areasTotal = computed(() => (this.errorAreas() ? '—' : String(this.areas().length)));
+  /** H-76: mientras la consulta no responde no se muestra un «0» inventado. */
+  cargandoAreas = signal(true);
+  areasTotal = computed(() => {
+    if (this.cargandoAreas()) return TEXTO_CARGANDO;
+    return this.errorAreas() ? '—' : String(this.areas().length);
+  });
 
   filtroTexto = signal('');
 
@@ -150,7 +160,13 @@ export class DeanAreasComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.adminService.cargarAreas().subscribe({ error: () => this.errorAreas.set(true) });
+    this.adminService.cargarAreas().subscribe({
+      next: () => this.cargandoAreas.set(false),
+      error: () => {
+        this.errorAreas.set(true);
+        this.cargandoAreas.set(false);
+      },
+    });
   }
 
 }
