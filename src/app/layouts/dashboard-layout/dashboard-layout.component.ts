@@ -7,6 +7,7 @@ import { UserRole, effectiveRoles, sinEntidadAsignada } from '../../core/models/
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
 import { ToastComponent, ToastService } from '../../shared/components/toast/toast.component';
+import { AvisosTiempoRealComponent } from '../../core/realtime/avisos-tiempo-real.component';
 import { IconComponent, IconName } from '../../shared/components/icon/icon.component';
 import { AlertaInasistenciaService } from '../../core/services/alerta-inasistencia.service';
 import { FaltaReclamableService } from '../../core/services/falta-reclamable.service';
@@ -32,7 +33,7 @@ interface NavItem {
     selector: 'app-dashboard-layout',
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '(document:keydown.escape)': 'cerrarMenuConEscape()' },
-    imports: [RouterOutlet, RouterLink, RouterLinkActive, AvatarComponent, BadgeComponent, ToastComponent, IconComponent],
+    imports: [RouterOutlet, RouterLink, RouterLinkActive, AvatarComponent, BadgeComponent, ToastComponent, AvisosTiempoRealComponent, IconComponent],
     template: `
     <app-toast
       [visible]="toastState().visible"
@@ -43,6 +44,7 @@ interface NavItem {
       [secuencia]="toastState().secuencia"
       (dismissed)="toastService.dismiss()"
     ></app-toast>
+    <app-avisos-tiempo-real />
     @if (cerrandoSesion()) {
       <div
         data-testid="overlay-cerrando-sesion"
