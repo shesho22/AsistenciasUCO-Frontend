@@ -702,6 +702,35 @@ describe('AuthService', () => {
       expect(await service.refreshAccessToken('cualquiera')).toBeFalse();
     });
 
+    it('H-72: con la renovación silenciosa en curso y el token vencido lo informa; vigente o sin renovación, no', async () => {
+      const ahora = Math.floor(Date.now() / 1000);
+      service.token.set(makeJwt(basePayload({ exp: ahora - 5 })));
+      expect(service.tokenVencidoConRenovacionEnCurso()).toBeFalse(); // vencido, pero aún sin renovación
+
+      expect(await service.getValidAccessToken(30)).toBeNull();
+      expect(service.tokenVencidoConRenovacionEnCurso()).toBeTrue(); // la bandera se arma antes del cálculo del PKCE
+
+      service.token.set(makeJwt(basePayload({ exp: ahora + 5 })));
+      expect(service.tokenVencidoConRenovacionEnCurso()).toBeFalse(); // por expirar, pero todavía válido
+
+      service.token.set(null);
+      expect(service.tokenVencidoConRenovacionEnCurso()).toBeFalse();
+      await waitUntil(() => navigatorSpy.assign.calls.count() === 1);
+    });
+
+    it('H-72: si la redirección silenciosa falla, la renovación puede reintentarse', async () => {
+      const ahora = Math.floor(Date.now() / 1000);
+      service.token.set(makeJwt(basePayload({ exp: ahora - 5 })));
+      navigatorSpy.assign.and.throwError('navegación bloqueada');
+
+      expect(await service.getValidAccessToken(30)).toBeNull();
+      await waitUntil(() => !service.tokenVencidoConRenovacionEnCurso());
+
+      navigatorSpy.assign.and.stub();
+      expect(await service.getValidAccessToken(30)).toBeNull();
+      await waitUntil(() => navigatorSpy.assign.calls.count() === 2);
+    });
+
     it('login interactivo: delega en el BFF del PDP con return_to a la SPA y limpia PKCE abandonado', () => {
       pendingLogin();
       service.startBaselineLogin('/app/docente/grupos');

@@ -64,8 +64,8 @@ describe('AttendanceControlComponent public workflows', () => {
     localStorage.setItem('USE_MOCKS', 'false');
     courseService = jasmine.createSpyObj('CourseService', ['getCurrentTeacherCourses']);
     sessionService = jasmine.createSpyObj('SessionService', ['getSessionsByGroup', 'createSession']);
-    groupService = jasmine.createSpyObj('GroupService', ['getStudentsByGroup']);
-    studentService = jasmine.createSpyObj('StudentService', ['enrollStudentInGroup']);
+    groupService = jasmine.createSpyObj('GroupService', ['descargarPlanillaExcel']);
+    studentService = jasmine.createSpyObj('StudentService', ['enrollStudentInGroup', 'getStudentsByGroup']);
     attendanceService = jasmine.createSpyObj('AttendanceService', [
       'getAttendancesByGroup',
       'saveBatchAttendance',
@@ -84,7 +84,7 @@ describe('AttendanceControlComponent public workflows', () => {
     sessionService.getSessionsByGroup.and.returnValue(
       of<never>({ exitoso: true, datos: [session], total: 1 } as never)
     );
-    groupService.getStudentsByGroup.and.returnValue(of({
+    studentService.getStudentsByGroup.and.returnValue(of({
       exitoso: true,
       datos: [{
         id: 'enrollment-1',
@@ -423,7 +423,7 @@ describe('AttendanceControlComponent public workflows', () => {
   });
 
   it('muestra error visible si falla la fuente HTTP de estudiantes', () => {
-    groupService.getStudentsByGroup.and.returnValue(
+    studentService.getStudentsByGroup.and.returnValue(
       throwError(() => new Error('sin conexión'))
     );
     const component = createComponent();

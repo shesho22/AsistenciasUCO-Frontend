@@ -1,12 +1,13 @@
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { ObservedValueOf } from 'rxjs';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { TeacherMatrizAsistenciaService } from '../../../core/services/teacher-matriz-asistencia.service';
 import { TomaAsistenciaService } from '../../../core/services/toma-asistencia.service';
 import { AsistenciaQrService } from '../../../core/services/asistencia-qr.service';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { apiHttpError } from '../../../core/testing/api-error.fixture';
-import { AttendanceControlComponent, MENSAJE_MATRICULA_DUPLICADA_DOCENTE } from './attendance-control.component';
+import * as moduloAttendanceControl from './attendance-control.component';
+import { AttendanceControlComponent } from './attendance-control.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CourseService } from '../../../core/services/course.service';
 import { SessionService } from '../../../core/services/session.service';
@@ -18,6 +19,8 @@ import { AttendanceService } from '../../../core/services/attendance.service';
 import { CatalogService } from '../../../core/services/catalog.service';
 import { AttendanceClaimService } from '../../../core/services/attendance-claim.service';
 import { AttendanceRealtimeSyncService } from './attendance-realtime-sync.service';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { RealtimeEvent } from '../../../core/realtime/model/realtime-event.model';
 import { EstudianteGrupoApiDto } from '../../../core/api/models/estudiante-grupo-api-dto.model';
 import { AsistenciaConsultadaApiDto } from '../../../core/api/models/asistencia-consultada-api-dto.model';
 import { RealtimeConnectionState } from '../../../core/realtime/model/realtime-connection-state.model';
@@ -39,6 +42,7 @@ describe('AttendanceControlComponent contract corrections', () => {
   let catalogService: jasmine.SpyObj<CatalogService>;
   let attendanceClaimService: jasmine.SpyObj<AttendanceClaimService>;
   let realtimeAlerts$: Subject<RealtimeConnectionState>;
+  let eventosUsuario$: Subject<RealtimeEvent>;
   let realtimeSync: jasmine.SpyObj<AttendanceRealtimeSyncService> & {
     connectionAlerts: jasmine.Spy<() => Observable<RealtimeConnectionState>>;
   };
@@ -87,7 +91,6 @@ describe('AttendanceControlComponent contract corrections', () => {
       'createSession',
     ]);
     groupService = jasmine.createSpyObj<GroupService>('GroupService', [
-      'getStudentsByGroup',
       'getAllGroups',
       'descargarPlanillaExcel',
     ]);
@@ -99,6 +102,7 @@ describe('AttendanceControlComponent contract corrections', () => {
     );
     studentService = jasmine.createSpyObj<StudentService>('StudentService', [
       'enrollStudentInGroup',
+      'getStudentsByGroup',
     ]);
     attendanceService = jasmine.createSpyObj<AttendanceService>(
       'AttendanceService',
@@ -115,6 +119,7 @@ describe('AttendanceControlComponent contract corrections', () => {
       of({ exitoso: true, datos: [] })
     );    attendanceClaimService.getReclamosDocentePorGrupo.and.returnValue(of({ exitoso: true, datos: [], total: 0 }));
     realtimeAlerts$ = new Subject<RealtimeConnectionState>();
+    eventosUsuario$ = new Subject<RealtimeEvent>();
     realtimeSync = jasmine.createSpyObj<AttendanceRealtimeSyncService>(
       'AttendanceRealtimeSyncService',
       ['watch', 'watchCancelaciones', 'watchTomas', 'connectGroup', 'disconnect', 'connectionAlerts'] as never
@@ -182,6 +187,7 @@ describe('AttendanceControlComponent contract corrections', () => {
         { provide: CatalogService, useValue: catalogService },
         { provide: AttendanceClaimService, useValue: attendanceClaimService },
         { provide: AttendanceRealtimeSyncService, useValue: realtimeSync },
+        { provide: RealtimeService, useValue: { allEvents: () => eventosUsuario$.asObservable() } },
         {
           provide: StudentRegistrationConfigService,
           useValue: { getEmailDomain: () => of('@uco.edu.co') },
@@ -200,7 +206,7 @@ describe('AttendanceControlComponent contract corrections', () => {
     students: EstudianteGrupoApiDto[] = [activeStudent],
     attendances: AsistenciaConsultadaApiDto[] = []
   ): AttendanceControlComponent {
-    groupService.getStudentsByGroup.and.returnValue(
+    studentService.getStudentsByGroup.and.returnValue(
       of({ exitoso: true, datos: students, total: students.length })
     );
     attendanceService.getAttendancesByGroup.and.returnValue(
@@ -342,7 +348,8 @@ describe('AttendanceControlComponent contract corrections', () => {
     expect(component.studentFieldErrors()).toEqual({});
   });
 
-  it('el 409 ERR_MATRICULA_DUPLICADA indica matrícula activa', () => {
+  // DEUDA-001 P4a TD-CULM001-A-02: el texto del 409 lo entrega el backend; el frontend no guarda una copia local.
+  it('el 409 ERR_MATRICULA_DUPLICADA muestra el mensaje que entrega el backend', () => {
     const component = createComponent();
     component.selectedCourseId.set('grupo-1');
     studentService.enrollStudentInGroup.and.returnValue(
@@ -372,8 +379,12 @@ describe('AttendanceControlComponent contract corrections', () => {
     });
 
     expect(studentService.enrollStudentInGroup).toHaveBeenCalled();
-    expect(component.toastMessage()).toBe(MENSAJE_MATRICULA_DUPLICADA_DOCENTE);
+    expect(component.toastMessage()).toBe('Usted ya se encuentra registrado o matriculado en este grupo.');
     expect(component.toastMessage()).not.toContain('solicitud');
+  });
+
+  it('TD-CULM001-A-02: ya no existe la constante local MENSAJE_MATRICULA_DUPLICADA_DOCENTE', () => {
+    expect('MENSAJE_MATRICULA_DUPLICADA_DOCENTE' in moduloAttendanceControl).toBeFalse();
   });
 
   it('muestra feedback cuando falla la carga de sesiones', () => {
@@ -526,17 +537,49 @@ describe('AttendanceControlComponent contract corrections', () => {
     expect(component.studentFieldErrors()['correo']).toBeTruthy();
   });
 
-  it('descargarPlanillaExcel invoca servicio y muestra toast exitoso', () => {
+  it('descargarPlanillaExcel invoca servicio, nombra el archivo como reporte y muestra toast exitoso', () => {
     const component = createComponent([activeStudent], []);
     spyOn(window.URL, 'createObjectURL').and.returnValue('blob:http://localhost/test');
     spyOn(window.URL, 'revokeObjectURL');
+    let nombreArchivo = '';
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      nombreArchivo = this.download;
+    });
 
     component.descargarPlanillaExcel();
 
     expect(groupService.descargarPlanillaExcel).toHaveBeenCalledWith('group-1');
+    expect(nombreArchivo).toMatch(/^Reporte_Asistencia_.+\.xlsx$/);
     expect(component.showToast()).toBeTrue();
     expect(component.toastType()).toBe('success');
-    expect(component.toastMessage()).toContain('descargada');
+    expect(component.toastMessage()).toBe('Reporte de asistencia (Excel) descargado.');
+  });
+
+  it('descargarPlanillaExcel sin código de grupo nombra el archivo Reporte_Asistencia_Curso.xlsx', () => {
+    const component = createComponent([activeStudent], []);
+    component.courses.update((cursos) => cursos.map((c) => ({ ...c, code: '' })));
+    spyOn(window.URL, 'createObjectURL').and.returnValue('blob:http://localhost/test');
+    spyOn(window.URL, 'revokeObjectURL');
+    let nombreArchivo = '';
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      nombreArchivo = this.download;
+    });
+
+    component.descargarPlanillaExcel();
+
+    expect(nombreArchivo).toBe('Reporte_Asistencia_Curso.xlsx');
+  });
+
+  it('descargarPlanillaExcel con error presenta el mensaje del backend', () => {
+    const component = createComponent([activeStudent], []);
+    groupService.descargarPlanillaExcel.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { mensajeUsuario: 'El grupo no tiene sesiones.' } }))
+    );
+
+    component.descargarPlanillaExcel();
+
+    expect(component.toastType()).toBe('error');
+    expect(component.toastMessage()).toBe('El grupo no tiene sesiones.');
   });
 
   it('descargarPlanillaExcel marca la descarga en curso y la libera al terminar o fallar', () => {
@@ -588,7 +631,7 @@ describe('AttendanceControlComponent contract corrections', () => {
   it('F-DOC-S10: al seleccionar el grupo el padron y las asistencias se piden una sola vez', () => {
     createComponent([activeStudent], []);
 
-    expect(groupService.getStudentsByGroup).toHaveBeenCalledTimes(1);
+    expect(studentService.getStudentsByGroup).toHaveBeenCalledTimes(1);
     expect(attendanceService.getAttendancesByGroup).toHaveBeenCalledTimes(1);
   });
 
@@ -602,7 +645,7 @@ describe('AttendanceControlComponent contract corrections', () => {
 
     component.abrirInfoGrupo();
     expect(component.isGroupInfoModalOpen()).toBeTrue();
-    expect(groupService.getStudentsByGroup).toHaveBeenCalledWith('group-1');
+    expect(studentService.getStudentsByGroup).toHaveBeenCalledWith('group-1');
 
     component.abrirReclamosGrupo();
     expect(component.isGroupClaimsModalOpen()).toBeTrue();
@@ -648,8 +691,82 @@ describe('AttendanceControlComponent contract corrections', () => {
     });
   });
 
+  describe('H-11: "Proyectar QR" de la cabecera no cierra ni crea tomas sin avisar', () => {
+    const datosTomas = (tomasLista: unknown[]) =>
+      ({
+        idSesion: 'session-1', estado: 'EN_CURSO', cancelacion: null, ventana: { abierta: true }, horasSesion: 2, maximoTomas: 3, tomas: tomasLista,
+      }) as unknown as Parameters<AttendanceControlComponent['tomasSesion']['set']>[0];
+
+    function conTomas(tomasLista: unknown[]) {
+      const component = createComponent([activeStudent], []);
+      component.selectedSessionId.set('session-1');
+      component.tomasSesion.set(datosTomas(tomasLista));
+      const abrirQr = spyOn(TestBed.inject(AsistenciaQrService), 'abrirQr').and.returnValue(NEVER);
+      const abrirToma = spyOn(TestBed.inject(TomaAsistenciaService), 'abrirToma').and.returnValue(NEVER);
+      return { component, abrirQr, abrirToma };
+    }
+
+    it('con una toma QR abierta reutiliza su QR: no abre el selector ni crea otra toma', () => {
+      const { component, abrirQr, abrirToma } = conTomas([{ idToma: 't-1', numero: 1, estado: 'ABIERTA', modo: 'QR' }]);
+
+      component.proyectarDesdeCabecera();
+
+      expect(abrirQr).toHaveBeenCalledOnceWith('t-1');
+      expect(component.modoSelectorAbierto()).toBeFalse();
+      expect(component.confirmandoProyeccion()).toBeFalse();
+      expect(abrirToma).not.toHaveBeenCalled();
+    });
+
+    it('con otra toma abierta (no QR) pide confirmación antes de cerrarla y no abre nada todavía', () => {
+      const { component, abrirQr, abrirToma } = conTomas([{ idToma: 't-1', numero: 1, estado: 'ABIERTA', modo: 'MANUAL' }]);
+
+      component.proyectarDesdeCabecera();
+
+      expect(component.confirmandoProyeccion()).toBeTrue();
+      expect(component.modoSelectorAbierto()).toBeFalse();
+      expect(abrirQr).not.toHaveBeenCalled();
+      expect(abrirToma).not.toHaveBeenCalled();
+    });
+
+    it('al confirmar se ofrece el selector de modo; al cancelar no pasa nada', () => {
+      const { component, abrirToma } = conTomas([{ idToma: 't-1', numero: 1, estado: 'ABIERTA', modo: 'MANUAL' }]);
+
+      component.proyectarDesdeCabecera();
+      component.cancelarProyeccion();
+      expect(component.confirmandoProyeccion()).toBeFalse();
+      expect(component.modoSelectorAbierto()).toBeFalse();
+
+      component.proyectarDesdeCabecera();
+      component.confirmarProyeccion();
+      expect(component.confirmandoProyeccion()).toBeFalse();
+      expect(component.modoSelectorAbierto()).toBeTrue();
+      expect(abrirToma).not.toHaveBeenCalled();
+    });
+
+    it('sin toma abierta ofrece el selector de modo directamente (la sesión puede no tener tomas)', () => {
+      const { component } = conTomas([{ idToma: 't-1', numero: 1, estado: 'CERRADA', modo: 'QR' }]);
+
+      component.proyectarDesdeCabecera();
+
+      expect(component.modoSelectorAbierto()).toBeTrue();
+      expect(component.confirmandoProyeccion()).toBeFalse();
+    });
+
+    it('el botón de la cabecera usa ese flujo y muestra el diálogo con el número de la toma que se cerraría', () => {
+      const { component } = conTomas([{ idToma: 't-2', numero: 2, estado: 'ABIERTA', modo: 'MANUAL' }]);
+      fixture.detectChanges();
+
+      component.proyectarDesdeCabecera();
+      fixture.detectChanges();
+
+      const dialogo = fixture.nativeElement.querySelector('[data-testid="proyeccion-confirmar-dialogo"]') as HTMLElement | null;
+      expect(dialogo).not.toBeNull();
+      expect(dialogo!.textContent).toContain('toma 2');
+    });
+  });
+
   describe('Proyectar Auto-Registro (accion=proyectar-qr)', () => {
-    type ConAccion = { accionPendiente: 'PROYECTAR_QR' | null; atenderAccionPendiente(d: unknown): void };
+    type ConAccion ={ accionPendiente: 'PROYECTAR_QR' | null; atenderAccionPendiente(d: unknown): void };
     const tomas = (tomasLista: unknown[], abierta: boolean, cancelacion: unknown = null) => ({
       idSesion: 'session-1', estado: 'EN_CURSO', cancelacion, ventana: { abierta }, horasSesion: 2, maximoTomas: 3, tomas: tomasLista,
     });
@@ -720,22 +837,22 @@ describe('AttendanceControlComponent contract corrections', () => {
 
   it('HU176B: al matricularse un estudiante por QR refresca el listado solo si el listado del grupo está abierto', () => {
     const component = createComponent([activeStudent], []);
-    groupService.getStudentsByGroup.calls.reset();
+    studentService.getStudentsByGroup.calls.reset();
 
     // Listado cerrado: no hay nada que refrescar.
     component.onEstudianteMatriculado('group-1');
-    expect(groupService.getStudentsByGroup).not.toHaveBeenCalled();
+    expect(studentService.getStudentsByGroup).not.toHaveBeenCalled();
 
     component.abrirInfoGrupo();
-    groupService.getStudentsByGroup.calls.reset();
+    studentService.getStudentsByGroup.calls.reset();
 
     // Evento de otro grupo: se ignora.
     component.onEstudianteMatriculado('otro-grupo');
-    expect(groupService.getStudentsByGroup).not.toHaveBeenCalled();
+    expect(studentService.getStudentsByGroup).not.toHaveBeenCalled();
 
     // Evento del grupo con el listado abierto: vuelve a pedir el roster.
     component.onEstudianteMatriculado('group-1');
-    expect(groupService.getStudentsByGroup).toHaveBeenCalledOnceWith('group-1');
+    expect(studentService.getStudentsByGroup).toHaveBeenCalledOnceWith('group-1');
   });
 
   // CIERRE-W1A: el servidor filtra por grupo y pagina; el componente solo pide lo que muestra.
@@ -762,6 +879,40 @@ describe('AttendanceControlComponent contract corrections', () => {
       expect(component.pendingClaimsCount()).toBe(4);
       expect(component.estadoCargaReclamos()).toBe('LOADED');
     });
+
+    it('H-39: un reclamo radicado, retirado o resuelto recarga la lista y el contador «Justificaciones» del grupo abierto', fakeAsync(() => {
+      const component = createComponent([activeStudent], []);
+      let pendientes = 4;
+      attendanceClaimService.getReclamosDocentePorGrupo.and.callFake((_grupo, paginacion) =>
+        paginacion.estado === 'P'
+          ? of({ exitoso: true, datos: [claim('a-1')], total: pendientes })
+          : of({ exitoso: true, datos: [claim('a-1')], total: 12 })
+      );
+      component.selectedCourseId.set(GROUP_A);
+      component.abrirReclamosGrupo();
+      expect(component.pendingClaimsCount()).toBe(4);
+
+      for (const tipo of ['RECLAMO_ASISTENCIA_RADICADO', 'RECLAMO_ASISTENCIA_RETIRADO', 'RECLAMO_ASISTENCIA_RESUELTO']) {
+        pendientes -= 1;
+        attendanceClaimService.getReclamosDocentePorGrupo.calls.reset();
+        eventosUsuario$.next({ eventId: tipo, type: tipo, occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} });
+        tick(500);
+        expect(attendanceClaimService.getReclamosDocentePorGrupo).toHaveBeenCalledWith(GROUP_A, { pagina: 1, tamano: 1, estado: 'P' });
+        expect(component.pendingClaimsCount()).toBe(pendientes);
+      }
+    }));
+
+    it('H-39: sin grupo abierto o con otro tipo de evento no se consultan los reclamos', fakeAsync(() => {
+      const component = createComponent([activeStudent], []);
+      component.selectedCourseId.set('');
+      attendanceClaimService.getReclamosDocentePorGrupo.calls.reset();
+
+      eventosUsuario$.next({ eventId: 'x', type: 'SESION_CANCELADA', occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} });
+      eventosUsuario$.next({ eventId: 'y', type: 'RECLAMO_ASISTENCIA_RESUELTO', occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} });
+      tick(500);
+
+      expect(attendanceClaimService.getReclamosDocentePorGrupo).not.toHaveBeenCalled();
+    }));
 
     it('cambiar de página pide esa página al servidor', () => {
       const component = createComponent([activeStudent], []);

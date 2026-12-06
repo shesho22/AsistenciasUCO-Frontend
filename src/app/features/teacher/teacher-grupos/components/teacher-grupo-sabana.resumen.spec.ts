@@ -72,6 +72,16 @@ describe('TeacherGrupoSabanaComponent — resumen del backend (CULM-001 B.2, F-D
     expect(fila('st-1')!.querySelector('[data-testid="semaforo-asistencia"]')!.textContent).toContain('En riesgo');
   });
 
+  it('H-16: con horasPeriodo la celda rotula las horas de falta sobre las programadas del periodo (la base del porcentaje)', () => {
+    crear(of({ exitoso: true, elementos: [resumen('st-1', { horasFalta: 12, horasDictadas: 66, horasPeriodo: 74, porcentajeInasistencia: 16.22 })],
+      numeroPagina: 1, tamanoPagina: 50, totalElementos: 1, totalPaginas: 1 }));
+    const celda = fila('st-1')!.textContent!.replace(/\s+/g, ' ');
+    expect(celda).toContain('12 h / 74 h');
+    expect(celda).not.toContain('12 h / 66 h');
+    expect(celda).toContain('16.22%');
+    expect(fila('st-1')!.querySelector('[data-testid="sabana-horas"]')!.getAttribute('title')).toContain('programadas');
+  });
+
   it('B2-F-23 un estudiante sin fila en el resumen muestra "—" y no un cero inventado', () => {
     crear();
     const texto = fila('st-2')!.textContent!.replace(/\s+/g, ' ');

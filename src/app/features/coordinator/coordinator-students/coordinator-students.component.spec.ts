@@ -37,13 +37,10 @@ describe('CoordinatorStudentsComponent', () => {
   beforeEach(() => {
     coordinatorService = jasmine.createSpyObj<CoordinatorManagementService>(
       'CoordinatorManagementService',
-      ['getEstudiantesDirectorio', 'getEstudiantesDirectorioPagina', 'getEstudiantesPorGrupo', 'getTotalEstudiantesPorEstado', 'actualizarSemestreEstudiante']
+      ['getEstudiantesDirectorioPagina', 'getEstudiantesPorGrupo', 'getTotalEstudiantesPorEstado', 'actualizarSemestreEstudiante']
     );
     courseService = jasmine.createSpyObj<CourseService>('CourseService', ['getTeacherCourses']);
 
-    coordinatorService.getEstudiantesDirectorio.and.returnValue(
-      of<never>({ exitoso: true, datos: [] } as never)
-    );
     coordinatorService.getEstudiantesDirectorioPagina.and.returnValue(
       of({ items: [], totalItems: 0, totalPages: 0, page: 0, size: 6 })
     );

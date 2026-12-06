@@ -41,7 +41,7 @@ describe('TeacherGrupoHubComponent', () => {
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: RealtimeService, useValue: { startForGroup: () => undefined, stop: () => undefined, events: () => NEVER, connectionState$: NEVER } },
+        { provide: RealtimeService, useValue: { startForGroup: () => undefined, stop: () => undefined, events: () => NEVER, allEvents: () => NEVER, connectionState$: NEVER } },
         // La planilla del hub pide su pagina al servidor: aqui no llega nada (estas pruebas no la verifican).
         { provide: TeacherMatrizAsistenciaService, useValue: { consultarMatriz: () => NEVER, consultarResumenSesiones: () => NEVER } },
       ],
@@ -110,6 +110,22 @@ describe('TeacherGrupoHubComponent', () => {
     (fixture.nativeElement.querySelector('button[data-accion="retirar"]') as HTMLButtonElement).click();
 
     expect(retirar).toHaveBeenCalledWith(jasmine.objectContaining({ idEstudiante: 'est-1' }));
+  });
+
+  it('H-25: la pestaña Matrícula, el encabezado y los cupos usan los activos del servidor aunque el padrón liste retirados', () => {
+    fixture.componentRef.setInput('selectedCourse', course);
+    fixture.componentRef.setInput('padronPagina', [{ idEstudiante: 'est-1', nombreCompleto: 'Ana Gómez', codigoEstado: 'A' }]);
+    fixture.componentRef.setInput('totalEstudiantes', 4);
+    fixture.componentRef.setInput('resumenSesiones', resumenSesiones({ estudiantesActivos: 3 }));
+    fixture.componentInstance.subPestanaHub.set('ESTUDIANTES');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="hub-tab-estudiantes"]')?.textContent?.replace(/\s+/g, ' ')).toContain('Matrícula 3');
+    expect(el.textContent).toContain('3 alumnos matriculados');
+    const padron = fixture.debugElement.query(By.directive(TeacherGrupoEstudiantesComponent)).componentInstance as TeacherGrupoEstudiantesComponent;
+    expect(padron.matriculadosActivos()).toBe(3);
+    expect(padron.totalEstudiantes()).toBe(4);
   });
 
   it('CIERRE-W1A la pestaña Matrícula muestra la página y el total del servidor y reenvía página, tamaño y búsqueda', () => {

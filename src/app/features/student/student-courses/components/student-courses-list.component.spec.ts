@@ -21,10 +21,34 @@ describe('StudentCoursesListComponent — indicadores por horas (CULM-001 B.2)',
   }
   const texto = (f: { nativeElement: HTMLElement }) => f.nativeElement.textContent!.replace(/\s+/g, ' ');
 
+  it('H-18 una matrícula no activa muestra el nombre del estado del backend, sin acciones, y la activa conserva «Ver Detalle»', () => {
+    const f = render([
+      crearMateria({ nombre: 'Activa', claveGrupo: 'a:1', esMatriculaActiva: true, nombreEstadoMatricula: 'Activa' }),
+      crearMateria({ nombre: 'Sin dato', claveGrupo: 'b:1' }),
+      crearMateria({ nombre: 'Cancelada', claveGrupo: 'c:1', esMatriculaActiva: false, codigoEstadoMatricula: 'CI', nombreEstadoMatricula: 'Cancelada por inasistencia' }),
+      crearMateria({ nombre: 'Retirada', claveGrupo: 'd:1', esMatriculaActiva: false }),
+    ]);
+    const filas = Array.from((f.nativeElement as HTMLElement).querySelectorAll('[data-testid="materia-fila"]'));
+    expect(filas.length).toBe(4);
+    expect(filas[0].textContent).toContain('Ver Detalle');
+    expect(filas[0].querySelector('[data-testid="materia-estado-matricula"]')).toBeNull();
+    expect(filas[1].textContent).toContain('Ver Detalle');
+    expect(filas[2].textContent).not.toContain('Ver Detalle');
+    expect(filas[2].querySelector('[data-testid="materia-estado-matricula"]')?.textContent).toContain('Cancelada por inasistencia');
+    expect(filas[2].querySelector('[data-testid="materia-solo-lectura"]')).not.toBeNull();
+    expect(filas[3].querySelector('[data-testid="materia-estado-matricula"]')?.textContent).toContain('Sin matrícula activa');
+  });
+
   it('B2-F-16 muestra el % de inasistencia por horas y las horas de falta sobre las dictadas', () => {
     const t = texto(render());
     expect(t).toContain('15% de inasistencia');
     expect(t).toContain('3 h de falta de 20 h dictadas');
+  });
+
+  it('H-16: con horas programadas, la etiqueta usa la misma base que el porcentaje (programadas) y no las dictadas', () => {
+    const t = texto(render([crearMateria({ indicadores: indicadores({ horasFalta: 2, horasDictadas: 62 }), horasProgramadas: 70 })]));
+    expect(t).toContain('2 h de falta de 70 h programadas');
+    expect(t).not.toContain('de falta de 62 h dictadas');
   });
 
   it('B2-F-16 el semaforo sale de codigoPermanencia y de los umbrales del backend', () => {

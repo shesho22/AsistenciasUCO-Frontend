@@ -24,8 +24,23 @@ describe('AttendanceControlTableComponent', () => {
   });
 
   it('presenta el estado local sin registrar sin convertirlo en ausencia', () => {
-    expect(fixture.nativeElement.textContent).toContain('Sin registrar');
+    // H-44: el rótulo es el de la toma ("Sin registro"), no "Sin registrar".
+    expect(fixture.nativeElement.textContent).toContain('Sin registro');
     expect(component.filteredStudents()[0].status).toBeNull();
+  });
+
+  it('H-44: usa el mismo vocabulario que la toma (Presente, Falta, Excusa) en filtros, escritorio y móvil', () => {
+    const texto = (fixture.nativeElement as HTMLElement).textContent || '';
+    const filtros = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('section button')
+    ).map((b) => (b.textContent || '').trim());
+    expect(filtros).toEqual(['Todos (3)', 'Presente', 'Falta', 'Excusa']);
+    expect(texto).toContain('Presente');
+    expect(texto).toContain('Falta');
+    expect(texto).not.toContain('Asistencia Normal');
+    expect(texto).not.toContain('Sin Justa Causa');
+    expect(texto).not.toContain('Ausente');
+    expect(texto).not.toContain('Sin registrar');
   });
 
   it('la tabla de escritorio va en un marco con desplazamiento propio para que el encabezado quede fijo', () => {
@@ -132,7 +147,7 @@ describe('AttendanceControlTableComponent', () => {
     ).filter(
       (b) =>
         !b.closest('section') &&
-        /Asistencia Normal|Sin Justa Causa|Excusa|Guardar Asistencia/.test(b.textContent || '')
+        /Presente|Falta|Excusa|Guardar Asistencia/.test(b.textContent || '')
     );
 
   it('no existe el input sintético isSessionConcluded ni textos de sesión cerrada/consolidada', () => {

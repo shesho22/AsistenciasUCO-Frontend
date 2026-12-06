@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 import {
   AdminEmailManagementComponent,
@@ -182,6 +182,22 @@ describe('AdminEmailManagementComponent', () => {
     expect(component.selectedTipo()).toBe('VERIFICACION_CORREO');
   });
 
+  it('H-76: mientras las plantillas no llegan no muestra "(0)" ni "0 tipos"; al llegar muestra el total', () => {
+    const respuesta = new Subject<typeof mockPlantillas>();
+    notificationServiceSpy.listarPlantillas.and.returnValue(respuesta);
+    const nuevo = TestBed.createComponent(AdminEmailManagementComponent);
+    nuevo.detectChanges();
+    const el = nuevo.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('(0)');
+    expect(el.textContent).not.toContain('0 tipos');
+    expect(el.querySelector('[data-testid="plantillas-total"]')?.textContent).toContain('Cargando…');
+
+    respuesta.next(mockPlantillas);
+    nuevo.detectChanges();
+    expect(el.textContent).toContain('Plantillas y Mensajes Automáticos (2)');
+    expect(el.querySelector('[data-testid="plantillas-total"]')?.textContent).toContain('2 tipos');
+  });
+
   describe('Tab 1: Gestión de Plantillas', () => {
     it('selecciona una plantilla y actualiza asunto y cuerpo editado', () => {
       const retiroTpl = mockPlantillas[1];
@@ -267,6 +283,41 @@ describe('AdminEmailManagementComponent', () => {
       expect(notificationServiceSpy.guardarVersionPlantilla).toHaveBeenCalled();
       expect(notificationServiceSpy.activarVersionPlantilla).toHaveBeenCalledWith('VERIFICACION_CORREO', 2, 'es');
       expect(toastServiceSpy.success).toHaveBeenCalledWith('Versión v2 guardada y activada con éxito.');
+    });
+
+    it('H-69: tras activar una versión anterior el editor muestra el texto activo que devuelve el servicio', () => {
+      component.seleccionarPlantilla(mockPlantillas[0]);
+      component.asuntoEditado.set('texto de la versión cargada');
+      component.cuerpoEditado.set('cuerpo de la versión cargada');
+      const activada = { ...mockPlantillas[0], asuntoActivo: 'Asunto v1 restaurado', cuerpoActivo: 'Cuerpo v1 restaurado' };
+      notificationServiceSpy.activarVersionPlantilla.and.returnValue(of({ exitoso: true }));
+      notificationServiceSpy.listarPlantillas.and.returnValue(of([activada, mockPlantillas[1]]));
+
+      component.activarVersionExistente(mockPlantillas[0].tipo, 1);
+
+      expect(component.asuntoEditado()).toBe('Asunto v1 restaurado');
+      expect(component.cuerpoEditado()).toBe('Cuerpo v1 restaurado');
+    });
+
+    it('H-69: activar una versión de otra plantilla no pisa el texto que se está editando', () => {
+      component.seleccionarPlantilla(mockPlantillas[0]);
+      component.asuntoEditado.set('borrador propio');
+      notificationServiceSpy.activarVersionPlantilla.and.returnValue(of({ exitoso: true }));
+
+      component.activarVersionExistente(mockPlantillas[1].tipo, 1);
+
+      expect(component.asuntoEditado()).toBe('borrador propio');
+    });
+
+    it('H-69: si la plantilla seleccionada ya no viene en la lista, el editor no cambia', () => {
+      component.seleccionarPlantilla(mockPlantillas[0]);
+      component.asuntoEditado.set('borrador propio');
+      notificationServiceSpy.activarVersionPlantilla.and.returnValue(of({ exitoso: true }));
+      notificationServiceSpy.listarPlantillas.and.returnValue(of([mockPlantillas[1]]));
+
+      component.activarVersionExistente(mockPlantillas[0].tipo, 1);
+
+      expect(component.asuntoEditado()).toBe('borrador propio');
     });
 
     it('activarVersionExistente activa una versión histórica', () => {

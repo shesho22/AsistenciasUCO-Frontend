@@ -167,4 +167,71 @@ describe('DeanProgramasGestionComponent', () => {
     http.expectOne((r) => r.url === `${api}/decano/programas`).flush({ message: 'Sin ámbito de decano.' }, { status: 403, statusText: 'Forbidden' });
     expect(toast.error).toHaveBeenCalled();
   });
+
+  describe('H-63: facultad sin coordinadores libres', () => {
+    const personaCombinada = {
+      tipoIdentificacionId: 'ti-1', numeroIdentificacion: '1017000001', primerNombre: 'Paula', segundoNombre: '',
+      primerApellido: 'Zuluaga', segundoApellido: '', correo: 'paula.nueva@uco.edu.co', idPrograma: null,
+      programaNuevo: { nombre: 'Enfermería', idTipoPrograma: 't-1' },
+    };
+
+    function abrirSinCoordinadores(): void {
+      component.coordinadores.set([]);
+      component.abrirCrear();
+      http.expectOne(`${api}/tipos-identificacion`).flush([{ id: 'ti-1', tipoIdentificacion: 'CC', nombre: 'Cédula' }]);
+      http.expectOne(`${api}/configuracion/registro-estudiante`).flush({ exitoso: true, datos: { dominioCorreo: '@uco.edu.co' } });
+    }
+
+    it('con coordinadores libres no carga catálogos de persona al abrir el alta', () => {
+      component.abrirCrear();
+      http.expectNone(`${api}/tipos-identificacion`);
+      expect(component.formularioAbierto()).toBeTrue();
+    });
+
+    it('sin coordinadores libres carga tipos de documento y dominio una sola vez', () => {
+      abrirSinCoordinadores();
+      expect(component.tiposIdentificacion()).toHaveSize(1);
+      expect(component.dominioCorreo()).toBe('@uco.edu.co');
+      component.cerrarFormulario();
+      component.abrirCrear();
+      http.expectNone(`${api}/tipos-identificacion`);
+    });
+
+    it('guardar con coordinador usa POST /decano/coordinadores con la carga combinada, recarga y cierra', () => {
+      spyOn(toast, 'success');
+      abrirSinCoordinadores();
+      component.guardarConCoordinador(personaCombinada);
+
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === `${api}/decano/coordinadores`);
+      expect(req.request.body).toEqual(personaCombinada);
+      req.flush({ exitoso: true, mensajeUsuario: 'Coordinador registrado.', datos: {} });
+      expect(toast.success).toHaveBeenCalledWith('Coordinador registrado.');
+      expect(component.formularioAbierto()).toBeFalse();
+      expect(component.guardando()).toBeFalse();
+      listados().forEach((r) => r.flush({ exitoso: true, datos: [programa], total: 1 }));
+    });
+
+    it('un rechazo del backend deja el formulario abierto con su mensaje', () => {
+      spyOn(toast, 'error');
+      abrirSinCoordinadores();
+      component.guardarConCoordinador(personaCombinada);
+      http.expectOne((r) => r.method === 'POST' && r.url === `${api}/decano/coordinadores`)
+        .flush({ message: 'Ya existe una persona con ese documento.' }, { status: 409, statusText: 'Conflict' });
+
+      expect(toast.error).toHaveBeenCalledWith('Ya existe una persona con ese documento.');
+      expect(component.errorFormulario()).toBe('Ya existe una persona con ese documento.');
+      expect(component.formularioAbierto()).toBeTrue();
+      expect(component.guardando()).toBeFalse();
+    });
+
+    it('si fallan los catálogos de persona avisa con el mensaje del backend', () => {
+      spyOn(toast, 'error');
+      component.coordinadores.set([]);
+      component.abrirCrear();
+      http.expectOne(`${api}/tipos-identificacion`).flush({ message: 'Sin tipos.' }, { status: 500, statusText: 'Error' });
+      http.expectOne(`${api}/configuracion/registro-estudiante`).flush({ message: 'Sin dominio.' }, { status: 500, statusText: 'Error' });
+      expect(toast.error).toHaveBeenCalledWith('Sin tipos.');
+      expect(component.dominioCorreo()).toBeNull();
+    });
+  });
 });

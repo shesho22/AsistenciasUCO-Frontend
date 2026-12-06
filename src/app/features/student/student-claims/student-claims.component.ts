@@ -1,5 +1,5 @@
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription, finalize } from 'rxjs';
 import { AttendanceClaimService } from '../../../core/services/attendance-claim.service';
@@ -15,6 +15,8 @@ import {
 import { getApiErrorMessage, getApiSuccessMessage } from '../../../core/api/errors/api-error.util';
 import { etiquetaEstadoReclamo, etiquetaResultadoAprobacion, varianteEstadoReclamo } from '../../../core/utils/reclamo-estado.util';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { EVENTOS_RECLAMOS, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
@@ -102,6 +104,9 @@ type EstadoFiltro = 'TODOS' | EstadoSolicitudRevision;
               @for (reclamo of reclamos(); track reclamo.id) {
                 <tr class="align-top" [attr.data-testid]="'reclamo-fila-' + reclamo.id">
                   <td class="md:min-w-[11rem]" data-label="Materia">
+                    @if (reclamo.folio) {
+                      <span class="block text-xs font-mono font-bold text-warm-700" data-testid="reclamo-folio">{{ reclamo.folio }}</span>
+                    }
                     <span class="block font-semibold text-warm-900">{{ reclamo.materiaNombre }}</span>
                     <span class="block text-xs text-warm-600">{{ reclamo.materiaCodigo }} · {{ reclamo.grupo }}</span>
                   </td>
@@ -133,6 +138,9 @@ type EstadoFiltro = 'TODOS' | EstadoSolicitudRevision;
                         <span class="block text-xs font-bold uppercase tracking-wider text-warm-700">Respuesta del docente</span>
                         <p class="text-sm text-warm-800">{{ reclamo.justificacionRespuesta }}</p>
                       </div>
+                    }
+                    @if (reclamo.estadoSolicitud === 'RECHAZADA') {
+                      <p role="note" class="text-xs text-warm-700 bg-warm-50 border border-warm-200 rounded-lg px-2.5 py-1.5" data-testid="reclamo-decision-definitiva">{{ textos.decisionDefinitiva }}</p>
                     }
                   </td>
                   <td class="md:min-w-[12rem]" data-label="Soportes">
@@ -192,6 +200,8 @@ export class StudentClaimsComponent implements OnInit, OnDestroy {
   private readonly claimService = inject(AttendanceClaimService);
   private readonly toast = inject(ToastService);
   private readonly zona = inject(SessionTimeZoneService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly realtime = inject(RealtimeService, { optional: true });
   private listaSub?: Subscription;
 
   readonly reclamos = signal<SolicitudRevisionItem[]>([]);
@@ -212,6 +222,7 @@ export class StudentClaimsComponent implements OnInit, OnDestroy {
     tituloRetiro: mensajeUi('UI_STUDENT_CLAIMS_003'),
     mensajeRetiro: mensajeUi('UI_STUDENT_CLAIMS_004'),
     confirmarRetiro: mensajeUi('UI_STUDENT_CLAIMS_005'),
+    decisionDefinitiva: mensajeUi('UI_STUDENT_CLAIMS_006'),
   };
 
   /** "Toma N · HH:mm" cuando el reclamo es de una toma; `null` si es de la sesión. */
@@ -228,6 +239,8 @@ export class StudentClaimsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.cargar();
+    // H-39: la resolución (o el cambio) de un reclamo recarga la página vigente (SSE, sin polling).
+    recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_RECLAMOS, () => this.cargar());
   }
 
   ngOnDestroy(): void {

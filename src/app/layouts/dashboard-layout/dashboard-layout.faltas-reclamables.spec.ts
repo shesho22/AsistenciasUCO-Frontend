@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { Subject, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { DashboardLayoutComponent } from './dashboard-layout.component';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../shared/components/toast/toast.component';
@@ -46,7 +46,7 @@ describe('DashboardLayoutComponent: contador de Mis Alertas con faltas por recla
         { provide: ToastService, useValue: toast },
         { provide: AlertaInasistenciaService, useValue: alertas },
         { provide: FaltaReclamableService, useValue: faltas },
-        { provide: RealtimeService, useValue: { allEvents: () => eventos.asObservable(), events: () => eventos.asObservable(), listenType: () => eventos.asObservable(), startForUser: () => undefined, stopUser: () => undefined } },
+        { provide: RealtimeService, useValue: { userEvents: () => NEVER, allEvents: () => eventos.asObservable(), events: () => eventos.asObservable(), listenType: () => eventos.asObservable(), startForUser: () => undefined, stopUser: () => undefined } },
       ],
     });
     fixture = TestBed.createComponent(DashboardLayoutComponent);

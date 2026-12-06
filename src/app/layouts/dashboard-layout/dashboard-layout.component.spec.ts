@@ -9,7 +9,9 @@ import { ToastService } from '../../shared/components/toast/toast.component';
 import { SolicitudesSesionMenuService } from '../../core/services/solicitudes-sesion-menu.service';
 import { UserRole } from '../../core/models/user.model';
 import { RealtimeService } from '../../core/realtime/realtime.service';
-import { BehaviorSubject, NEVER } from 'rxjs';
+import { BehaviorSubject, NEVER, Subject, of } from 'rxjs';
+import { RevisionCancelacionService } from '../../core/services/revision-cancelacion.service';
+import { RealtimeEvent } from '../../core/realtime/model/realtime-event.model';
 import { RealtimeConnectionState } from '../../core/realtime/model/realtime-connection-state.model';
 
 describe('DashboardLayoutComponent', () => {
@@ -252,11 +254,12 @@ describe('DashboardLayoutComponent - canal en vivo del usuario (REDIS-001 TD-084
       currentToast: signal({ visible: false, message: '', type: 'info' as const }).asReadonly(),
     });
     const estadoUsuario$ = new BehaviorSubject<RealtimeConnectionState>('DISCONNECTED');
-    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForUser', 'stopUser', 'events', 'allEvents'], {
+    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForUser', 'stopUser', 'events', 'allEvents', 'userEvents'], {
       userConnectionState$: estadoUsuario$.asObservable(),
     });
     realtime.events.and.returnValue(NEVER);
     realtime.allEvents.and.returnValue(NEVER);
+    realtime.userEvents.and.returnValue(NEVER);
     const solicitudes = jasmine.createSpyObj<SolicitudesSesionMenuService>('SolicitudesSesionMenuService', ['iniciar', 'recargar'], {
       pendientes: signal(0),
     });
@@ -338,5 +341,85 @@ describe('DashboardLayoutComponent - canal en vivo del usuario (REDIS-001 TD-084
     fixture.detectChanges();
 
     expect(realtime.startForUser).toHaveBeenCalledTimes(1);
+  });
+});
+
+// H-01 (E2E 2026-11-30): el contador «Revisiones de Cancelación» del menú no cambiaba sin recargar. El backend publica las
+// revisiones a sus destinatarios por el canal del usuario; el layout recuenta con esos eventos y al reconectar el canal.
+describe('DashboardLayoutComponent - contador de revisiones de cancelación en vivo (H-01)', () => {
+  type Persona = { id: string; name: string; email: string; role: UserRole };
+
+  async function montar(persona: Persona) {
+    const auth = jasmine.createSpyObj('AuthService', ['logout'], {
+      currentUser: signal<Persona | null>(persona).asReadonly(),
+      token: signal<string | null>('token-1'),
+      cerrandoSesion: signal(false).asReadonly(),
+      isMockMode: signal(false).asReadonly(),
+    });
+    const toast = jasmine.createSpyObj('ToastService', ['dismiss'], {
+      currentToast: signal({ visible: false, message: '', type: 'info' as const }).asReadonly(),
+    });
+    const estadoUsuario$ = new BehaviorSubject<RealtimeConnectionState>('DISCONNECTED');
+    const eventos$ = new Subject<RealtimeEvent>();
+    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForUser', 'stopUser', 'events', 'allEvents', 'userEvents'], {
+      userConnectionState$: estadoUsuario$.asObservable(),
+    });
+    realtime.events.and.returnValue(NEVER);
+    realtime.allEvents.and.returnValue(eventos$.asObservable());
+    realtime.userEvents.and.returnValue(NEVER);
+    const solicitudes = jasmine.createSpyObj<SolicitudesSesionMenuService>('SolicitudesSesionMenuService', ['iniciar', 'recargar'], {
+      pendientes: signal(0),
+    });
+    const revisiones = jasmine.createSpyObj<RevisionCancelacionService>('RevisionCancelacionService', ['contarPendientes']);
+    revisiones.contarPendientes.and.returnValues(of(0), of(1), of(2), of(3));
+    await TestBed.configureTestingModule({
+      imports: [DashboardLayoutComponent],
+      providers: [
+        provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        { provide: AuthService, useValue: auth },
+        { provide: ToastService, useValue: toast },
+        { provide: RealtimeService, useValue: realtime },
+        { provide: SolicitudesSesionMenuService, useValue: solicitudes },
+        { provide: RevisionCancelacionService, useValue: revisiones },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DashboardLayoutComponent);
+    fixture.detectChanges();
+    return { fixture, eventos$, revisiones, estadoUsuario$ };
+  }
+
+  const evento = (type: string): RealtimeEvent => ({
+    eventId: 'ev-' + type, type, occurredAt: '2026-12-01T10:00:00Z', correlationId: null, payload: { grupo: 'g1', revision: 'rev-1' },
+  });
+  const coordinador: Persona = { id: 'usr-c', name: 'Coordinadora', email: 'coord@uco.edu.co', role: 'COORDINADOR' };
+  const docente: Persona = { id: 'usr-d', name: 'Docente', email: 'doc@uco.edu.co', role: 'DOCENTE' };
+
+  it('el coordinador recuenta al llegar una propuesta del docente (REVISION_CANCELACION_DECIDIDA)', async () => {
+    const { fixture, eventos$, revisiones } = await montar(coordinador);
+    expect(revisiones.contarPendientes).toHaveBeenCalledOnceWith('COORDINADOR');
+    expect(fixture.componentInstance.revisionesPendientesCount()).toBe(0);
+
+    eventos$.next(evento('REVISION_CANCELACION_DECIDIDA'));
+
+    expect(revisiones.contarPendientes).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.revisionesPendientesCount()).toBe(1);
+  });
+
+  it('el docente recuenta al resolverse la revisión e ignora eventos ajenos', async () => {
+    const { eventos$, revisiones } = await montar(docente);
+    eventos$.next(evento('SESION_CANCELADA'));
+    expect(revisiones.contarPendientes).toHaveBeenCalledTimes(1);
+
+    eventos$.next(evento('REVISION_CANCELACION_RESUELTA'));
+    expect(revisiones.contarPendientes).toHaveBeenCalledTimes(2);
+    expect(revisiones.contarPendientes.calls.mostRecent().args).toEqual(['DOCENTE']);
+  });
+
+  it('recuenta las revisiones cuando el canal del usuario vuelve a conectar', async () => {
+    const { estadoUsuario$, revisiones } = await montar(coordinador);
+    estadoUsuario$.next('CONNECTED');
+    estadoUsuario$.next('RECONNECTING');
+    estadoUsuario$.next('CONNECTED');
+    expect(revisiones.contarPendientes).toHaveBeenCalledTimes(2);
   });
 });

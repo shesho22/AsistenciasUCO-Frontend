@@ -75,7 +75,7 @@ export function pestanaDeGrupo(valor: string | null | undefined): SubPestanaHub 
               <span class="text-xs font-bold text-warm-600">{{ selectedCourse()?.section }}</span>
               <span class="text-xs text-warm-400">•</span>
               <span class="text-xs font-medium text-success-700 bg-success-50 px-2 py-0.5 rounded-full border border-success-200">
-                {{ selectedCourse()?.enrolledStudentsCount || totalEstudiantes() || 0 }} alumnos matriculados
+                {{ matriculadosActivos() ?? 0 }} alumnos matriculados
               </span>
             </div>
             <h2 class="font-serif font-bold text-2xl text-warm-900">{{ selectedCourse()?.name }}</h2>
@@ -131,7 +131,7 @@ export function pestanaDeGrupo(valor: string | null | undefined): SubPestanaHub 
             >
               {{ tab.etiqueta }}
               @if (tab.id === 'ESTUDIANTES') {
-                <span class="px-2 py-0.5 rounded-full text-[11px] bg-success-100 text-success-800">{{ totalEstudiantes() ?? 0 }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] bg-success-100 text-success-800">{{ matriculadosActivos() ?? 0 }}</span>
               }
               @if (tab.id === 'RECLAMOS') {
                 <span
@@ -169,6 +169,7 @@ export function pestanaDeGrupo(valor: string | null | undefined): SubPestanaHub 
           <app-teacher-grupo-estudiantes
             [estudiantes]="padronPagina()"
             [totalEstudiantes]="totalEstudiantes()"
+            [matriculadosActivos]="matriculadosActivos()"
             [pagina]="paginaPadron()"
             [tamano]="tamanoPadron()"
             [busqueda]="busquedaPadron()"
@@ -204,6 +205,13 @@ export class TeacherGrupoHubComponent {
     if (id === 'matricula-qr') this.matricular.emit(curso);
     else if (id === 'proyectar-qr') this.proyectarQr.emit(curso);
   }
+  /**
+   * H-25: matrículas activas del grupo (las que ocupan cupo), las mismas de la lista de grupos. Salen del resumen del servidor, que se
+   * recarga al matricular o retirar; mientras no llega se usa el de la lista de grupos. El padrón (`totalEstudiantes`) incluye retirados.
+   */
+  protected readonly matriculadosActivos = computed<number | null>(
+    () => this.resumenSesiones()?.estudiantesActivos ?? this.selectedCourse()?.enrolledStudentsCount ?? null
+  );
   sessions = input<ClassSession[]>([]);
   loadingSessions = input<boolean>(false);
   reclamos = input<SolicitudRevisionItem[]>([]);

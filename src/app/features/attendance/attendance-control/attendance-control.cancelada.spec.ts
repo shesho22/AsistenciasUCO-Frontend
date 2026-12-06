@@ -53,7 +53,8 @@ describe('AttendanceControlComponent sesión cancelada (B.1)', () => {
     cancelaciones$ = new Subject();
     const courseService = jasmine.createSpyObj<CourseService>('CourseService', ['getCurrentTeacherCourses']);
     sessionService = jasmine.createSpyObj('SessionService', ['getSessionsByGroup', 'createSession', 'updateSession', 'cancelarSesion']);
-    const groupService = jasmine.createSpyObj('GroupService', ['getStudentsByGroup']);
+    const groupService = jasmine.createSpyObj('GroupService', ['descargarPlanillaExcel']);
+    const studentService = jasmine.createSpyObj('StudentService', ['enrollStudentInGroup', 'getStudentsByGroup']);
     attendanceService = jasmine.createSpyObj('AttendanceService', ['getAttendancesByGroup', 'saveBatchAttendance']);
     const realtime = jasmine.createSpyObj<AttendanceRealtimeSyncService>('AttendanceRealtimeSyncService', [
       'watch', 'watchCancelaciones', 'watchTomas', 'connectionAlerts', 'connectGroup', 'disconnect',
@@ -69,7 +70,7 @@ describe('AttendanceControlComponent sesión cancelada (B.1)', () => {
     courseService.getCurrentTeacherCourses.and.returnValue(of<never>({ exitoso: true, datos: [course] } as never));
     sessionService.getSessionsByGroup.and.returnValue(
       of<never>({ exitoso: true, datos: [programada, cancelada], total: 2 } as never));
-    groupService.getStudentsByGroup.and.returnValue(of({
+    studentService.getStudentsByGroup.and.returnValue(of({
       exitoso: true,
       datos: [{
         id: 'enrollment-1', idEstudiante: 'student-1', documento: '123456', nombreCompleto: 'Ada Lovelace',
@@ -94,7 +95,7 @@ describe('AttendanceControlComponent sesión cancelada (B.1)', () => {
         { provide: CourseService, useValue: courseService },
         { provide: SessionService, useValue: sessionService },
         { provide: GroupService, useValue: groupService },
-        { provide: StudentService, useValue: jasmine.createSpyObj('StudentService', ['enrollStudentInGroup']) },
+        { provide: StudentService, useValue: studentService },
         { provide: AttendanceService, useValue: attendanceService },
         { provide: TomaAsistenciaService, useValue: { consultarTomas: () => NEVER, abrirToma: () => NEVER, cerrarToma: () => NEVER, registrarAsistencias: () => NEVER, consultarFaltantes: () => NEVER } },
         { provide: TeacherMatrizAsistenciaService, useValue: { consultarResumenSesiones: () => NEVER } },

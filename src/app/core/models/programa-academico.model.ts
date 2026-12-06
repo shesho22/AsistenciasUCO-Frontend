@@ -24,6 +24,22 @@ export interface ProgramaPayload {
   idJornada: string | null;
 }
 
+/**
+ * Cuerpo de `POST /decano/coordinadores` en su flujo combinado: registra al coordinador y crea su programa en una sola
+ * operacion (H-63). Es el mismo que usa la pantalla de coordinadores con "Crear programa nuevo".
+ */
+export interface CoordinadorConProgramaPayload {
+  tipoIdentificacionId: string;
+  numeroIdentificacion: string;
+  primerNombre: string;
+  segundoNombre: string;
+  primerApellido: string;
+  segundoApellido: string;
+  correo: string;
+  idPrograma: null;
+  programaNuevo: { nombre: string; idTipoPrograma: string; idModalidad?: string; idJornada?: string };
+}
+
 export interface CambiarEstadoProgramaPayload {
   estaActivo: boolean;
 }

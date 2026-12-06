@@ -55,6 +55,8 @@ describe('MatriculaQrComponent (HU176B, página pública)', () => {
   const q = (testid: string) => html().querySelector(`[data-testid="${testid}"]`) as HTMLElement | null;
 
   function llenarFormulario(): void {
+    // TD-119: el tipo de documento no se preselecciona; el usuario lo elige explícitamente.
+    component.alCambiarDato({ campo: 'tipoIdentificacionId', valor: 'cc-id' });
     component.numero.set('1017555444');
     component.primerNombre.set('Ana');
     component.primerApellido.set('Gómez');
@@ -160,8 +162,9 @@ describe('MatriculaQrComponent (HU176B, página pública)', () => {
     await crear({ t: TOKEN });
     component.mostrarRegistro();
     fixture.detectChanges();
-    expect(component.tipoId()).toBe('cc-id');
+    expect(component.tipoId()).toBe('');
     llenarFormulario();
+    expect(component.tipoId()).toBe('cc-id');
 
     component.registrar();
     fixture.detectChanges();

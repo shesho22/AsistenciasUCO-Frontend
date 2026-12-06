@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
+import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import { ClassSession } from '../../../../core/models/attendance.model';
 import { estaCancelada, estaPendienteAprobacion, estaRechazada } from '../../../../core/models/sesion-estado.model';
 import { SessionTimeZoneService } from '../../../../core/services/session-timezone.service';
@@ -110,7 +111,7 @@ interface FilaPlanilla {
         <div class="p-12 text-center text-warm-400 bg-warm-50/50 rounded-2xl border border-dashed border-warm-200">
           <p class="text-sm font-medium">
             @if (busqueda().trim()) {
-              Ningún estudiante del grupo coincide con la búsqueda.
+              {{ sinCoincidencias() }}
             } @else {
               No hay estudiantes matriculados en este grupo para generar la sábana.
             }
@@ -228,8 +229,10 @@ interface FilaPlanilla {
 
                   <!-- Resumen por horas: lo calcula el backend; aquí solo se pinta -->
                   @let r = resumenDe(est.idEstudiante);
-                  <td class="p-3 text-center font-mono font-bold text-xs text-warm-800 bg-warm-50/40 border-r border-warm-100">
-                    {{ r ? (r.horasFalta | horasMinutos) + ' / ' + (r.horasDictadas | horasMinutos) : '—' }}
+                  <td class="p-3 text-center font-mono font-bold text-xs text-warm-800 bg-warm-50/40 border-r border-warm-100"
+                    data-testid="sabana-horas"
+                    [attr.title]="r?.horasPeriodo ? 'Horas de falta sobre las horas programadas del periodo' : 'Horas de falta sobre las horas dictadas a la fecha'">
+                    {{ r ? (r.horasFalta | horasMinutos) + ' / ' + ((r.horasPeriodo || r.horasDictadas) | horasMinutos) : '—' }}
                   </td>
                   <td class="p-3 text-center font-mono font-bold text-xs border-r border-warm-100 bg-warm-50/40">
                     {{ r ? r.porcentajeInasistencia + '%' : '—' }}
@@ -287,6 +290,8 @@ interface FilaPlanilla {
   `
 })
 export class TeacherGrupoSabanaComponent implements OnDestroy {
+  /** TD-113: texto del catálogo para la búsqueda sin resultados. */
+  protected readonly sinCoincidencias = (): string => mensajeUi('UI_TEACHER_GRUPOS_012');
   readonly timeZone = inject(SessionTimeZoneService);
   private readonly resumenService = inject(TeacherAttendanceSummaryService);
   private readonly matrizService = inject(TeacherMatrizAsistenciaService);

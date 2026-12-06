@@ -55,6 +55,21 @@ describe('DeanComparativaComponent', () => {
     expect(el().querySelector('[data-testid="comparativa-tarjetas"]')?.className).toContain('md:hidden');
   });
 
+  it('H-17 muestra los cancelados por inasistencia y «—» cuando el campo falta o es null', () => {
+    http.expectOne(url).flush({ exitoso: true, datos: [
+      programa('p-1', 'Sistemas', { estudiantesCanceladosInasistencia: 3 }),
+      programa('p-2', 'Industrial', { estudiantesCanceladosInasistencia: 0 }),
+      programa('p-3', 'Civil', { estudiantesCanceladosInasistencia: null }),
+      programa('p-4', 'Química'),
+    ] });
+    fixture.detectChanges();
+    const celdas = Array.from(el().querySelectorAll('[data-testid="comparativa-cancelados"]')).map((c) => (c.textContent ?? '').trim());
+    expect(celdas).toEqual(['3', '0', '—', '—']);
+    const tarjetas = Array.from(el().querySelectorAll('[data-testid="comparativa-cancelados-tarjeta"]')).map((c) => (c.textContent ?? '').trim());
+    expect(tarjetas).toEqual(['3', '0', '—', '—']);
+    expect(el().textContent).toContain('Cancelados por inasistencia');
+  });
+
   it('muestra el estado vacío cuando no hay programas', () => {
     http.expectOne(url).flush({ exitoso: true, datos: [] });
     fixture.detectChanges();

@@ -23,6 +23,9 @@ export interface GrupoProgramaItem {
   nombreProgramaResponsable?: string | null;
   /** DEC-077: true solo si el coordinador autenticado es el del programa responsable. */
   esResponsable?: boolean;
+  /** E2E H-32: período académico del grupo (id y nombre que entrega el servidor). */
+  idPeriodoAcademico?: string | null;
+  nombrePeriodoAcademico?: string | null;
 }
 
 export interface SesionGrupoItem {

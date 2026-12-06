@@ -69,9 +69,11 @@ import { ClassSession } from '../../../../core/models/attendance.model';
 
           <div class="flex flex-wrap items-center gap-2">
             @if (selectedCourseId()) {
+              <!-- Reporte de solo lectura (una fila por estudiante y sesion); no es una plantilla para cargar datos (DEC-074). -->
               <app-button
                 variant="secondary"
                 size="sm"
+                title="Descarga un reporte de solo lectura con la asistencia de cada estudiante en cada sesión del grupo."
                 [loading]="exportingExcel()"
                 [disabled]="exportingExcel()"
                 (clicked)="exportExcel.emit()"
@@ -79,7 +81,7 @@ import { ClassSession } from '../../../../core/models/attendance.model';
                 <svg class="w-4 h-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4" />
                 </svg>
-                Descargar planilla (Excel)
+                Exportar asistencia (Excel)
               </app-button>
             }
             <!-- Botones contextuales de la sesión activa: Visibles SOLO en modo DETALLE -->
@@ -161,7 +163,7 @@ export class AttendanceControlHeaderComponent {
   selectedSessionId = input<string>('');
   sessions = input<ClassSession[]>([]);
   isLoadingSession = input<boolean>(false);
-  /** Descarga de la planilla Excel en curso: el botón muestra el estado de carga y no admite doble clic. */
+  /** Descarga en curso del reporte de asistencia (Excel, solo lectura): el botón muestra el estado de carga y no admite doble clic. */
   exportingExcel = input<boolean>(false);
   showBackButton = input<boolean>(false);
   isDetailMode = input<boolean>(false);
@@ -186,7 +188,7 @@ export class AttendanceControlHeaderComponent {
 
   /** Acciones secundarias de la sesion: el marcado masivo "ausentes" es destructivo y la proyeccion es ocasional. */
   protected accionesSesion = computed<ActionMenuItem[]>(() => [
-    { id: 'ausentes', label: 'Todos ausentes', danger: true, disabled: this.bulkDisabled() },
+    { id: 'ausentes', label: 'Todos con falta', danger: true, disabled: this.bulkDisabled() },
     { id: 'proyectar', label: 'Proyectar QR', disabled: this.proyeccionDeshabilitada() },
   ]);
 

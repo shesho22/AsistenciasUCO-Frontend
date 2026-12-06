@@ -8,6 +8,8 @@ export interface KpisDecano {
   estudiantesRegulares: number;
   estudiantesRiesgo: number;
   estudiantesPerdida: number;
+  /** H-17: alumnos con la cancelación por inasistencia aprobada; no cuentan como «En pérdida». Ausente en respuestas anteriores. */
+  estudiantesCanceladosInasistencia?: number | null;
   tasaRetencion: number | null;
   sesionesEjecutadas: number;
   faltasSinJustaCausa: number;
@@ -33,6 +35,8 @@ export interface ComparativaPrograma {
   totalEstudiantes: number;
   estudiantesRiesgo: number;
   estudiantesPerdida: number;
+  /** H-17: cancelados por inasistencia (aparte de «En pérdida»); ausente o null se muestra «—». */
+  estudiantesCanceladosInasistencia?: number | null;
   tasaRetencion: number | null;
   sesionesEjecutadas: number;
   faltasSinJustaCausa: number;

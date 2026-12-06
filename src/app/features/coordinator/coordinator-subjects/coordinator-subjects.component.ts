@@ -11,7 +11,7 @@ import { CoordinatorProgramService } from '../../../core/services/coordinator-pr
 import { KpisCoordinador } from '../../../core/models/coordinator-indicators.model';
 import { EstadoIndicadores, TEXTO_CARGANDO, TEXTO_SIN_DATOS } from '../../../core/utils/cifra-indicador';
 import { Course } from '../../../core/models/course.model';
-import { AsignaturaPlanItem, CaracterAsignatura } from '../../../core/models/role-management.model';
+import { AsignaturaPlanItem, CaracterAsignatura, PeriodoAcademicoItem } from '../../../core/models/role-management.model';
 import { EstudianteGrupoApiDto } from '../../../core/api/models/estudiante-grupo-api-dto.model';
 import { BadgeComponent, BadgeVariant } from '../../../shared/components/badge/badge.component';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
@@ -21,6 +21,7 @@ import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TAMANO_PAGINA_TABLA, TablaDatosComponent, paginarEnCliente } from '../../../shared/components/tabla-datos/tabla-datos.component';
 import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
+import { periodoVigenteId } from '../../../shared/utils/periodo-vigente';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { SubpestanasComponent } from '../../../shared/components/tabs/subpestanas.component';
@@ -112,7 +113,7 @@ function cifra(valor: unknown): string {
       </div>
 
       <!-- Barra de Búsqueda de Materias -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div class="sm:col-span-2 relative">
           <input aria-label="Buscar asignatura por código o nombre"
             type="text"
@@ -124,6 +125,19 @@ function cifra(valor: unknown): string {
           <svg class="w-4 h-4 text-warm-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
+        </div>
+
+        <div>
+          <select aria-label="Período académico de los grupos" data-testid="selector-periodo-materias"
+            [ngModel]="idPeriodo()"
+            (ngModelChange)="onPeriodo($event)"
+            class="w-full px-3.5 py-2.5 bg-white border border-warm-200 rounded-xl text-sm text-warm-800 focus:outline-none focus:ring-2 focus:ring-primary-500/20 shadow-warm-sm"
+          >
+            <option value="">Todos los períodos</option>
+            @for (p of periodos(); track p.id) {
+              <option [value]="p.id">{{ p.nombre }}{{ p.estado === 'ACTIVO' ? ' (en curso)' : '' }}</option>
+            }
+          </select>
         </div>
 
         <div>
@@ -164,8 +178,8 @@ function cifra(valor: unknown): string {
         } @else {
           <app-tabla-datos
             etiqueta="Grupos y materias activas en el período"
-            [columnas]="6"
-            anchoMinimo="50rem"
+            [columnas]="7"
+            anchoMinimo="54rem"
             [cargando]="listado.cargando()"
             [vacio]="listado.filas().length === 0"
             mensajeVacio="No se encontraron grupos ofertados que coincidan con la búsqueda."
@@ -182,6 +196,7 @@ function cifra(valor: unknown): string {
                 <th scope="col">Código</th>
                 <th scope="col">Materia</th>
                 <th scope="col">Grupo</th>
+                <th scope="col">Período</th>
                 <th scope="col">Horario</th>
                 <th scope="col" class="text-right">Cupos</th>
                 <th scope="col"><span class="sr-only">Acciones</span></th>
@@ -198,6 +213,7 @@ function cifra(valor: unknown): string {
                     <td class="whitespace-nowrap">
                       <app-badge variant="neutral" size="sm">{{ curso.section }}</app-badge>
                     </td>
+                    <td class="whitespace-nowrap text-xs text-warm-700" data-testid="periodo-grupo">{{ curso.nombrePeriodoAcademico || '—' }}</td>
                     <td class="min-w-[10rem] text-xs text-warm-700">{{ curso.schedule }}</td>
                     <td class="whitespace-nowrap text-right tabular-nums">
                       <strong class="text-warm-900">{{ curso.enrolledStudentsCount }} / {{ cupoTexto(curso) }}</strong>
@@ -408,7 +424,13 @@ export class CoordinatorSubjectsComponent implements OnInit {
   readonly listado = new ListadoPaginado<Course>(
     (pagina, tamano) =>
       this.courseService
-        .getCoordinatorCoursesPage({ busqueda: this.searchQuery().trim() || null, pagina, tamano }),
+        .getCoordinatorCoursesPage({
+          busqueda: this.searchQuery().trim() || null,
+          idPeriodo: this.idPeriodo() || null,
+          codigoCaracter: this.filtroTipoAsignatura() || null,
+          pagina,
+          tamano,
+        }),
     (mensaje) => this.toast.error(mensaje)
   );
   /** Asignaturas del catálogo curricular del programa: búsqueda, carácter y paginación en el servidor. */
@@ -451,6 +473,9 @@ export class CoordinatorSubjectsComponent implements OnInit {
   searchQuery = signal<string>('');
   /** Código del carácter elegido ('' = todos). */
   filtroTipoAsignatura = signal<string>('');
+  /** E2E H-32: período de los grupos y de la ocupación ('' = todos); parte del vigente que marca la base. */
+  readonly idPeriodo = signal('');
+  readonly periodos = signal<PeriodoAcademicoItem[]>([]);
   private readonly busqueda$ = new Subject<void>();
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
@@ -519,8 +544,8 @@ export class CoordinatorSubjectsComponent implements OnInit {
 
   cargarDatos(): void {
     this.errorAuxiliar.set(null);
-    this.listado.buscar();
     this.listadoAsignaturas.buscar();
+    this.cargarPeriodos();
 
     this.coordinatorService.getPlanesEstudio().subscribe({
       next: (res) => this.totalPlanes.set(Number(res.total ?? res.datos?.length ?? 0)),
@@ -530,6 +555,33 @@ export class CoordinatorSubjectsComponent implements OnInit {
       next: (res) => this.caracteres.set(res.datos ?? []),
       error: (error: unknown) => this.errorAuxiliar.set(classifyLoadError(error)),
     });
+  }
+
+  /**
+   * E2E H-32: los períodos se piden primero para que los grupos y la ocupación partan del período vigente (el que la base marca
+   * ACTIVO); si fallan, se muestran todos los períodos y el error se informa con reintento.
+   */
+  private cargarPeriodos(): void {
+    this.coordinatorService.getPeriodosAcademicos().subscribe({
+      next: (res) => this.iniciarPeriodo(res.datos ?? []),
+      error: (error: unknown) => {
+        this.errorAuxiliar.set(classifyLoadError(error));
+        this.iniciarPeriodo([]);
+      },
+    });
+  }
+
+  private iniciarPeriodo(periodos: PeriodoAcademicoItem[]): void {
+    this.periodos.set(periodos);
+    this.idPeriodo.set(periodoVigenteId(periodos));
+    this.listado.buscar();
+    this.cargarOcupacion();
+  }
+
+  /** Cambia el período: la tabla de grupos y la ocupación se vuelven a pedir con ese período. */
+  onPeriodo(id: string): void {
+    this.idPeriodo.set(id);
+    this.listado.buscar();
     this.cargarOcupacion();
   }
 
@@ -538,7 +590,7 @@ export class CoordinatorSubjectsComponent implements OnInit {
     this.estadoKpis.set('cargando');
     this.programa
       .cargar()
-      .pipe(switchMap(() => this.indicadores.consultarKpis()))
+      .pipe(switchMap(() => this.indicadores.consultarKpis(this.idPeriodo() || undefined)))
       .subscribe({
         next: (res) => {
           this.kpis.set(res.datos ?? null);
@@ -559,6 +611,8 @@ export class CoordinatorSubjectsComponent implements OnInit {
   onCaracter(codigo: string): void {
     this.filtroTipoAsignatura.set(codigo);
     this.listadoAsignaturas.buscar();
+    // E2E H-33: el carácter también filtra «Grupos del período» (en el servidor).
+    this.listado.buscar();
   }
 
   /** Cierra la ventana de la nómina del grupo. */

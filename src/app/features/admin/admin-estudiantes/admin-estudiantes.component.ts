@@ -77,7 +77,7 @@ interface OpcionFacultad {
               [ngModel]="busqueda()"
               (ngModelChange)="busqueda.set($event)"
               (keyup.enter)="listado.buscar()"
-              placeholder="Buscar por nombre o documento..."
+              placeholder="Buscar por nombre, documento o correo..."
               class="flex-1 min-w-0 px-3.5 py-2.5 min-h-[44px] bg-white border border-warm-200 rounded-xl text-sm text-warm-900"
             />
             <button
@@ -138,6 +138,9 @@ interface OpcionFacultad {
                     <td class="py-2 pr-3">
                       <span class="font-semibold text-warm-900 block">{{ e.nombreCompleto }}</span>
                       <span class="text-xs text-warm-500">{{ e.correo || '—' }}</span>
+                      @if (e.correoConfirmado === false) {
+                        <span class="ml-1 inline-block rounded-full bg-warning-50 px-2 py-0.5 text-[11px] font-semibold text-warning-800 border border-warning-200" data-testid="correo-sin-verificar">Correo sin verificar</span>
+                      }
                     </td>
                     <td class="py-2 pr-3 font-mono text-xs text-warm-600">{{ e.tipoIdentificacion ? e.tipoIdentificacion + ' ' : '' }}{{ e.numeroIdentificacion || '—' }}</td>
                     <td class="max-w-[18rem] py-2 pr-3" [attr.title]="e.programas || null" data-testid="celda-programas">

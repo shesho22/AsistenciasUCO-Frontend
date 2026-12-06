@@ -101,7 +101,7 @@ describe('StudentAttendanceQrComponent (CULM-001 B.2, HU176)', () => {
     crear(null);
     iniciar();
     const input = el('pin-input') as HTMLInputElement;
-    for (const invalido of ['', '12345', 'abc123', '1234567']) {
+    for (const invalido of ['', '12345', 'abc123', 'abcdef']) {
       input.value = invalido;
       input.dispatchEvent(new Event('input'));
       (el('pin-enviar') as HTMLButtonElement).click();
@@ -109,6 +109,20 @@ describe('StudentAttendanceQrComponent (CULM-001 B.2, HU176)', () => {
     }
     expect(qr.registrarPorPin).not.toHaveBeenCalled();
     expect(el('pin-invalido')).not.toBeNull();
+  });
+
+  it('H-45 el campo descarta letras y simbolos y limita a 6 digitos', () => {
+    crear(null);
+    iniciar();
+    const input = el('pin-input') as HTMLInputElement;
+    input.value = 'abc123';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(input.value).toBe('123');
+    input.value = '12-34 56789';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(input.value).toBe('123456');
   });
 
   it('B2-F-21 con 6 digitos envia { pin } y muestra el resultado', () => {

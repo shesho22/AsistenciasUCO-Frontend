@@ -24,6 +24,9 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
 type VistaFacultad = 'LISTA' | 'FORM';
 type FiltroEstadoFacultad = 'TODOS' | 'ACTIVO' | 'INACTIVO';
 
+/** Largo máximo del nombre de una facultad (leyenda «entre 3 y 50 caracteres»). */
+const NOMBRE_MAXIMO = 50;
+
 @Component({
     selector: 'app-admin-facultades',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -257,7 +260,6 @@ type FiltroEstadoFacultad = 'TODOS' | 'ACTIVO' | 'INACTIVO';
                 [attr.aria-describedby]="errorNombre() ? 'fac-nombre-error' : 'fac-nombre-ayuda'"
                 [(ngModel)]="formFacultad.nombre"
                 placeholder="Ej: Facultad de Ciencias de la Salud"
-                maxlength="50"
                 class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:ring-2 focus:ring-primary-700/20 focus:border-primary-700"
                 [class.border-danger-300]="errorNombre()"
                 [class.border-warm-200]="!errorNombre()"
@@ -370,7 +372,7 @@ type FiltroEstadoFacultad = 'TODOS' | 'ACTIVO' | 'INACTIVO';
                 <option value="">{{ decanos().length === 0 ? '-- No hay decanos disponibles --' : '-- Seleccionar Profesional --' }}</option>
                 @for (dec of decanos(); track dec.id) {
                   <option [value]="dec.id">
-                    {{ dec.nombreCompleto || (dec.nombres + ' ' + dec.apellidos).trim() }} ({{ dec.tipoIdentificacion || 'CC' }} {{ dec.numeroIdentificacion }})
+                    {{ dec.nombreCompleto || (dec.nombres + ' ' + dec.apellidos).trim() }} ({{ (dec.tipoIdentificacion ? dec.tipoIdentificacion + ' ' : '') + dec.numeroIdentificacion }})
                   </option>
                 }
               </select>
@@ -388,7 +390,7 @@ type FiltroEstadoFacultad = 'TODOS' | 'ACTIVO' | 'INACTIVO';
                   {{ decanoSeleccionadoObjeto()?.nombreCompleto || (decanoSeleccionadoObjeto()?.nombres + ' ' + decanoSeleccionadoObjeto()?.apellidos) }}
                 </p>
                 <p class="text-warm-600">
-                  <span class="text-warm-400">Documento:</span> {{ decanoSeleccionadoObjeto()?.tipoIdentificacion || 'CC' }} {{ decanoSeleccionadoObjeto()?.numeroIdentificacion }}
+                  <span class="text-warm-400">Documento:</span> {{ decanoSeleccionadoObjeto()?.tipoIdentificacion ? decanoSeleccionadoObjeto()?.tipoIdentificacion + ' ' : '' }}{{ decanoSeleccionadoObjeto()?.numeroIdentificacion }}
                 </p>
                 @if (decanoSeleccionadoObjeto()?.correo) {
                   <p class="text-warm-600 truncate">
@@ -542,6 +544,8 @@ export class AdminFacultadesComponent implements OnInit {
     if (this.nombreDuplicado()) return 'Ya existe una facultad con este nombre en la institución.';
     if (this.intentoGuardar() && nombre.length === 0) return 'El nombre de la facultad es obligatorio.';
     if (nombre.length > 0 && nombre.length < 3) return 'El nombre debe tener entre 3 y 50 caracteres.';
+    // H-60: el campo ya no corta en silencio; avisa al exceder el límite.
+    if (nombre.length > NOMBRE_MAXIMO) return `El nombre no puede superar los ${NOMBRE_MAXIMO} caracteres (tiene ${nombre.length}).`;
     // DEC-073: texto seguro (sin < > ni comillas).
     return getSafeTextError(nombre, 'Nombre de la Facultad') ?? '';
   }
@@ -636,7 +640,7 @@ export class AdminFacultadesComponent implements OnInit {
       this.errorGuardado.set(mensajeUi('UI_ADMIN_FACULTADES_009'));
       return;
     }
-    if (!nombre || nombre.length < 3 || this.nombreDuplicado() || getSafeTextError(nombre, 'Nombre de la Facultad')) return;
+    if (!nombre || nombre.length < 3 || nombre.length > NOMBRE_MAXIMO || this.nombreDuplicado() || getSafeTextError(nombre, 'Nombre de la Facultad')) return;
 
     this.errorGuardado.set(null);
     this.guardando.set(true);

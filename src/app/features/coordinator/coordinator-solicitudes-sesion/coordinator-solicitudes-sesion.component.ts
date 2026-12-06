@@ -16,6 +16,8 @@ import { formatearHace } from '../../../core/utils/tiempo-relativo.util';
 import { getApiErrorMessage, getApiSuccessMessage } from '../../../core/api/errors/api-error.util';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
+import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { EVENTOS_SOLICITUDES_SESION, recargarPorEventos } from '../../../core/realtime/recargar-por-eventos';
 import { CoordinatorCancelarSesionModalComponent } from '../coordinator-sesiones-grupo/coordinator-cancelar-sesion-modal.component';
 import { CoordinatorAprobarSolicitudModalComponent } from './coordinator-aprobar-solicitud-modal.component';
 
@@ -169,6 +171,7 @@ export class CoordinatorSolicitudesSesionComponent implements OnInit {
   private readonly programa = inject(CoordinatorProgramService);
   private readonly toast = inject(ToastService);
   private readonly timeZone = inject(SessionTimeZoneService);
+  private readonly realtime = inject(RealtimeService, { optional: true });
 
   /** Emite tras aprobar o rechazar, para que la pantalla que lo aloja refresque sus contadores. */
   readonly resuelta = output<void>();
@@ -193,7 +196,11 @@ export class CoordinatorSolicitudesSesionComponent implements OnInit {
   ngOnInit(): void {
     // Se conocen los programas del coordinador antes de pedir datos, para enviar siempre programaId.
     this.programa.cargar().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.cargar(),
+      next: () => {
+        this.cargar();
+        // H-39: una solicitud creada, aprobada o rechazada recarga la página vigente (SSE, sin polling).
+        recargarPorEventos(this.realtime, this.destroyRef, EVENTOS_SOLICITUDES_SESION, () => this.cargar());
+      },
       error: (e: unknown) => this.toast.error(getApiErrorMessage(e)),
     });
   }

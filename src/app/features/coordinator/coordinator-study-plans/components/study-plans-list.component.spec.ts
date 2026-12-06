@@ -69,6 +69,13 @@ describe('StudyPlansListComponent (CULM-001, densidad de acciones)', () => {
     expect(alternados).toEqual([p]);
   });
 
+  it('H-75: la columna de créditos aclara que es el total del plan', () => {
+    crear([plan('a', 'VIGENTE')]);
+    const encabezados = Array.from(root().querySelectorAll('th')).map((th) => th.textContent?.trim());
+    expect(encabezados).toContain('Créditos totales');
+    expect(encabezados).not.toContain('Créditos');
+  });
+
   it('la accion de estado dice Inactivar en un plan vigente y Activar en uno inactivo', () => {
     crear([plan('a', 'VIGENTE'), plan('b', 'INACTIVO')]);
     const disparadores = root().querySelectorAll<HTMLButtonElement>('[data-testid="acciones-plan"] [data-testid="action-menu-trigger"]');

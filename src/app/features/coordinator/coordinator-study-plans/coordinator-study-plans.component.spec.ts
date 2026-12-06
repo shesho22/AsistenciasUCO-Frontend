@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { HttpRequest, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
@@ -110,29 +110,72 @@ describe('CoordinatorStudyPlansComponent', () => {
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/app/coordinador/programa/periodos']);
   });
 
-  it('permite alternar el estado de un plan de estudio con éxito', () => {
-    component.toggleEstadoPlan(mockPlanes[0]);
+  describe('H-57 activar o inactivar un plan pide confirmación', () => {
+    const urlToggle = `${environment.apiUrl}/coordinador/planes-estudio/PLAN-SIS-2024/toggle-estado`;
+    const dialogo = () => (fixture.nativeElement as HTMLElement).querySelector('[role="alertdialog"]');
+    const botonDialogo = (texto: string) =>
+      Array.from(dialogo()!.querySelectorAll('button')).find((b) => b.textContent?.includes(texto)) as HTMLButtonElement;
+    const resolverDiferidos = async () => {
+      fixture.detectChanges();
+      const deferBlocks = await fixture.getDeferBlocks();
+      await Promise.all(deferBlocks.map((block) => block.render(DeferBlockState.Complete)));
+      fixture.detectChanges();
+    };
 
-    const patchReq = http.expectOne(`${environment.apiUrl}/coordinador/planes-estudio/PLAN-SIS-2024/toggle-estado`);
-    expect(patchReq.request.method).toBe('PATCH');
-    patchReq.flush({
-      exitoso: true,
-      mensajeUsuario: 'Estado actualizado correctamente.',
+    it('inactivar abre el diálogo con el aviso de impacto y no llama al backend hasta confirmar', async () => {
+      component.toggleEstadoPlan(mockPlanes[0]);
+      await resolverDiferidos();
+
+      http.expectNone(urlToggle);
+      const texto = dialogo()?.textContent ?? '';
+      expect(texto).toContain('Inactivar plan');
+      expect(texto).toContain('Plan Ingeniería de Sistemas 2024');
+      expect(texto).toContain('Dejará de contarse como plan vigente');
+
+      botonDialogo('Inactivar plan').click();
+      const patchReq = http.expectOne(urlToggle);
+      expect(patchReq.request.method).toBe('PATCH');
+      patchReq.flush({ exitoso: true, mensajeUsuario: 'Estado actualizado correctamente.' });
+
+      responderCarga([{ ...mockPlanes[0], estado: 'INACTIVO' }], 7, 4, 120);
+
+      expect(component.totalVigentes()).toBe(4);
+      expect(toastSpy.success).toHaveBeenCalledWith('Estado actualizado correctamente.');
+      expect(component.planACambiarEstado()).toBeNull();
     });
 
-    responderCarga([{ ...mockPlanes[0], estado: 'INACTIVO' }], 7, 4, 120);
+    it('activar un plan inactivo confirma sin estilo destructivo', async () => {
+      component.toggleEstadoPlan({ ...mockPlanes[0], estado: 'INACTIVO' });
+      await resolverDiferidos();
 
-    expect(component.totalVigentes()).toBe(4);
-    expect(toastSpy.success).toHaveBeenCalledWith('Estado actualizado correctamente.');
-  });
+      expect(component.confirmacionEstado().inactivar).toBeFalse();
+      expect(dialogo()?.textContent).toContain('Activar plan');
+      expect(dialogo()?.textContent).toContain('Volverá a contarse como plan vigente');
+    });
 
-  it('muestra error toast si alternar el estado del plan falla', () => {
-    component.toggleEstadoPlan(mockPlanes[0]);
+    it('cancelar el diálogo no llama al backend', async () => {
+      component.toggleEstadoPlan(mockPlanes[0]);
+      await resolverDiferidos();
 
-    const patchReq = http.expectOne(`${environment.apiUrl}/coordinador/planes-estudio/PLAN-SIS-2024/toggle-estado`);
-    patchReq.flush({ error: 'Error del servidor' }, { status: 500, statusText: 'Server Error' });
+      botonDialogo('Cancelar').click();
+      http.expectNone(urlToggle);
+      expect(component.planACambiarEstado()).toBeNull();
+    });
 
-    expect(toastSpy.error).toHaveBeenCalled();
+    it('confirmar sin plan pendiente no llama al backend', () => {
+      component.confirmarCambioEstadoPlan();
+      http.expectNone(urlToggle);
+    });
+
+    it('muestra error toast si alternar el estado del plan falla', async () => {
+      component.toggleEstadoPlan(mockPlanes[0]);
+      await resolverDiferidos();
+      botonDialogo('Inactivar plan').click();
+
+      http.expectOne(urlToggle).flush({ error: 'Error del servidor' }, { status: 500, statusText: 'Server Error' });
+
+      expect(toastSpy.error).toHaveBeenCalled();
+    });
   });
 
   it('muestra error toast si cargarPlanes falla', () => {

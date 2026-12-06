@@ -39,6 +39,22 @@ describe('TeacherGruposListComponent', () => {
     expect(text).not.toContain(MARCADOR_DOCENTE);
   });
 
+  describe('E2E H-32: columna de período', () => {
+    it('dos grupos del mismo nombre se distinguen por su período; sin período muestra un guion', () => {
+      fixture.componentRef.setInput('courses', [
+        { ...course, id: 'crs-1', nombrePeriodoAcademico: '2026-2' },
+        { ...course, id: 'crs-2', nombrePeriodoAcademico: '2026-1' },
+        { ...course, id: 'crs-3', nombrePeriodoAcademico: null },
+      ]);
+      fixture.componentRef.setInput('isLoading', false);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(Array.from(el.querySelectorAll('thead th')).map((th) => th.textContent?.trim())).toContain('Período');
+      expect(Array.from(el.querySelectorAll('[data-testid="periodo-grupo"]')).map((td) => td.textContent?.trim())).toEqual(['2026-2', '2026-1', '—']);
+    });
+  });
+
   describe('CIERRE-W3I: total de estudiantes desde el servidor', () => {
     const total = (): string =>
       ((fixture.nativeElement as HTMLElement).querySelector('[data-testid="total-estudiantes"]')?.textContent ?? '').trim();
@@ -57,6 +73,18 @@ describe('TeacherGruposListComponent', () => {
       fixture.componentRef.setInput('isLoading', false);
       fixture.detectChanges();
       expect(total()).toBe('0');
+    });
+
+    it('H-76: mientras carga, "Grupos Habilitados" muestra «—» y no un 0 inventado', () => {
+      const grupos = (): string =>
+        ((fixture.nativeElement as HTMLElement).querySelector('[data-testid="total-grupos"]')?.textContent ?? '').trim();
+      fixture.componentRef.setInput('courses', []);
+      fixture.componentRef.setInput('isLoading', true);
+      fixture.detectChanges();
+      expect(grupos()).toBe('—');
+      fixture.componentRef.setInput('isLoading', false);
+      fixture.detectChanges();
+      expect(grupos()).toBe('0');
     });
 
     it('mientras no llega o si falla muestra «—» y no una suma local', () => {

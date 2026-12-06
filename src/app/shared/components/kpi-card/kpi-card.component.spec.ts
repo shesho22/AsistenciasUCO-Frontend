@@ -20,6 +20,18 @@ describe('KpiCardComponent', () => {
     expect(q('kpi-variacion')).toBeNull();
   });
 
+  it('H-76: cargando muestra "Cargando…" con aria-busy, no "Sin datos" ni la unidad', () => {
+    crear({ valor: null, unidad: '%', cargando: true });
+    expect(q('kpi-valor')?.textContent?.trim()).toBe('Cargando…');
+    expect(q('kpi-valor')?.getAttribute('aria-busy')).toBe('true');
+    expect(q('kpi-unidad')).toBeNull();
+  });
+
+  it('H-76: sin cargar, aria-busy no se pinta', () => {
+    crear({ valor: 4 });
+    expect(q('kpi-valor')?.hasAttribute('aria-busy')).toBeFalse();
+  });
+
   it('valor nulo muestra "Sin datos" sin unidad ni descripcion vacia', () => {
     crear({ valor: null, unidad: '%' });
     expect(q('kpi-valor')?.textContent?.trim()).toBe('Sin datos');

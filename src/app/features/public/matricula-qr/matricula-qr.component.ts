@@ -389,7 +389,8 @@ export class MatriculaQrComponent implements OnInit {
       next: (curso) => {
         this.curso.set(curso);
         this.programaId.set('');
-        this.tipoId.set(curso.tiposIdentificacion[0]?.id ?? '');
+        // TD-119: sin preselección; el usuario elige el tipo de documento.
+        this.tipoId.set('');
         this.estado.set('CURSO');
       },
       error: (error: unknown) => {

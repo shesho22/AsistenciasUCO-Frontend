@@ -508,4 +508,73 @@ describe('CoordinatorStudyPlanMeshPageComponent', () => {
     expect(opciones).toContain('Obligatoria');
     expect(opciones).toContain('Optativa');
   });
+
+  describe('H-58 plan que no es del programa del coordinador', () => {
+    it('si el plan no está en su lista muestra que no se encontró en vez de quedarse en Cargando', () => {
+      fixture.componentRef.setInput('planId', 'plan-de-otro-programa');
+      fixture.detectChanges();
+      http.match(porUrl(`${environment.apiUrl}/coordinador/planes-estudio/plan-de-otro-programa/asignaturas`));
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="plan-no-disponible"]')?.textContent).toContain('No se encontró el plan de estudio');
+      expect(el.textContent).not.toContain('Cargando el plan de estudio');
+    });
+
+    it('mientras la lista de planes no responde sigue mostrando Cargando', () => {
+      const nuevo = TestBed.createComponent(CoordinatorStudyPlanMeshPageComponent);
+      nuevo.detectChanges();
+      const el = nuevo.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="plan-no-disponible"]')).toBeNull();
+      expect(nuevo.componentInstance.planNoDisponible()).toBeNull();
+      http.match(() => true);
+    });
+
+    it('si la lista de planes falla muestra el mensaje del backend', () => {
+      fixture.componentRef.setInput('planId', 'plan-de-otro-programa');
+      component.recargarPlanes();
+      http.expectOne(porUrl(`${environment.apiUrl}/coordinador/planes-estudio`)).flush(
+        { mensajeUsuario: 'Sin acceso a este plan.' },
+        { status: 403, statusText: 'Forbidden' }
+      );
+      fixture.detectChanges();
+      http.match(porUrl(`${environment.apiUrl}/coordinador/planes-estudio/plan-de-otro-programa/asignaturas`));
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="plan-no-disponible"]')?.textContent).toContain('Sin acceso a este plan.');
+    });
+
+    it('si la malla del plan ajeno falla muestra el error de la malla', () => {
+      fixture.componentRef.setInput('planId', 'plan-de-otro-programa');
+      fixture.detectChanges();
+      component.cargarAsignaturas('plan-de-otro-programa');
+      const reqs = http.match(porUrl(`${environment.apiUrl}/coordinador/planes-estudio/plan-de-otro-programa/asignaturas`));
+      reqs.forEach((r) => r.flush({ message: 'No existe' }, { status: 404, statusText: 'Not Found' }));
+      fixture.detectChanges();
+      expect(component.listado.error()).not.toBeNull();
+    });
+
+    it('si la malla del plan ajeno responde 404 muestra el mensaje del backend, no "Inténtalo de nuevo"', () => {
+      fixture.componentRef.setInput('planId', 'plan-de-otro-programa');
+      fixture.detectChanges();
+      component.cargarAsignaturas('plan-de-otro-programa');
+      const reqs = http.match(porUrl(`${environment.apiUrl}/coordinador/planes-estudio/plan-de-otro-programa/asignaturas`));
+      reqs.forEach((r) =>
+        r.flush(
+          {
+            timestamp: '2026-12-02T00:48:59Z',
+            status: 404,
+            error: 'Not Found',
+            code: 'RESOURCE_NOT_FOUND',
+            message: 'El recurso solicitado no existe.',
+            path: '/api/v1/coordinador/planes-estudio/plan-de-otro-programa/asignaturas',
+            correlationId: null,
+          },
+          { status: 404, statusText: 'Not Found' }
+        )
+      );
+      fixture.detectChanges();
+      const aviso = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="plan-no-disponible"]')?.textContent ?? '';
+      expect(aviso).toContain('El recurso solicitado no existe.');
+      expect(aviso).not.toContain('Inténtalo de nuevo');
+    });
+  });
 });

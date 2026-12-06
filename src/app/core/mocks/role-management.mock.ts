@@ -236,6 +236,10 @@ export interface MockMateriaEstudiante {
   inasistencias: number;
   porcentajeAsistencia: number;
   estado: 'Al día' | 'Riesgo' | 'Crítico';
+  /** H-18: estado de matrícula; ausente = activa. */
+  codigoEstadoMatricula?: string;
+  nombreEstadoMatricula?: string;
+  esMatriculaActiva?: boolean;
 }
 
 /** Forma heredada del mock de sesiones; incluye estado de asistencia y reclamo, que el backend real aun no entrega. */
@@ -459,6 +463,42 @@ export const MOCK_MATERIAS_ESTUDIANTE: MockMateriaEstudiante[] = [
     inasistencias: 4,
     porcentajeAsistencia: 71.4,
     estado: 'Crítico',
+  },
+  {
+    id: 'MAT-005',
+    codigo: 'SIS-404',
+    nombre: 'Redes de Computadores',
+    creditos: 3,
+    grupo: 'GRP-01',
+    docente: 'Ing. Fernando Alonso Henao',
+    aula: 'Bloque 2 - Aula 103',
+    horario: 'Vie 14:00 - 16:00 PM',
+    totalClases: 12,
+    asistencias: 7,
+    inasistencias: 5,
+    porcentajeAsistencia: 58.3,
+    estado: 'Crítico',
+    codigoEstadoMatricula: 'CI',
+    nombreEstadoMatricula: 'Cancelada por inasistencia',
+    esMatriculaActiva: false,
+  },
+  {
+    id: 'MAT-006',
+    codigo: 'MAT-302',
+    nombre: 'Cálculo Numérico',
+    creditos: 3,
+    grupo: 'GRP-02',
+    docente: 'Mg. Sara Cristina Montoya',
+    aula: 'Bloque 1 - Aula 306',
+    horario: 'Mié 14:00 - 16:00 PM',
+    totalClases: 6,
+    asistencias: 6,
+    inasistencias: 0,
+    porcentajeAsistencia: 100,
+    estado: 'Al día',
+    codigoEstadoMatricula: 'RE',
+    nombreEstadoMatricula: 'Retirada',
+    esMatriculaActiva: false,
   },
 ];
 

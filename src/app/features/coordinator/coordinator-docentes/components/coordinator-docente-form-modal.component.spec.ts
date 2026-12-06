@@ -26,6 +26,8 @@ describe('CoordinatorDocenteFormModalComponent', () => {
   });
 
   function llenarNuevo(): void {
+    // DEUDA-001 P4a TD-119: el tipo de documento ya no se preselecciona; quien da de alta lo elige.
+    component.form.tipoIdentificacionId = 'tipo-1';
     component.form.numeroIdentificacion = '1017555444';
     component.form.primerNombre = 'Jorge';
     component.form.segundoNombre = '';
@@ -34,8 +36,8 @@ describe('CoordinatorDocenteFormModalComponent', () => {
     component.form.correo = 'jorge.henao@uco.edu.co';
   }
 
-  it('T-FE-03: selecciona por defecto el primer tipo del catálogo (sin GUID quemado)', () => {
-    expect(component.tipoIdentificacionEfectivo()).toBe('tipo-1');
+  it('T-FE-03: no preselecciona ningún tipo del catálogo y no lleva GUID quemado', () => {
+    expect(component.form.tipoIdentificacionId).toBe('');
     const fuente = CoordinatorDocenteFormModalComponent.toString();
     expect(fuente).not.toContain('A1B2C3D4');
   });

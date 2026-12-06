@@ -114,7 +114,11 @@ export class StudentAttendanceQrComponent implements OnInit {
   }
 
   protected onPin(evento: Event): void {
-    this.pin.set((evento.target as HTMLInputElement).value);
+    const campo = evento.target as HTMLInputElement;
+    // H-45: el PIN es numérico; se descartan letras y símbolos al teclear o pegar.
+    const soloDigitos = campo.value.replace(/\D/g, '').slice(0, 6);
+    campo.value = soloDigitos;
+    this.pin.set(soloDigitos);
     this.pinInvalido.set(false);
   }
 

@@ -265,6 +265,8 @@ export class StudentAlertsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((evento) => {
         if (EVENTOS_QUE_RECARGAN_FALTAS.includes(evento?.type)) this.cargarFaltas();
+        // DEUDA-001 P4b: el aviso global se suprime en esta pantalla, así que la lista de alertas se actualiza aquí.
+        if (evento?.type === REALTIME_EVENT_TYPE.ALERTA_INASISTENCIA) this.cargar();
       });
   }
 

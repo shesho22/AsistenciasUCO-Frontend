@@ -89,7 +89,11 @@ const MAX_SEMESTRES = 10;
         }
       } @else {
         <div class="superficie p-12 text-center space-y-3">
-          <p class="text-sm text-warm-500">Cargando el plan de estudio...</p>
+          @if (planNoDisponible(); as motivo) {
+            <p role="alert" data-testid="plan-no-disponible" class="text-sm text-danger-700">{{ motivo }}</p>
+          } @else {
+            <p class="text-sm text-warm-500">Cargando el plan de estudio...</p>
+          }
           <button
             type="button"
             (click)="volver()"
@@ -136,6 +140,20 @@ export class CoordinatorStudyPlanMeshPageComponent implements OnInit {
     const id = this.effectivePlanId();
     if (!id) return null;
     return this.planes().find((p) => p.id === id) || null;
+  });
+
+  /** H-58: la lista de planes del coordinador ya respondió (con o sin error); sin esto un plan ajeno quedaba en «Cargando». */
+  private readonly planesRespondidos = signal(false);
+  private readonly errorPlanes = signal<string | null>(null);
+
+  /** H-58: motivo por el que el plan pedido no se puede mostrar (nulo mientras aún carga). */
+  planNoDisponible = computed<string | null>(() => {
+    if (this.selectedPlan()) return null;
+    if (this.errorPlanes()) return this.errorPlanes();
+    if (this.listado.error()) return this.listado.error()!.mensaje;
+    return this.planesRespondidos()
+      ? 'No se encontró el plan de estudio solicitado o no pertenece a su programa.'
+      : null;
   });
 
   /** Catálogo de caracteres para el filtro de la malla (no se arma con las filas cargadas). */
@@ -194,8 +212,17 @@ export class CoordinatorStudyPlanMeshPageComponent implements OnInit {
 
   recargarPlanes(): void {
     this.coordService.getPlanesEstudio().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (res) => this.planes.set(res.datos || []),
-      error: (err) => this.toast.error(getApiErrorMessage(err)),
+      next: (res) => {
+        this.planes.set(res.datos || []);
+        this.errorPlanes.set(null);
+        this.planesRespondidos.set(true);
+      },
+      error: (err) => {
+        const mensaje = getApiErrorMessage(err);
+        this.errorPlanes.set(mensaje);
+        this.planesRespondidos.set(true);
+        this.toast.error(mensaje);
+      },
     });
   }
 

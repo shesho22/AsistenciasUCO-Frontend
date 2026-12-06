@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { FormFieldComponent } from '../form-field/form-field.component';
 import { TipoIdentificacionItem } from '../../../core/services/catalog.service';
 import { NAME_MAX_LENGTH } from '../../../core/validation/form-fields.util';
@@ -55,6 +56,7 @@ const CLASE_CONTROL =
             [disabled]="soloLectura()"
             (change)="emitir('tipoIdentificacionId', $any($event.target).value)"
           >
+            <option value="" [selected]="!datos().tipoIdentificacionId">{{ textoElegirTipo() }}</option>
             @for (tipo of tiposIdentificacion(); track tipo.id) {
               <option [value]="tipo.id" [selected]="tipo.id === datos().tipoIdentificacionId">
                 {{ tipo.tipoIdentificacion }} - {{ tipo.nombre }}
@@ -114,6 +116,8 @@ const CLASE_CONTROL =
   `,
 })
 export class DatosPersonaComponent {
+  /** TD-119: opción inicial; el tipo de documento nunca se preselecciona. */
+  protected readonly textoElegirTipo = (): string => mensajeUi('UI_DATOS_PERSONA_001');
   readonly datos = input.required<DatosPersona>();
   readonly tiposIdentificacion = input<readonly TipoIdentificacionItem[]>([]);
   readonly errores = input<Partial<Record<CampoPersona, string>>>({});

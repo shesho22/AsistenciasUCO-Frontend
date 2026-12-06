@@ -225,13 +225,9 @@ describe('OverviewComponent', () => {
     coordinatorServiceSpy = jasmine.createSpyObj('CoordinatorManagementService', [
       'getPlanesEstudio',
       'getDocentes',
-      'getEstudiantesDirectorio',
     ]);
     coordinatorServiceSpy.getPlanesEstudio.and.returnValue(of({ exitoso: true, datos: mockPlanes }));
     coordinatorServiceSpy.getDocentes.and.returnValue(of({ exitoso: true, datos: mockDocentes }));
-    coordinatorServiceSpy.getEstudiantesDirectorio.and.returnValue(
-      of({ exitoso: true, datos: [{ id: 'est-1' } as never] })
-    );
 
     gruposResumenSpy = jasmine.createSpyObj('TeacherGruposResumenService', ['consultar']);
     gruposResumenSpy.consultar.and.returnValue(
@@ -333,6 +329,35 @@ describe('OverviewComponent', () => {
     await createComponentWithRole('DOCENTE');
     expect(component.pendingClaimsCount()).toBeNull();
     expect(component.isLoading()).toBeFalse();
+  });
+
+  it('H-76 DOCENTE: mientras reclamos y horario no responden no hay 0 ni "sin clases" provisionales', async () => {
+    claimServiceSpy.getReclamosDocente.and.returnValue(new Subject<never>());
+    const horario = new Subject<{ exitoso: boolean; datos: typeof mockHorarioDocente }>();
+    claimServiceSpy.getHorarioDocente.and.returnValue(horario as never);
+    await createComponentWithRole('DOCENTE');
+    expect(component.pendingClaimsCount()).toBeNull();
+    expect(component.proximaClaseCargando()).toBeTrue();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Bandeja al día');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Sin clases próximas');
+
+    horario.next({ exitoso: true, datos: mockHorarioDocente });
+    expect(component.proximaClaseCargando()).toBeFalse();
+  });
+
+  it('H-76 DOCENTE: si el horario falla, "Próxima clase" deja de decir "Cargando…"', async () => {
+    claimServiceSpy.getHorarioDocente.and.returnValue(throwError(() => ({ status: 500 })));
+    await createComponentWithRole('DOCENTE');
+    expect(component.proximaClaseCargando()).toBeFalse();
+  });
+
+  it('H-76 ESTUDIANTE: "Próxima clase" carga hasta que responde el horario (éxito o error)', async () => {
+    const horario = new Subject<{ exitoso: boolean; datos: typeof mockHorarioEstudiante }>();
+    studentServiceSpy.getHorarios.and.returnValue(horario as never);
+    await createComponentWithRole('ESTUDIANTE');
+    expect(component.proximaClaseCargando()).toBeTrue();
+    horario.error({ status: 500 });
+    expect(component.proximaClaseCargando()).toBeFalse();
   });
 
   it('debe manejar error al cargar cursos del docente', async () => {
@@ -618,7 +643,6 @@ describe('OverviewComponent', () => {
       expect(el.querySelector('app-overview-coordinator')).toBeNull();
       expect(coordinatorServiceSpy.getPlanesEstudio).not.toHaveBeenCalled();
       expect(coordinatorServiceSpy.getDocentes).not.toHaveBeenCalled();
-      expect(coordinatorServiceSpy.getEstudiantesDirectorio).not.toHaveBeenCalled();
       expect(coordinatorIndicatorsSpy.consultarKpis).not.toHaveBeenCalled();
       expect(coordinatorProgramSpy.cargar).not.toHaveBeenCalled();
       expect(component.isLoading()).toBeFalse();
@@ -646,7 +670,7 @@ describe('OverviewComponent', () => {
   it('F-COORD-01: los estudiantes registrados salen del servidor y no se descarga el directorio completo', async () => {
     // El directorio de la primera pagina trae 1 docente; el padron real del programa es 5007.
     await createComponentWithRole('COORDINADOR');
-    expect(coordinatorServiceSpy.getEstudiantesDirectorio).not.toHaveBeenCalled();
+    // DEUDA-001 P4a TD-114: getEstudiantesDirectorio ya no existe (lo exige deuda-001-p4a-servicios-limpieza.spec.ts).
     expect(texto('estudiantes')).toBe('5007');
     expect(texto('docentes')).toBe('12');
     expect(texto('grupos')).toBe('7');
@@ -723,6 +747,16 @@ describe('OverviewComponent', () => {
     coordinatorServiceSpy.getDocentes.and.returnValue(throwError(() => new Error('Error')));
     await createComponentWithRole('COORDINADOR');
     expect(component.isLoading()).toBeFalse();
+  });
+
+  it('H-18 el tablero del estudiante solo lista las matrículas activas (las canceladas o retiradas no se operan)', async () => {
+    studentServiceSpy.getMaterias.and.returnValue(of({ exitoso: true, datos: [
+      crearMateria({ nombre: 'Activa', esMatriculaActiva: true }),
+      crearMateria({ nombre: 'Sin dato', idGrupo: 'g2', claveGrupo: 'g2' }),
+      crearMateria({ nombre: 'Cancelada', idGrupo: 'g3', claveGrupo: 'g3', esMatriculaActiva: false }),
+    ] }));
+    await createComponentWithRole('ESTUDIANTE');
+    expect(component.materias().map((m) => m.nombre)).toEqual(['Activa', 'Sin dato']);
   });
 
   it('debe inicializarse correctamente para rol ESTUDIANTE', async () => {
@@ -932,6 +966,13 @@ describe('OverviewComponent', () => {
       expect(href('tr[data-testid="overview-plan-fila"] a')).toBe('/app/coordinador/planes-estudio/plan-1/malla');
       const perfil = (fixture.nativeElement as HTMLElement).querySelector('app-overview-coordinator a[href^="/app/coordinador/programa/docentes?"]');
       expect(perfil?.getAttribute('href')).toBe('/app/coordinador/programa/docentes?busqueda=789');
+    });
+
+    it('COORDINADOR (H-75): la columna de créditos del dashboard aclara que es el total del plan', async () => {
+      await createComponentWithRole('COORDINADOR');
+
+      const encabezados = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-overview-coordinator th')).map((th) => th.textContent?.trim());
+      expect(encabezados).toContain('Créditos totales');
     });
 
     it('DECANO: «Administrar Coordinación» filtra la lista por el correo del coordinador de la fila', async () => {

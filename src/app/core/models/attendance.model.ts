@@ -38,4 +38,6 @@ export interface ClassSession {
   /** DEC-065 (2): solicitud de sesión extraordinaria pendiente de aval del coordinador. */
   estadoSolicitud?: EstadoSolicitudSesion | null;
   pendienteAprobacion?: boolean;
+  /** H-46: con asistencia registrada no se ofrece cancelar; ausente (backend anterior) = se ofrece. */
+  tieneAsistencia?: boolean;
 }

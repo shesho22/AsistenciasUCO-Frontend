@@ -69,6 +69,28 @@ describe('AdminEstudiantesComponent (HU157)', () => {
     expect(component.facultades()).toEqual([{ id: 'f-1', nombre: 'Ingeniería' }]);
   });
 
+  it('H-30: marca "Correo sin verificar" solo cuando el backend informa que el correo no está confirmado', () => {
+    const filas = [
+      { ...estudiante, idEstudiante: 'e-sin', nombreCompleto: 'Sin Verificar', correoConfirmado: false },
+      { ...estudiante, idEstudiante: 'e-ok', nombreCompleto: 'Verificado', correoConfirmado: true },
+      { ...estudiante, idEstudiante: 'e-nd', nombreCompleto: 'Sin Dato', correoConfirmado: null },
+    ];
+    component.listado.filas.set(filas as EstudianteInstitucionItem[]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const marca = (nombre: string) =>
+      Array.from(el.querySelectorAll('tbody tr')).find((tr) => tr.textContent?.includes(nombre))?.querySelector('[data-testid="correo-sin-verificar"]');
+
+    expect(marca('Sin Verificar')?.textContent).toContain('Correo sin verificar');
+    expect(marca('Verificado')).toBeNull();
+    expect(marca('Sin Dato')).toBeNull();
+  });
+
+  it('H-30: el buscador anuncia que también busca por correo', () => {
+    const entrada = fixture.nativeElement.querySelector('input[aria-label="Buscar estudiante"]') as HTMLInputElement;
+    expect(entrada.placeholder).toContain('correo');
+  });
+
   // El texto sr-only de la cabecera es position:absolute: sin un ancestro `relative` dentro del contenedor con scroll escapa
   // del recorte y ensancha la pagina en movil (804 px sobre 375). Karma no compila Tailwind: se verifica la estructura.
   it('UX densidad: busqueda y Buscar visibles; Facultad y Estado plegados tras "Filtros"', () => {

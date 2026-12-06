@@ -21,16 +21,6 @@ describe('GroupService', () => {
 
   afterEach(() => http.verify());
 
-  it('consulta los estudiantes del grupo en el endpoint definitivo', () => {
-    service.getStudentsByGroup('grupo-1').subscribe();
-
-    const request = http.expectOne(
-      `${environment.apiUrl}/grupos/grupo-1/estudiantes`
-    );
-    expect(request.request.method).toBe('GET');
-    request.flush({ exitoso: true, datos: [], total: 0 });
-  });
-
   it('B2NM consulta los programas del grupo para el selector de matrícula', () => {
     let programas: { idPrograma: string }[] = [];
     service.getProgramasGrupo('grupo 1').subscribe((r) => (programas = r.datos));

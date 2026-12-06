@@ -3,10 +3,11 @@ import { Component, signal, inject, computed, effect, ChangeDetectionStrategy, E
 import { filter, skip } from 'rxjs';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
-import { UserRole, effectiveRoles } from '../../core/models/user.model';
+import { UserRole, effectiveRoles, sinEntidadAsignada } from '../../core/models/user.model';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
 import { ToastComponent, ToastService } from '../../shared/components/toast/toast.component';
+import { AvisosTiempoRealComponent } from '../../core/realtime/avisos-tiempo-real.component';
 import { IconComponent, IconName } from '../../shared/components/icon/icon.component';
 import { AlertaInasistenciaService } from '../../core/services/alerta-inasistencia.service';
 import { FaltaReclamableService } from '../../core/services/falta-reclamable.service';
@@ -14,6 +15,7 @@ import { REALTIME_EVENT_TYPE } from '../../core/realtime/model/realtime-event.mo
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { RealtimeConnectionState } from '../../core/realtime/model/realtime-connection-state.model';
 import { RevisionCancelacionService } from '../../core/services/revision-cancelacion.service';
+import { esEventoRevisionCancelacion } from '../../core/models/revision-cancelacion.util';
 import { SolicitudesSesionMenuService } from '../../core/services/solicitudes-sesion-menu.service';
 import { ComponentesExternosService, ComponenteExterno } from '../../core/services/componentes-externos.service';
 import { environment } from '../../../environments/environment';
@@ -31,7 +33,7 @@ interface NavItem {
     selector: 'app-dashboard-layout',
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '(document:keydown.escape)': 'cerrarMenuConEscape()' },
-    imports: [RouterOutlet, RouterLink, RouterLinkActive, AvatarComponent, BadgeComponent, ToastComponent, IconComponent],
+    imports: [RouterOutlet, RouterLink, RouterLinkActive, AvatarComponent, BadgeComponent, ToastComponent, AvisosTiempoRealComponent, IconComponent],
     template: `
     <app-toast
       [visible]="toastState().visible"
@@ -42,6 +44,7 @@ interface NavItem {
       [secuencia]="toastState().secuencia"
       (dismissed)="toastService.dismiss()"
     ></app-toast>
+    <app-avisos-tiempo-real />
     @if (cerrandoSesion()) {
       <div
         data-testid="overlay-cerrando-sesion"
@@ -380,7 +383,7 @@ export class DashboardLayoutComponent {
       });
     });
 
-    effect(() => {
+    effect((onCleanup) => {
       const role = this.currentRole();
       const cancelacionEnabled = Boolean(environment.features?.cancelacionInasistenciaEnabled);
 
@@ -393,15 +396,16 @@ export class DashboardLayoutComponent {
           next: (count) => this.alertasVigentesCount.set(count),
           error: () => this.alertasVigentesCount.set(0),
         });
-      } else if (role === 'DOCENTE') {
-        this.revisionService?.contarPendientes('DOCENTE').subscribe({
-          next: (count) => this.revisionesPendientesCount.set(count),
-          error: () => this.revisionesPendientesCount.set(0),
-        });
-      } else if (role === 'COORDINADOR') {
-        this.revisionService?.contarPendientes('COORDINADOR').subscribe({
-          next: (count) => this.revisionesPendientesCount.set(count),
-          error: () => this.revisionesPendientesCount.set(0),
+      } else if (role === 'DOCENTE' || role === 'COORDINADOR') {
+        untracked(() => {
+          this.recargarRevisionesPendientes();
+          // H-01 (E2E 2026-11-30): el contador «Revisiones de Cancelación» se recuenta con los eventos de revisión, que el
+          // backend publica a sus destinatarios por el canal del usuario (sin polling).
+          const suscripcion = this.realtime
+            ?.allEvents()
+            .pipe(filter(esEventoRevisionCancelacion))
+            .subscribe(() => this.recargarRevisionesPendientes());
+          onCleanup(() => suscripcion?.unsubscribe());
         });
       }
     }, { allowSignalWrites: true });
@@ -413,6 +417,19 @@ export class DashboardLayoutComponent {
     if (this.currentRole() === 'ESTUDIANTE' && environment.features?.cancelacionInasistenciaEnabled) {
       this.recargarFaltasReclamables();
     }
+    this.recargarRevisionesPendientes();
+  }
+
+  /** Revisiones de cancelación pendientes del docente o del coordinador en sesión (otros roles no tienen ese contador). */
+  private recargarRevisionesPendientes(): void {
+    const role = this.currentRole();
+    if ((role !== 'DOCENTE' && role !== 'COORDINADOR') || !environment.features?.cancelacionInasistenciaEnabled) {
+      return;
+    }
+    this.revisionService?.contarPendientes(role).subscribe({
+      next: (count) => this.revisionesPendientesCount.set(count),
+      error: () => this.revisionesPendientesCount.set(0),
+    });
   }
 
   private recargarFaltasReclamables(): void {
@@ -610,6 +627,7 @@ export class DashboardLayoutComponent {
     }
     const roles = effectiveRoles(user);
     const cancelacionEnabled = Boolean(environment.features?.cancelacionInasistenciaEnabled);
+    const sinPrograma = sinEntidadAsignada(user, 'COORDINADOR');
 
     return this.allNavItems
       .filter((item) => {
@@ -625,7 +643,9 @@ export class DashboardLayoutComponent {
         return true;
       })
       .filter((item) => !item.externo || this.externos.habilitado(item.externo))
-      .filter((item) => item.roles.some((role) => roles.includes(role)));
+      .filter((item) => item.roles.some((role) => roles.includes(role)))
+      // H-61: el coordinador sin programa asignado solo conserva lo que no depende del programa (esas rutas redirigen al aviso).
+      .filter((item) => !(sinPrograma && item.roles.every((role) => role === 'COORDINADOR')));
   });
 
   /** Pendientes que se anuncian junto a la entrada del menú (alertas del estudiante, revisiones del docente y del coordinador). */

@@ -7,6 +7,7 @@ import { environment } from '../../../../environments/environment';
 import { AttendanceClaimService } from '../../../core/services/attendance-claim.service';
 import { mockBackendInterceptor } from '../../../core/interceptors/mock-backend.interceptor';
 import { AuthService } from '../../../core/services/auth.service';
+import { mensajeUi } from '../../../core/messages/mensajes-ui';
 
 const ENDPOINT = `${environment.apiUrl}/estudiante/reclamos`;
 
@@ -132,6 +133,33 @@ describe('StudentClaimsComponent (HU010/HU011: consulta del estudiante)', () => 
     const rotulos = Array.from(fila.querySelectorAll('td[data-label]')).map((td) => td.getAttribute('data-label'));
     expect(rotulos).toEqual(['Materia', 'Sesión', 'Estado', 'Justificación y respuesta', 'Soportes']);
     expect(fila.querySelector('td.col-acciones [data-accion="retirar-reclamo"]')).not.toBeNull();
+  });
+
+  it('H-13 cada reclamo muestra su folio (el `nombre` que entrega el backend), sin componerlo en el cliente', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const folio = el.querySelector('[data-testid="reclamo-fila-sol-1"] [data-testid="reclamo-folio"]');
+    expect(folio?.textContent?.trim()).toBe('RAD-1');
+
+    component.reclamos.set([{ ...component.reclamos()[0], id: 'sol-9', folio: undefined }]);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="reclamo-fila-sol-9"] [data-testid="reclamo-folio"]')).toBeNull();
+  });
+
+  it('H-14 un reclamo RECHAZADA indica que la decisión es definitiva y la apelación externa; los demás estados no', () => {
+    const base = component.reclamos()[0];
+    component.reclamos.set([
+      { ...base, id: 'sol-rech', estadoSolicitud: 'RECHAZADA', justificacionRespuesta: 'El motivo no corresponde a una justa causa.' },
+      { ...base, id: 'sol-apr', estadoSolicitud: 'APROBADA' },
+      { ...base, id: 'sol-pen', estadoSolicitud: 'PENDIENTE' },
+    ]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const aviso = (id: string) => el.querySelector(`[data-testid="reclamo-fila-${id}"] [data-testid="reclamo-decision-definitiva"]`);
+
+    expect(aviso('sol-rech')?.textContent).toContain(mensajeUi('UI_STUDENT_CLAIMS_006'));
+    expect(aviso('sol-rech')?.getAttribute('role')).toBe('note');
+    expect(aviso('sol-apr')).toBeNull();
+    expect(aviso('sol-pen')).toBeNull();
   });
 
   it('A2-F-07 un reclamo RETIRADA muestra la insignia "Retirada" y no ofrece retirarlo', () => {

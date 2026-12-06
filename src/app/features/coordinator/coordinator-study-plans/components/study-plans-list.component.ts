@@ -46,7 +46,7 @@ import {
           <tr>
             <th scope="col">Plan de estudio</th>
             <th scope="col">Vigencia</th>
-            <th scope="col" class="text-right">Créditos</th>
+            <th scope="col" class="text-right">Créditos totales</th>
             <th scope="col" class="text-right">Duración</th>
             <th scope="col" class="text-right">Asignaturas</th>
             <th scope="col">Estado</th>

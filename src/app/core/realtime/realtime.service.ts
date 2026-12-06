@@ -44,6 +44,11 @@ export class RealtimeService {
     return this.transport.events$;
   }
 
+  /** Eventos del canal del usuario solamente (nunca los del grupo abierto): para avisos dirigidos a la persona. */
+  userEvents(): Observable<RealtimeEvent> {
+    return this.transportUsuario.events$;
+  }
+
   /** Eventos de ambos canales (grupo y usuario), sin filtrar por tipo y sin duplicados. Solo para vistas sin grupo. */
   allEvents(): Observable<RealtimeEvent> {
     return defer(() => {

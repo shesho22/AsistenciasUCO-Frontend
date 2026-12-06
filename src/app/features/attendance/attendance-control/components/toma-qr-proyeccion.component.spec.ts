@@ -228,16 +228,32 @@ describe('TomaQrProyeccionComponent (CULM-001 B.2, HU175)', () => {
     expect(qrService.rotarQr).toHaveBeenCalledOnceWith('toma-1');
   });
 
-  it('ATA: sin "Dejar de proyectar"; Cerrar toma (menú) emite sin cerrar el QR en el backend', () => {
-    const cerrar = jasmine.createSpy('cerrar');
+  it('E2E H-11: "Dejar de proyectar" solo oculta la proyeccion (no cierra la toma ni el QR en el backend)', () => {
+    const ocultar = jasmine.createSpy('dejarDeProyectar');
+    const cerrar = jasmine.createSpy('cerrarToma');
+    fixture.componentInstance.dejarDeProyectar.subscribe(ocultar);
     fixture.componentInstance.cerrarToma.subscribe(cerrar);
 
-    expect(el('qr-dejar')).toBeNull();
-    expect(el('qr-cerrar')).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Dejar de proyectar');
+    const boton = el('qr-dejar-proyectar') as HTMLButtonElement;
+    expect(boton.textContent?.trim()).toBe('Dejar de proyectar');
+    expect(boton.className).toContain('min-h-[44px]');
+    boton.click();
+
+    expect(ocultar).toHaveBeenCalledTimes(1);
+    expect(cerrar).not.toHaveBeenCalled();
+    expect(qrService.cerrarQr).not.toHaveBeenCalled();
+    expect(qrService.rotarQr).not.toHaveBeenCalled();
+  });
+
+  it('ATA: Cerrar toma (menú) emite sin cerrar el QR en el backend ni ocultar la proyeccion', () => {
+    const cerrar = jasmine.createSpy('cerrarToma');
+    const ocultar = jasmine.createSpy('dejarDeProyectar');
+    fixture.componentInstance.cerrarToma.subscribe(cerrar);
+    fixture.componentInstance.dejarDeProyectar.subscribe(ocultar);
 
     itemMenu('qr-cerrar-toma').click();
     expect(cerrar).toHaveBeenCalledTimes(1);
+    expect(ocultar).not.toHaveBeenCalled();
     expect(qrService.cerrarQr).not.toHaveBeenCalled();
   });
 
@@ -259,19 +275,23 @@ describe('TomaQrProyeccionComponent (CULM-001 B.2, HU175)', () => {
     expect(el('qr-pantalla-completa')).not.toBeNull();
   });
 
-  it('UX densidad: visibles solo Ampliar y el menu; Regenerar y Cerrar toma van al menu', () => {
+  it('UX densidad: visibles solo Ampliar, Dejar de proyectar y el menu; Regenerar y Cerrar toma van al menu', () => {
     const raiz = fixture.nativeElement as HTMLElement;
     const visibles = Array.from(raiz.querySelectorAll('header button')).filter((b) => !b.hasAttribute('role'));
-    expect(visibles).toHaveSize(2);
+    expect(visibles).toHaveSize(3);
+    expect(el('qr-dejar-proyectar')).not.toBeNull();
     expect(el('qr-regenerar')).toBeNull();
     expect(el('qr-cerrar-toma')).toBeNull();
     expect(itemMenu('qr-regenerar')).not.toBeNull();
     expect(itemMenu('qr-cerrar-toma')).not.toBeNull();
   });
 
-  it('UX densidad: Escape no detiene la proyeccion', () => {
+  it('E2E H-11: Escape oculta la proyeccion sin detener el QR en el backend', () => {
+    const ocultar = jasmine.createSpy('dejarDeProyectar');
+    fixture.componentInstance.dejarDeProyectar.subscribe(ocultar);
     qrService.cerrarQr.calls.reset();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(ocultar).toHaveBeenCalledTimes(1);
     expect(qrService.cerrarQr).not.toHaveBeenCalled();
   });
 
