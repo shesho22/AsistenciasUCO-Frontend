@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   TipoPlantillaAdminDto,
   VistaPreviaPlantillaResponse,
 } from '../../../core/services/admin-email-notification.service';
-import { etiquetaPlantilla, formatearFechaCorreo } from './admin-email-formato.util';
+import { etiquetaPlantilla } from './admin-email-formato.util';
+import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
 
 export type DestinoMarcador = 'cuerpo' | 'asunto';
 
@@ -274,5 +275,7 @@ export class AdminEmailPlantillaEditorComponent {
 
   readonly etiqueta = computed(() => etiquetaPlantilla(this.plantilla()));
   readonly textoFaltantes = computed(() => this.faltantes().map((m) => `{${m}}`).join(', '));
-  readonly formatearFecha = formatearFechaCorreo;
+  private readonly timeZone = inject(SessionTimeZoneService);
+  /** UTC-ZONA-001: fecha del correo con el formateador único de la app, en la zona efectiva del usuario. */
+  readonly formatearFecha = (isoStr?: string | null): string => this.timeZone.formatTemporal(isoStr);
 }

@@ -18,6 +18,7 @@ import {
   VentanaMatricula,
 } from '../../../../../core/models/matricula-qr.model';
 import { mensajeUi } from '../../../../../core/messages/mensajes-ui';
+import { SessionTimeZoneService } from '../../../../../core/services/session-timezone.service';
 
 /**
  * HU176B: ventana de matricula por QR/PIN rotativo. El QR, el PIN y la URL los genera el backend (nunca el cliente ni un
@@ -90,6 +91,7 @@ import { mensajeUi } from '../../../../../core/messages/mensajes-ui';
 })
 export class TeacherMatriculaModalComponent {
   private readonly toast = inject(ToastService);
+  private readonly timeZone = inject(SessionTimeZoneService);
   // Se resuelven al abrir el modal: el componente se instancia siempre dentro de otras pantallas (aunque este cerrado) y
   // no debe exigirles HttpClient ni el transporte realtime hasta que se use.
   private readonly injector = inject(Injector);
@@ -128,7 +130,7 @@ export class TeacherMatriculaModalComponent {
     const ms = Date.parse(v.fechaRotacionUtc) + seg * 1000;
     return Number.isNaN(ms)
       ? null
-      : new Date(ms).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      : this.timeZone.formatClock(ms, true);
   });
   readonly cargando = signal(false);
   readonly error = signal<string | null>(null);

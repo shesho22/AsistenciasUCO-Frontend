@@ -1,5 +1,5 @@
 import { claseDistintivoEstado, clasePuntoEstado, puedeReintentarEstado } from './admin-email-estado.util';
-import { etiquetaPlantilla, formatearFechaCorreo } from './admin-email-formato.util';
+import { etiquetaPlantilla } from './admin-email-formato.util';
 
 describe('utilidades de la administración de correos', () => {
   it('puedeReintentarEstado es verdadero solo para FALLIDA_DEFINITIVA y FALLIDA_REINTENTABLE', () => {
@@ -23,10 +23,5 @@ describe('utilidades de la administración de correos', () => {
     expect(etiquetaPlantilla({ tipo: 'X', descripcion: ' Descripción ' })).toBe('Descripción');
     expect(etiquetaPlantilla({ tipo: 'X', descripcion: '   ' })).toBe('X');
     expect(etiquetaPlantilla({ tipo: 'X' })).toBe('X');
-  });
-
-  it('formatearFechaCorreo devuelve un guion sin valor y texto con valor', () => {
-    expect(formatearFechaCorreo(null)).toBe('—');
-    expect(formatearFechaCorreo('2026-11-05T14:10:00Z')).toContain('2026');
   });
 });

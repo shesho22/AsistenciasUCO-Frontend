@@ -9,6 +9,8 @@ Regla corta para cualquier pantalla nueva que muestre fechas u horas.
 2. **Presenta siempre con `SessionTimeZoneService`** (inyectado como `timeZone` en el componente):
    - `timeZone.formatTemporal(valor)` → `dd/MM/yyyy HH:mm`; `'date'`/`'time'` para una parte.
    - `timeZone.formatTemporalRange(inicio, fin)` → muestra la fecha del fin si cruza medianoche.
+   - `timeZone.formatClock(instante, conSegundos?)` → solo la hora `HH:mm` (`HH:mm:ss`) de un instante, p. ej. la próxima
+     rotación del QR o la hora de registro (UTC-ZONA-001, 2026-12-06: reemplaza los `toLocaleTimeString`/`getHours()` sueltos).
    - `timeZone.hasUnzonedValue([...])` → decide si la pantalla debe decir «sin zona horaria confirmada».
    - `timeZone.zoneLabel()` → zona efectiva visible (`America/Bogota (UTC-05:00, automática del navegador)`).
    - Fecha civil: `formatCivilDate(valor)` de `core/time/session-timezone.util.ts`.

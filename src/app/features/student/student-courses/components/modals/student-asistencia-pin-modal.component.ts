@@ -5,6 +5,7 @@ import { ModalComponent } from '../../../../../shared/components/modal/modal.com
 import { AsistenciaQrService } from '../../../../../core/services/asistencia-qr.service';
 import { RegistroAsistenciaQr } from '../../../../../core/models/asistencia-qr.model';
 import { getApiErrorMessage } from '../../../../../core/api/errors/api-error.util';
+import { SessionTimeZoneService } from '../../../../../core/services/session-timezone.service';
 
 const PIN_VALIDO = /^\d{6}$/;
 
@@ -103,6 +104,7 @@ const PIN_VALIDO = /^\d{6}$/;
 })
 export class StudentAsistenciaPinModalComponent {
   private readonly qr = inject(AsistenciaQrService);
+  private readonly timeZone = inject(SessionTimeZoneService);
 
   isOpen = input<boolean>(false);
   /** Asistencia registrada (para refrescar la vista que abrió el modal). */
@@ -119,10 +121,7 @@ export class StudentAsistenciaPinModalComponent {
   readonly hora = computed(() => {
     const iso = this.resultado()?.fechaRegistroUtc;
     if (!iso) return '';
-    const fecha = new Date(iso);
-    return Number.isNaN(fecha.getTime())
-      ? ''
-      : fecha.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return this.timeZone.formatClock(iso);
   });
 
   constructor() {

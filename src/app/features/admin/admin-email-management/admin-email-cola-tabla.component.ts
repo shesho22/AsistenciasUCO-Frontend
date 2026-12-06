@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { NotificacionSalienteAdminDto } from '../../../core/services/admin-email-notification.service';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
-import { formatearFechaCorreo } from './admin-email-formato.util';
 import { claseDistintivoEstado, clasePuntoEstado, puedeReintentarEstado } from './admin-email-estado.util';
+import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
 
 /** Tabla de la cola de correos: encabezado fijo en escritorio y tarjetas apiladas en pantallas angostas. */
 @Component({
@@ -101,7 +101,9 @@ export class AdminEmailColaTablaComponent {
   readonly reintentar = output<string>();
 
   readonly mensaje = mensajeUi;
-  readonly formatearFecha = formatearFechaCorreo;
+  private readonly timeZone = inject(SessionTimeZoneService);
+  /** UTC-ZONA-001: fecha del correo con el formateador único de la app, en la zona efectiva del usuario. */
+  readonly formatearFecha = (isoStr?: string | null): string => this.timeZone.formatTemporal(isoStr);
   readonly claseDistintivo = claseDistintivoEstado;
   readonly clasePunto = clasePuntoEstado;
   readonly puedeReintentar = puedeReintentarEstado;

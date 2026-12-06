@@ -105,6 +105,24 @@ export class SessionTimeZoneService implements OnDestroy {
     return `${date} ${presented.time}`;
   }
 
+  /**
+   * UTC-ZONA-001: hora `HH:mm` (o `HH:mm:ss`) de un instante en la zona efectiva del usuario. Sustituye a
+   * `toLocaleTimeString`/`getHours()` sueltos, que usan la zona del navegador e ignoran la zona elegida a mano.
+   * `''` si el valor no es un instante válido.
+   */
+  formatClock(value: string | number | Date | null | undefined, withSeconds = false): string {
+    if (value === null || value === undefined || value === '') return '';
+    const instant = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(instant.getTime())) return '';
+    return new Intl.DateTimeFormat('es-CO', {
+      hour: '2-digit',
+      minute: '2-digit',
+      ...(withSeconds ? { second: '2-digit' } : {}),
+      hourCycle: 'h23',
+      timeZone: this.zone(),
+    }).format(instant);
+  }
+
   /** Rango `inicio – fin`; si el fin cae en otra fecha local (cruce de medianoche) se muestra con su fecha. */
   formatTemporalRange(start: string | null | undefined, end: string | null | undefined): string {
     const startText = this.formatTemporal(start);

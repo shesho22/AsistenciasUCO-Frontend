@@ -29,6 +29,20 @@ describe('SessionTimeZoneService', () => {
     expect(service.displayInstant('2026-07-16T01:00:00Z')).toEqual({ date: '2026-07-16', time: '03:00' });
   });
 
+  it('UTC-ZONA-001: formatClock da la hora del instante en la zona efectiva, con o sin segundos', () => {
+    service.setManualTimeZone('America/Bogota');
+    expect(service.formatClock('2026-07-16T01:00:05Z')).toBe('20:00');
+    expect(service.formatClock(Date.parse('2026-07-16T01:00:05Z'), true)).toBe('20:00:05');
+    expect(service.formatClock(new Date('2026-07-16T00:00:00Z'))).toBe('19:00');
+
+    service.setManualTimeZone('Europe/Berlin');
+    expect(service.formatClock('2026-07-16T01:00:05Z')).toBe('03:00');
+
+    expect(service.formatClock(null)).toBe('');
+    expect(service.formatClock('')).toBe('');
+    expect(service.formatClock('no-es-fecha')).toBe('');
+  });
+
   it('persiste una zona manual y permite regresar a detección automática', () => {
     service.setManualTimeZone('Europe/Berlin');
     expect(service.mode()).toBe('manual');

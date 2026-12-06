@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 import { API_ERROR_CODE, getApiErrorCode, getApiErrorMessage } from '../../../core/api/errors/api-error.util';
 import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { CambioParametroDto, ParametroAdminDto } from '../../../core/models/role-management.model';
 import { AdminManagementService } from '../../../core/services/admin-management.service';
+import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorCargaComponent } from '../../../shared/components/error-carga/error-carga.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
@@ -24,7 +24,7 @@ const TAMANO_HISTORIAL = 10;
 @Component({
   selector: 'app-parametros-respaldo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, EmptyStateComponent, ErrorCargaComponent, ModalComponent, PaginationComponent],
+  imports: [EmptyStateComponent, ErrorCargaComponent, ModalComponent, PaginationComponent],
   template: `
     <section class="mt-4 space-y-4" aria-labelledby="titulo-parametros-respaldo" data-testid="parametros-respaldo">
       <div>
@@ -232,11 +232,12 @@ const TAMANO_HISTORIAL = 10;
         } @else if (cambios().length === 0 && !cargandoHistorial()) {
           <app-empty-state title="Sin cambios registrados" description="Este parámetro todavía no ha sido modificado." />
         } @else {
+          <p class="mb-2 text-xs text-neutral-500">Horas en {{ timeZone.zoneLabel() }}.</p>
           <div class="tabla-scroll">
             <table class="w-full text-left text-xs">
               <thead class="border-b border-warm-200 bg-warm-50 font-bold uppercase tracking-wider text-warm-600">
                 <tr>
-                  <th scope="col" class="px-3 py-2">Fecha (UTC)</th>
+                  <th scope="col" class="px-3 py-2">Fecha</th>
                   <th scope="col" class="px-3 py-2">Anterior</th>
                   <th scope="col" class="px-3 py-2">Nuevo</th>
                   <th scope="col" class="px-3 py-2">Motivo</th>
@@ -246,7 +247,7 @@ const TAMANO_HISTORIAL = 10;
               <tbody class="divide-y divide-warm-100">
                 @for (c of cambios(); track c.id) {
                   <tr data-testid="fila-cambio">
-                    <td class="px-3 py-2">{{ c.fechaCambioUtc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }}</td>
+                    <td class="px-3 py-2">{{ timeZone.formatTemporal(c.fechaCambioUtc) }}</td>
                     <td class="px-3 py-2 font-mono">{{ c.valorAnterior ?? '—' }}</td>
                     <td class="px-3 py-2 font-mono font-bold">{{ c.valorNuevo ?? '—' }}</td>
                     <td class="px-3 py-2">{{ c.motivo ?? '—' }}</td>
@@ -273,6 +274,8 @@ const TAMANO_HISTORIAL = 10;
   `,
 })
 export class ParametrosRespaldoComponent implements OnInit {
+  /** UTC-ZONA-001: el instante UTC del cambio se muestra en la zona del usuario, como el resto de la app. */
+  protected readonly timeZone = inject(SessionTimeZoneService);
   private readonly admin = inject(AdminManagementService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
