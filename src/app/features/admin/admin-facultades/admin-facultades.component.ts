@@ -513,7 +513,7 @@ export class AdminFacultadesComponent implements OnInit {
         pagina,
         tamano,
       }),
-    (mensaje) => this.toast.error(mensaje || 'No fue posible cargar las facultades.')
+    (mensaje) => this.toast.error(mensaje)
   );
   readonly busqueda$ = new Subject<void>();
   private readonly busquedaSub = this.busqueda$.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(() => this.listado.buscar());
