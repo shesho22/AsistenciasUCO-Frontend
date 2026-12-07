@@ -89,6 +89,14 @@ describe('OverviewComponent', () => {
     },
   ];
 
+  const paginaDecanos = (elementos: DecanoItem[]) => ({
+    exitoso: true,
+    elementos,
+    numeroPagina: 1,
+    tamanoPagina: 15,
+    totalElementos: elementos.length,
+    totalPaginas: 1,
+  });
   const mockDecanos: DecanoItem[] = [
     {
       id: 'dec-1',
@@ -188,8 +196,8 @@ describe('OverviewComponent', () => {
       of({ exitoso: true, elementos: mockCourses, numeroPagina: 1, tamanoPagina: 15, totalElementos: mockCourses.length, totalPaginas: 1 })
     );
 
-    adminServiceSpy = jasmine.createSpyObj('AdminManagementService', ['getDecanos']);
-    adminServiceSpy.getDecanos.and.returnValue(of({ exitoso: true, datos: mockDecanos }));
+    adminServiceSpy = jasmine.createSpyObj('AdminManagementService', ['getDecanosPagina']);
+    adminServiceSpy.getDecanosPagina.and.returnValue(of(paginaDecanos(mockDecanos)) as never);
 
     deanServiceSpy = jasmine.createSpyObj('DeanManagementService', ['getCoordinadores']);
     deanServiceSpy.getCoordinadores.and.returnValue(of({
@@ -376,8 +384,8 @@ describe('OverviewComponent', () => {
 
   it('debe inicializarse correctamente para rol ADMINISTRADOR', async () => {
     await createComponentWithRole('ADMINISTRADOR');
-    expect(adminServiceSpy.getDecanos).toHaveBeenCalled();
-    expect(component.decanos()).toHaveSize(1);
+    expect(adminServiceSpy.getDecanosPagina).toHaveBeenCalledWith({ pagina: 1, tamano: 15 });
+    expect(component.listadoDecanos.filas()).toHaveSize(1);
     expect(component.adminEstado()).toBe('listo');
     expect(component.isLoading()).toBeFalse();
   });
@@ -387,7 +395,7 @@ describe('OverviewComponent', () => {
     fixture.detectChanges();
     expect(texto('decano-asignado')).toBe('2025-01-01');
 
-    adminServiceSpy.getDecanos.and.returnValue(of({ exitoso: true, datos: [{ ...component.decanos()[0], fechaAsignacion: '' }] }) as never);
+    adminServiceSpy.getDecanosPagina.and.returnValue(of(paginaDecanos([{ ...component.listadoDecanos.filas()[0], fechaAsignacion: '' }])) as never);
     await createComponentWithRole('ADMINISTRADOR');
     fixture.detectChanges();
     expect(texto('decano-asignado')).toBe('—');
@@ -410,7 +418,7 @@ describe('OverviewComponent', () => {
     // El directorio trae un solo decano; la institucion tiene 3 facultades activas (una sin decano en la lista) y 3 decanos.
     await createComponentWithRole('ADMINISTRADOR');
     expect(adminIndicatorsSpy.consultarKpis).toHaveBeenCalled();
-    expect(component.decanos()).toHaveSize(1);
+    expect(component.listadoDecanos.filas()).toHaveSize(1);
     expect(texto('facultades-activas')).toBe('3');
     expect(texto('decanos-activos')).toBe('1');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('de 3 registrados');
@@ -444,7 +452,7 @@ describe('OverviewComponent', () => {
     expect(component.adminEstado()).toBe('error');
     expect(component.adminKpis()).toBeNull();
     expect(texto('facultades-activas')).toBe('Sin datos');
-    expect(component.decanos()).toHaveSize(1);
+    expect(component.listadoDecanos.filas()).toHaveSize(1);
     expect(component.isLoading()).toBeFalse();
   });
 
@@ -464,7 +472,7 @@ describe('OverviewComponent', () => {
   });
 
   it('debe manejar error al cargar decanos para rol ADMINISTRADOR', async () => {
-    adminServiceSpy.getDecanos.and.returnValue(throwError(() => new Error('Error')));
+    adminServiceSpy.getDecanosPagina.and.returnValue(throwError(() => new Error('Error')));
     await createComponentWithRole('ADMINISTRADOR');
     expect(component.isLoading()).toBeFalse();
   });

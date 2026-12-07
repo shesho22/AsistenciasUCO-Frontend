@@ -1042,4 +1042,31 @@ describe('mockBackendInterceptor', () => {
     tick(300);
     expect(ninguna?.totalElementos).toBe(0);
   }));
+  it('PAG-SERVIDOR lote 3: simula facultades, decanos y áreas paginados con búsqueda y estado', fakeAsync(() => {
+    auth.setMockMode(true);
+    const pedir = <T>(ruta: string, params: Record<string, string>): SobrePagina<T> | undefined => {
+      let res: SobrePagina<T> | undefined;
+      httpClient.get<SobrePagina<T>>(`${environment.apiUrl}${ruta}`, { params }).subscribe((r) => (res = r));
+      tick(300);
+      return res;
+    };
+    const facultad = mockStore.facultades.find((f) => !!f.nombre)!;
+    const facultades = pedir<{ nombre: string }>('/admin/facultades/paginadas', { pagina: '1', tamano: '1' });
+    expect(facultades?.elementos).toHaveSize(Math.min(1, mockStore.facultades.length));
+    expect(facultades?.totalElementos).toBe(mockStore.facultades.length);
+    const busquedaFacultad = facultad.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    expect(pedir<{ nombre: string }>('/admin/facultades/paginadas', { busqueda: busquedaFacultad })?.totalElementos).toBeGreaterThan(0);
+    const activas = mockStore.facultades.filter((f) => f.estado === 'ACTIVO').length;
+    expect(pedir('/admin/facultades/paginadas', { estaActiva: 'true' })?.totalElementos).toBe(activas);
+    expect(pedir('/admin/facultades/paginadas', { estaActiva: 'false' })?.totalElementos).toBe(mockStore.facultades.length - activas);
+
+    const decano = mockStore.decanos.find((d) => !!d.numeroIdentificacion)!;
+    expect(pedir('/admin/decanos/paginados', {})?.totalElementos).toBe(mockStore.decanos.length);
+    expect(pedir('/admin/decanos/paginados', { busqueda: String(decano.numeroIdentificacion) })?.totalElementos).toBeGreaterThan(0);
+    const decanosActivos = mockStore.decanos.filter((d) => d.estado === 'ACTIVO').length;
+    expect(pedir('/admin/decanos/paginados', { estaActivo: 'true' })?.totalElementos).toBe(decanosActivos);
+
+    expect(pedir('/admin/areas/paginadas', {})?.totalElementos).toBe(mockStore.areasConocimiento.length);
+    expect(pedir('/admin/areas/paginadas', { busqueda: 'zzz-no-existe' })?.totalElementos).toBe(0);
+  }));
 });

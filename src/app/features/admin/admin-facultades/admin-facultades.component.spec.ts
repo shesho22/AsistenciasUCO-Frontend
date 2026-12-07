@@ -101,7 +101,23 @@ describe('AdminFacultadesComponent', () => {
     fixture = TestBed.createComponent(AdminFacultadesComponent);
     component = fixture.componentInstance;
   });
+  const URL_FACULTADES_PAGINA = `${environment.apiUrl}/admin/facultades/paginadas`;
+  const paginaDe = <T>(elementos: T[], numeroPagina = 1, tamanoPagina = 15, totalElementos = elementos.length) => ({
+    exitoso: true,
+    elementos,
+    numeroPagina,
+    tamanoPagina,
+    totalElementos,
+    totalPaginas: Math.max(1, Math.ceil(totalElementos / tamanoPagina)),
+  });
+  /** PAG-SERVIDOR lote 3: la tabla pide su página al servidor; responde las solicitudes pendientes. */
+  const flushPaginaFacultades = (datos: unknown[] = mockFacultadesApi, total = datos.length) =>
+    http.match((r) => r.method === 'GET' && r.url === URL_FACULTADES_PAGINA).forEach((r) => {
+      const tamano = Number(r.request.params.get('tamano') ?? 15);
+      r.flush(paginaDe(datos, Number(r.request.params.get('pagina') ?? 1), tamano, total));
+    });
   const flushCoordinatorCatalogs = () => {
+    flushPaginaFacultades();
     // ADM-16: el administrador no consulta rutas de coordinador (planes-estudio responde 403 sin alcance de programa).
     http.expectNone(`${environment.apiUrl}/coordinador/planes-estudio`);
     http.expectNone(`${environment.apiUrl}/coordinador/periodos-academicos`);
@@ -111,6 +127,7 @@ describe('AdminFacultadesComponent', () => {
   };
 
   afterEach(() => {
+    flushPaginaFacultades();
     http.verify();
   });
 
@@ -132,16 +149,18 @@ describe('AdminFacultadesComponent', () => {
   });
 
   it('F3-ADM-01: muestra los totales reales (incluido 0) y "—" si el backend no los entrega, sin cifras fijas', () => {
+    const sinConteos = [
+      { id: 'fac-0', nombreFacultad: 'Inactiva en cero', estaActivaFacultad: false, totalProgramas: 0, totalEstudiantes: 0 },
+      { id: 'fac-x', nombreFacultad: 'Sin conteos', estaActivaFacultad: false },
+    ];
     fixture.detectChanges();
     http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({
       exitoso: true,
-      datos: [
-        { id: 'fac-0', nombreFacultad: 'Inactiva en cero', estaActivaFacultad: false, totalProgramas: 0, totalEstudiantes: 0 },
-        { id: 'fac-x', nombreFacultad: 'Sin conteos', estaActivaFacultad: false },
-      ],
+      datos: sinConteos,
     });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
+    flushPaginaFacultades(sinConteos);
     flushCoordinatorCatalogs();
     fixture.detectChanges();
 
@@ -156,14 +175,16 @@ describe('AdminFacultadesComponent', () => {
     expect(celdas(1).slice(2, 4)).toEqual(['—', '—']);
   });
 
-  it('los totales de programas y estudiantes llegan en /admin/facultades, sin consultar indicadores aparte', () => {
+  it('los totales de programas y estudiantes llegan en la página de facultades, sin consultar indicadores aparte', () => {
+    const conTotales = { id: 'fac-1', nombreFacultad: 'Ingeniería', estaActivaFacultad: true, totalProgramas: 5, totalEstudiantes: 120 };
     fixture.detectChanges();
     http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({
       exitoso: true,
-      datos: [{ id: 'fac-1', nombreFacultad: 'Ingeniería', estaActivaFacultad: true, totalProgramas: 5, totalEstudiantes: 120 }],
+      datos: [conTotales],
     });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
+    flushPaginaFacultades([conTotales]);
     flushCoordinatorCatalogs();
     fixture.detectChanges();
 
@@ -710,25 +731,27 @@ describe('AdminFacultadesComponent', () => {
       expect(filas[0].textContent).toContain('320');
       expect(filas[0].querySelector('app-badge')?.textContent).toContain('ACTIVO');
       expect(filas[0].querySelector('[data-testid="acciones-facultad"]')).not.toBeNull();
-      expect(component.pageSize()).toBe(15);
+      expect(component.listado.tamano()).toBe(15);
     });
 
-    it('bloque E: pagina de 15 en 15 y vuelve a la página 1 al cambiar el tamaño', () => {
+    it('bloque E: pide la página al servidor de 15 en 15 y vuelve a la página 1 al cambiar el tamaño', () => {
       iniciar();
-      adminService.cargarFacultades().subscribe();
-      http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({
-        exitoso: true,
-        datos: Array.from({ length: 17 }, (_, i) => ({ ...mockFacultadesApi[0], id: `f-${i}`, nombreFacultad: `Facultad ${i}` })),
-      });
-      http.match(() => true).forEach((r) => r.flush({ exitoso: true, datos: [] }));
+      expect(component.listado.tamano()).toBe(15);
+      component.listado.irAPagina(2);
+      const req2 = http.expectOne((r) => r.url === URL_FACULTADES_PAGINA);
+      expect(req2.request.params.get('pagina')).toBe('2');
+      expect(req2.request.params.get('tamano')).toBe('15');
+      req2.flush(paginaDe([mockFacultadesApi[0], mockFacultadesApi[1]], 2, 15, 17));
       fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="facultad-fila"]')).toHaveSize(15);
-      expect(component.pagedFacultades()).toHaveSize(15);
-      component.currentPage.set(2);
-      expect(component.pagedFacultades()).toHaveSize(2);
-      component.cambiarTamanoPagina(30);
-      expect(component.currentPage()).toBe(1);
-      expect(component.pagedFacultades()).toHaveSize(17);
+      expect(component.listado.pagina()).toBe(2);
+      expect(component.listado.total()).toBe(17);
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="facultad-fila"]')).toHaveSize(2);
+      component.listado.cambiarTamano(30);
+      const req3 = http.expectOne((r) => r.url === URL_FACULTADES_PAGINA);
+      expect(req3.request.params.get('pagina')).toBe('1');
+      expect(req3.request.params.get('tamano')).toBe('30');
+      req3.flush(paginaDe(mockFacultadesApi, 1, 30, 17));
+      expect(component.listado.pagina()).toBe(1);
     });
 
     it('cada tarjeta muestra "Ver Programas" y un menu; Editar, Cambiar decano y Activar/Desactivar no estan sueltos', () => {

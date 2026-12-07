@@ -11,7 +11,7 @@ import { FiltrosPlegablesComponent } from '../../../shared/components/filtros-pl
 import { ErrorCargaComponent } from '../../../shared/components/error-carga/error-carga.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
-import { FiltroEstado } from '../../../shared/utils/listado-paginado';
+import { FiltroEstado, estadoComoFiltro } from '../../../shared/utils/listado-paginado';
 import { SelectorModoComponent, OpcionModo } from '../../../shared/components/selector-modo/selector-modo.component';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
 import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
@@ -25,7 +25,8 @@ import { parseIdentificationNumber, validateInstitutionalEmail } from '../../../
 import { getPersonNameError, getPersonNamesError, getSafeTextError, getStaffEmailError, NAME_MAX_LENGTH } from '../../../core/validation/form-fields.util';
 import { StudentRegistrationConfigService } from '../../../core/services/student-registration-config.service';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
-import { finalize } from 'rxjs';
+import { Subject, finalize } from 'rxjs';
+import { debounceTime } from 'rxjs/operators';
 import { IdentidadEsperada, UltimaPeticion, advertirRegistroNoListado } from '../../../core/utils/registro-confirmado.util';
 import { CorreccionIdentidadService } from '../../../core/services/correccion-identidad.service';
 import { CorregirIdentidadPayload, IdentidadActual } from '../../../core/models/correccion-identidad.model';
@@ -79,7 +80,7 @@ const NOMBRE_FACULTAD_MAX = 50;
             >
               <span>+</span> Registrar decano
             </button>
-            <span data-testid="contador-decanos" class="px-3.5 py-2 rounded-xl bg-warm-100 text-xs font-bold text-warm-800 border border-warm-200">{{ isLoading() && decanos().length === 0 ? '…' : filteredDecanos().length }} Decanos</span>
+            <span data-testid="contador-decanos" class="px-3.5 py-2 rounded-xl bg-warm-100 text-xs font-bold text-warm-800 border border-warm-200">{{ isLoading() && decanos().length === 0 ? '…' : totalDecanos() }} Decanos</span>
           </div>
         </app-page-header>
 
@@ -114,7 +115,7 @@ const NOMBRE_FACULTAD_MAX = 50;
             <app-error-carga [error]="errorCarga()!" (reintentar)="cargarDecanos()" />
           } @else if (isLoading() && decanos().length === 0) {
             <p role="status" class="text-sm text-warm-500 text-center py-6">Cargando decanos…</p>
-          } @else if (filteredDecanos().length === 0) {
+          } @else if (decanos().length === 0) {
             <p class="text-sm text-warm-500 text-center py-6">No hay decanos que coincidan con la búsqueda.</p>
           } @else {
             <div class="tabla-scroll">
@@ -129,7 +130,7 @@ const NOMBRE_FACULTAD_MAX = 50;
                   </tr>
                 </thead>
                 <tbody>
-                  @for (decano of decanosPagina(); track decano.id) {
+                  @for (decano of decanos(); track decano.id) {
                     <tr class="border-b border-warm-50">
                       <td class="py-2 pr-3">
                         <span class="font-semibold text-warm-900 block">{{ decano.nombreCompleto || (decano.nombres + ' ' + decano.apellidos).trim() }}</span>
@@ -166,7 +167,7 @@ const NOMBRE_FACULTAD_MAX = 50;
             </div>
           }
           <app-pagination
-            [totalItems]="filteredDecanos().length"
+            [totalItems]="totalDecanos()"
             [totalPages]="totalPaginas()"
             [pageSize]="tamano()"
             [currentPage]="pagina()"
@@ -396,7 +397,11 @@ export class AdminDecanosComponent implements OnInit {
   filtrosActivos = computed(() => (this.estado() !== 'TODOS' ? 1 : 0));
   /** Fallo de la ultima carga (null si fue bien): permite ofrecer reintento en vez de una lista vacia. */
   errorCarga = signal<LoadErrorState | null>(null);
-  /** La API de decanos no pagina: se pagina en el cliente sobre la lista ya filtrada. */
+  /**
+   * PAG-SERVIDOR lote 3: `decanos` es la página visible que entrega el servidor (`GET /admin/decanos/paginados`) con la búsqueda
+   * (espera de 300 ms) y el estado; `totalDecanos` es el total que cumple el filtro.
+   */
+  totalDecanos = signal(0);
   pagina = signal(1);
   tamano = signal(10);
   private readonly ultimaPeticionDecanos = new UltimaPeticion();
@@ -418,56 +423,34 @@ export class AdminDecanosComponent implements OnInit {
     estado: 'ACTIVO',
   };
 
-  filteredDecanos = computed(() => {
-    const query = this.busqueda().toLowerCase().trim();
-    const estado = this.estado();
+  totalPaginas = computed(() => Math.max(1, Math.ceil(this.totalDecanos() / this.tamano())));
 
-    return this.decanos().filter((item) => {
-      const nombres = (item.nombres || '').toLowerCase();
-      const apellidos = (item.apellidos || '').toLowerCase();
-      const nombreCompleto = (item.nombreCompleto || '').toLowerCase();
-      const facultad = (item.facultad || item.nombreFacultad || '').toLowerCase();
-      const doc = (item.numeroIdentificacion || '');
-
-      const matchQuery =
-        !query ||
-        nombres.includes(query) ||
-        apellidos.includes(query) ||
-        nombreCompleto.includes(query) ||
-        facultad.includes(query) ||
-        doc.includes(query);
-
-      const matchEstado = estado === 'TODOS' || item.estado === estado;
-
-      return matchQuery && matchEstado;
-    });
-  });
-
-  totalPaginas = computed(() => Math.max(1, Math.ceil(this.filteredDecanos().length / this.tamano())));
-
-  decanosPagina = computed(() => {
-    const inicio = (this.pagina() - 1) * this.tamano();
-    return this.filteredDecanos().slice(inicio, inicio + this.tamano());
-  });
+  private readonly busqueda$ = new Subject<void>();
+  private readonly busquedaSub = this.busqueda$.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(() => this.cargarDecanos());
 
   onBusqueda(valor: string): void {
     this.busqueda.set(valor);
     this.pagina.set(1);
+    this.busqueda$.next();
   }
 
   onEstado(valor: FiltroEstado): void {
     this.estado.set(valor);
     this.pagina.set(1);
+    this.cargarDecanos();
   }
 
   irAPagina(pagina: number): void {
     this.pagina.set(pagina);
+    this.cargarDecanos();
   }
 
   cambiarTamano(tamano: number): void {
     this.tamano.set(tamano);
     this.pagina.set(1);
+    this.cargarDecanos();
   }
+
 
   identidadDe(d: DecanoItem): IdentidadActual {
     // CIERRE-W1B: los cuatro campos de nombre los entrega el backend; no se parten cadenas.
@@ -585,27 +568,50 @@ export class AdminDecanosComponent implements OnInit {
     const peticion = this.ultimaPeticionDecanos.iniciar();
     this.isLoading.set(true);
     this.errorCarga.set(null);
-    this.adminService.getDecanos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (res) => {
-        if (!this.ultimaPeticionDecanos.esVigente(peticion)) {
-          return;
-        }
-        const datos = res.datos || [];
-        this.decanos.set(datos);
-        // Si la lista se acorto al recargar, la pagina actual puede quedar fuera de rango.
-        this.pagina.set(Math.min(this.pagina(), this.totalPaginas()));
-        this.isLoading.set(false);
-        advertirRegistroNoListado(datos, identidadEsperada, (aviso) => this.toast.warning(aviso));
-      },
-      error: (err) => {
-        if (!this.ultimaPeticionDecanos.esVigente(peticion)) {
-          return;
-        }
-        this.isLoading.set(false);
-        this.errorCarga.set(classifyLoadError(err));
-        this.toast.error(getApiErrorMessage(err));
-      },
-    });
+    this.adminService
+      .getDecanosPagina({
+        busqueda: this.busqueda().trim() || null,
+        estaActivo: estadoComoFiltro(this.estado()),
+        pagina: this.pagina(),
+        tamano: this.tamano(),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          if (!this.ultimaPeticionDecanos.esVigente(peticion)) {
+            return;
+          }
+          this.decanos.set(res.elementos ?? []);
+          this.totalDecanos.set(Number(res.totalElementos ?? 0));
+          this.isLoading.set(false);
+          // Si la lista se acorto al recargar, la pagina actual puede quedar fuera de rango.
+          if (this.pagina() > this.totalPaginas()) {
+            this.irAPagina(this.totalPaginas());
+          }
+        },
+        error: (err) => {
+          if (!this.ultimaPeticionDecanos.esVigente(peticion)) {
+            return;
+          }
+          this.isLoading.set(false);
+          this.errorCarga.set(classifyLoadError(err));
+          this.toast.error(getApiErrorMessage(err));
+        },
+      });
+    if (identidadEsperada) {
+      this.verificarRegistroListado(identidadEsperada);
+    }
+  }
+
+  /** Tras un alta confirmada, busca a la persona en el servidor (no solo en la página visible) y avisa si aún no aparece. */
+  private verificarRegistroListado(identidad: IdentidadEsperada): void {
+    this.adminService
+      .getDecanosPagina({ busqueda: identidad.numeroIdentificacion, pagina: 1, tamano: 20 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => advertirRegistroNoListado(res.elementos ?? [], identidad, (aviso) => this.toast.warning(aviso)),
+        error: () => advertirRegistroNoListado([], identidad, (aviso) => this.toast.warning(aviso)),
+      });
   }
 
   toggleEstado(decano: DecanoItem): void {
@@ -615,6 +621,8 @@ export class AdminDecanosComponent implements OnInit {
           const updated = this.decanos().map((d) => (d.id === decano.id ? res.datos! : d));
           this.decanos.set(updated);
           this.toast.success(res.mensajeUsuario || mensajeUi('UI_ADMIN_DECANOS_003'));
+          // Con un filtro de estado, el decano cambiado puede salir de la página: se recarga desde el servidor.
+          if (this.estado() !== 'TODOS') this.cargarDecanos();
         }
       },
       error: (err) => this.toast.error(getApiErrorMessage(err)),
@@ -819,7 +827,18 @@ export class AdminDecanosComponent implements OnInit {
   onDecanoSeleccionadoDelDirectorio(user: UserPickerItem): void {
     this.isPickerModalOpen.set(false);
 
-    const yaExiste = this.decanos().some(
+    // PAG-SERVIDOR lote 3: la página visible no tiene a todos los decanos; se busca a la persona en el servidor.
+    this.adminService
+      .getDecanosPagina({ busqueda: user.numeroIdentificacion || user.correo || null, pagina: 1, tamano: 20 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => this.continuarConPersonaDelDirectorio(user, res.elementos ?? []),
+        error: () => this.continuarConPersonaDelDirectorio(user, this.decanos()),
+      });
+  }
+
+  private continuarConPersonaDelDirectorio(user: UserPickerItem, decanos: ReadonlyArray<DecanoItem>): void {
+    const yaExiste = decanos.some(
       (d) =>
         d.id === user.id ||
         (d.numeroIdentificacion && d.numeroIdentificacion === user.numeroIdentificacion) ||

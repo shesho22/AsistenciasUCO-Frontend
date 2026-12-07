@@ -93,7 +93,16 @@ import { SessionTimeZoneService } from '../../../core/services/session-timezone.
       @switch (userRole()) {
         @case ('ADMINISTRADOR') {
           @defer (on immediate) {
-            <app-overview-admin [decanos]="decanos()" [kpis]="adminKpis()" [estado]="adminEstado()" />
+            <app-overview-admin
+              [decanos]="listadoDecanos.filas()"
+              [totalDecanos]="listadoDecanos.total()"
+              [pagina]="listadoDecanos.pagina()"
+              [tamanoPagina]="listadoDecanos.tamano()"
+              (paginaChange)="listadoDecanos.irAPagina($event)"
+              (tamanoPaginaChange)="listadoDecanos.cambiarTamano($event)"
+              [kpis]="adminKpis()"
+              [estado]="adminEstado()"
+            />
           } @placeholder {
             <div class="min-h-56 rounded-2xl bg-white animate-pulse" aria-hidden="true"></div>
           }
@@ -216,7 +225,11 @@ export class OverviewComponent implements OnInit {
   totalStudentsCount = signal<number | null>(null);
 
   // Datos Administrador (CIERRE-W3I: las cifras las calcula la base; solo el directorio de decanos se lista)
-  decanos = signal<DecanoItem[]>([]);
+  /** PAG-SERVIDOR lote 3: el directorio de decanos del inicio es una página del servidor (GET /admin/decanos/paginados). */
+  readonly listadoDecanos = new ListadoPaginado<DecanoItem>(
+    (pagina, tamano) => this.adminService.getDecanosPagina({ pagina, tamano }),
+    () => undefined
+  );
   adminKpis = signal<KpisInstitucion | null>(null);
   adminEstado = signal<EstadoIndicadores>('cargando');
 
@@ -266,15 +279,9 @@ export class OverviewComponent implements OnInit {
             this.adminEstado.set('error');
           },
         });
-        this.adminService.getDecanos().subscribe({
-          next: (res) => {
-            if (res.exitoso && res.datos) {
-              this.decanos.set(res.datos);
-            }
-            this.isLoading.set(false);
-          },
-          error: () => this.isLoading.set(false),
-        });
+        this.listadoDecanos.tamano.set(TAMANO_PAGINA_TABLA);
+        this.listadoDecanos.cargar();
+        this.isLoading.set(false);
         break;
 
       case 'DECANO':

@@ -36,6 +36,10 @@ describe('DEUDA-001 P4a TD-119: AdminFacultadesComponent sin «CC» inventado en
     http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [facultad] });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: decanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
+    // PAG-SERVIDOR lote 3: la tabla pide su página aparte del listado completo.
+    http
+      .expectOne((r) => r.url === `${environment.apiUrl}/admin/facultades/paginadas`)
+      .flush({ exitoso: true, elementos: [facultad], numeroPagina: 1, tamanoPagina: 15, totalElementos: 1, totalPaginas: 1 });
     component.abrirModalVincularDecano(component.facultades()[0]);
     fixture.detectChanges();
   });
