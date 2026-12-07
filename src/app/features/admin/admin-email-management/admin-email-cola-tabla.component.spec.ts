@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NotificacionSalienteAdminDto } from '../../../core/services/admin-email-notification.service';
+import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
 import { AdminEmailColaTablaComponent } from './admin-email-cola-tabla.component';
 
 describe('AdminEmailColaTablaComponent', () => {
@@ -63,6 +64,16 @@ describe('AdminEmailColaTablaComponent', () => {
     fixture.componentRef.setInput('reintentandoId', base.id);
     fixture.detectChanges();
     expect((el().querySelector('tbody button') as HTMLButtonElement).disabled).toBeTrue();
+  });
+
+  it('UTC-ZONA-001: muestra la fecha de creación en la zona del usuario con el formateador único', () => {
+    const zona = TestBed.inject(SessionTimeZoneService);
+    zona.setManualTimeZone('America/Bogota');
+    fixture.componentRef.setInput('items', [base]);
+    fixture.detectChanges();
+    // 14:10 UTC = 09:10 en Bogotá (UTC-5).
+    expect(el().textContent).toContain('05/11/2026 09:10');
+    zona.setAutomatic();
   });
 
   it('muestra el mensaje vacío sin correos', () => {

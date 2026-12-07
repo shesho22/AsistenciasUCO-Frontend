@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { CambioParametroDto, ParametroAdminDto } from '../../../core/models/role-management.model';
 import { AdminManagementService } from '../../../core/services/admin-management.service';
+import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import { ParametrosRespaldoComponent } from './parametros-respaldo.component';
 
@@ -289,16 +290,22 @@ describe('ParametrosRespaldoComponent', () => {
       fixture.detectChanges();
     }
 
-    it('consulta los cambios del parámetro y los lista', () => {
+    it('consulta los cambios del parámetro y los lista con la hora en la zona del usuario (UTC-ZONA-001)', () => {
+      const zona = TestBed.inject(SessionTimeZoneService);
+      zona.setManualTimeZone('America/Bogota');
       admin.consultarCambiosParametro.and.returnValue(of(respuesta([cambio(1), cambio(2)])));
       abrirHistorial();
       expect(admin.consultarCambiosParametro).toHaveBeenCalledWith('p-1', 1, 10);
       expect(q('[data-testid="modal-historial"]')).toBeTruthy();
       const rows = el().querySelectorAll('[data-testid="fila-cambio"]');
       expect(rows.length).toBe(2);
-      expect(rows[0].textContent).toContain('01/11/2026 10:00');
+      // 10:00 UTC = 05:00 en Bogotá (UTC-5): ya no se muestra la hora UTC cruda.
+      expect(rows[0].textContent).toContain('01/11/2026 05:00');
+      expect(rows[0].textContent).not.toContain('10:00');
       expect(rows[0].textContent).toContain('Ajuste de política');
       expect(rows[0].textContent).toContain('Ana Admin');
+      expect(q('[data-testid="modal-historial"]')!.textContent).toContain('Horas en America/Bogota');
+      zona.setAutomatic();
     });
 
     it('muestra guion en los campos nulos y estado vacío sin cambios', () => {

@@ -24,6 +24,7 @@ import { ATTENDANCE_NOW } from '../../../../core/utils/attendance-now.token';
 import { ActionMenuItem } from '../../../../shared/components/action-menu/action-menu.component';
 import { QrProyeccionComponent } from '../../../../shared/components/qr-proyeccion/qr-proyeccion.component';
 import { getApiErrorMessage } from '../../../../core/api/errors/api-error.util';
+import { SessionTimeZoneService } from '../../../../core/services/session-timezone.service';
 
 /** Segundos de gracia tras la hora de rotacion antes de pedir el QR por HTTP (VAL F12-06). */
 export const MARGEN_RESINCRONIZACION_QR_SEGUNDOS = 5;
@@ -85,6 +86,7 @@ const ESTADOS_SIN_CANAL: ReadonlySet<RealtimeConnectionState> = new Set<Realtime
 })
 export class TomaQrProyeccionComponent {
   private readonly realtime = inject(RealtimeService);
+  private readonly timeZone = inject(SessionTimeZoneService);
   private readonly qrService = inject(AsistenciaQrService);
   private readonly now = inject(ATTENDANCE_NOW);
 
@@ -145,12 +147,7 @@ export class TomaQrProyeccionComponent {
   protected readonly proximaRotacion = computed(() => {
     const ms = this.proximaRotacionMs();
     if (Number.isNaN(ms)) return '--:--:--';
-    return new Date(ms).toLocaleTimeString('es-CO', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
+    return this.timeZone.formatClock(ms, true);
   });
 
   /** Alternar entre dos animaciones identicas reinicia la barra CSS con cada QR nuevo, sin temporizadores. */

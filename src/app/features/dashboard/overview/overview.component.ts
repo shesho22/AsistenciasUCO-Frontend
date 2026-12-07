@@ -58,6 +58,7 @@ import { OverviewDeanComponent } from './components/overview-dean.component';
 import { OverviewCoordinatorComponent } from './components/overview-coordinator.component';
 import { OverviewTeacherComponent } from './components/overview-teacher.component';
 import { OverviewStudentComponent } from './components/overview-student.component';
+import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
 
 @Component({
   selector: 'app-overview',
@@ -153,6 +154,7 @@ import { OverviewStudentComponent } from './components/overview-student.componen
 })
 export class OverviewComponent implements OnInit {
   private readonly authService = inject(AuthService);
+  private readonly timeZone = inject(SessionTimeZoneService);
   private readonly courseService = inject(CourseService);
   private readonly adminService = inject(AdminManagementService);
   private readonly deanService = inject(DeanManagementService);
@@ -446,7 +448,11 @@ export class OverviewComponent implements OnInit {
 
   private itemsExtraordinarias(subtituloDe: (x: SesionCalendario) => string): ClaseHorarioItem[] {
     const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-    const hora = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    // UTC-ZONA-001: día y hora del instante en la zona efectiva del usuario (no la del navegador si eligió otra).
+    const diaLocal = (iso: string): string => {
+      const fecha = this.timeZone.presentTemporal(iso)?.date;
+      return fecha ? dias[new Date(`${fecha}T00:00:00Z`).getUTCDay()] : '';
+    };
     return this.sesionesExtraordinarias().map((x) => {
       const inicio = new Date(x.fechaHoraInicioUtc);
       const fin = new Date(x.fechaHoraFinUtc);
@@ -454,9 +460,9 @@ export class OverviewComponent implements OnInit {
         idGrupo: x.idGrupo,
         codigoMateria: x.codigoAsignatura,
         nombreMateria: x.nombreAsignatura,
-        dia: dias[inicio.getDay()],
-        horaInicio: hora(inicio),
-        horaFin: hora(fin),
+        dia: diaLocal(x.fechaHoraInicioUtc),
+        horaInicio: this.timeZone.formatClock(inicio),
+        horaFin: this.timeZone.formatClock(fin),
         subtitulo: subtituloDe(x),
         inicio,
         fin,
