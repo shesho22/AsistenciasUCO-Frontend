@@ -1,31 +1,42 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, debounceTime } from 'rxjs';
 import { TomaAsistenciaService } from '../../../../core/services/toma-asistencia.service';
 import { SessionTimeZoneService } from '../../../../core/services/session-timezone.service';
-import { AsistenciaToma, ResumenTomasEstudiante, TomaAsistencia } from '../../../../core/models/toma-asistencia.model';
+import {
+  PaginaApi,
+  ResumenTomasEstudiante,
+  ResumenTomasEstudiantePaginado,
+  TomaAsistencia,
+} from '../../../../core/models/toma-asistencia.model';
 import { detalleExcusaSesion, etiquetaEstadoSesion } from '../../../../core/utils/estado-sesion-estudiante.util';
 import { getApiErrorMessage } from '../../../../core/api/errors/api-error.util';
-import { TAMANO_PAGINA_TOMA, cargarTodasLasPaginas } from './toma-paginas.util';
+import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
+import { TAMANO_PAGINA_TABLA, TAMANOS_PAGINA_TABLA } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 import { ClaveEstadoToma, ETIQUETA_ESTADO_TOMA, claveEstadoToma } from './toma-estado';
 
 interface FilaResumen {
   estudianteId: string;
   nombre: string;
   celdas: { tomaId: string; estado: ClaveEstadoToma }[];
-  /** Minutos y estado de la sesión, calculados por el backend; `null` si aún no llegan. */
-  resumen: ResumenTomasEstudiante | null;
+  /** Minutos y estado de la sesión, calculados por el backend. */
+  resumen: ResumenTomasEstudiante;
 }
+
+/** Espera tras la última tecla antes de pedir la búsqueda al servidor. */
+export const ESPERA_BUSQUEDA_RESUMEN_MS = 300;
 
 const CLAVES: readonly ClaveEstadoToma[] = ['AN', 'SJC', 'EX', 'SIN'];
 
 /**
  * Resumen de la sesión: matriz estudiante × toma con el estado de cada uno (Presente, Falta, Excusa, Sin registro)
- * y la asistencia de la sesión. Refleja lo guardado en el backend: la matriz sale de `GET /tomas/{id}/asistencias` y los
- * minutos y el estado de `GET /sesiones/{id}/tomas/resumen`. El cliente no calcula horas ni minutos.
+ * y la asistencia de la sesión. Refleja lo guardado en el backend. PAG-SERVIDOR lote 6: la página, la búsqueda y el estado
+ * de cada estudiante en cada toma salen de `GET /sesiones/{id}/tomas/resumen/paginado`. El cliente no calcula horas ni minutos.
  */
 @Component({
   selector: 'app-resumen-sesion-tomas',
   standalone: true,
+  imports: [PaginationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="space-y-4" aria-label="Resumen de la sesión por toma" data-testid="resumen-sesion">
@@ -40,7 +51,7 @@ const CLAVES: readonly ClaveEstadoToma[] = ['AN', 'SJC', 'EX', 'SIN'];
           aria-label="Buscar estudiante en el resumen"
           placeholder="Buscar por nombre…"
           [value]="busqueda()"
-          (input)="busqueda.set(valorDe($event))"
+          (input)="cambiarBusqueda(valorDe($event))"
           class="w-full md:w-72 bg-warm-50 text-warm-900 border border-warm-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
       </div>
@@ -78,7 +89,7 @@ const CLAVES: readonly ClaveEstadoToma[] = ['AN', 'SJC', 'EX', 'SIN'];
               </tr>
             </thead>
             <tbody class="divide-y divide-warm-100">
-              @for (f of filasVisibles(); track f.estudianteId) {
+              @for (f of filas(); track f.estudianteId) {
                 <tr [attr.data-testid]="'fila-resumen-' + f.estudianteId">
                   <th scope="row" class="py-2.5 px-3 font-semibold text-warm-900 sticky left-0 bg-white z-10">{{ f.nombre }}</th>
                   @for (c of f.celdas; track c.tomaId) {
@@ -92,13 +103,9 @@ const CLAVES: readonly ClaveEstadoToma[] = ['AN', 'SJC', 'EX', 'SIN'];
                     </td>
                   }
                   <td class="py-2.5 px-3 text-center font-semibold whitespace-nowrap" [attr.data-testid]="'asistencia-' + f.estudianteId">
-                    @if (f.resumen; as r) {
-                      {{ textoAsistencia(r) }}
-                      @if (detalleExcusa(r)) {
-                        <span class="block font-normal text-warm-600">{{ detalleExcusa(r) }}</span>
-                      }
-                    } @else {
-                      <span class="font-normal text-warm-600">—</span>
+                    {{ textoAsistencia(f.resumen) }}
+                    @if (detalleExcusa(f.resumen)) {
+                      <span class="block font-normal text-warm-600">{{ detalleExcusa(f.resumen) }}</span>
                     }
                   </td>
                 </tr>
@@ -106,6 +113,20 @@ const CLAVES: readonly ClaveEstadoToma[] = ['AN', 'SJC', 'EX', 'SIN'];
             </tbody>
           </table>
         </div>
+        @if (totalElementos() > 0) {
+          <app-pagination
+            [totalItems]="totalElementos()"
+            [currentPage]="pagina()"
+            [pageSize]="tamanoPagina()"
+            [pageSizeOptions]="tamanosPagina"
+            (pageChange)="pagina.set($event)"
+            (pageSizeChange)="cambiarTamano($event)"
+          />
+        } @else if (!cargando() && !error()) {
+          <p class="text-sm text-warm-500 text-center py-4" data-testid="resumen-vacio">
+            {{ busquedaAplicada() ? 'Ningún estudiante coincide con la búsqueda.' : 'No hay estudiantes en la sesión.' }}
+          </p>
+        }
       }
     </section>
   `,
@@ -113,63 +134,60 @@ const CLAVES: readonly ClaveEstadoToma[] = ['AN', 'SJC', 'EX', 'SIN'];
 export class ResumenSesionTomasComponent {
   private readonly service = inject(TomaAsistenciaService);
   private readonly zona = inject(SessionTimeZoneService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly tomas = input.required<TomaAsistencia[]>();
   readonly sesionId = input.required<string>();
 
   protected readonly claves = CLAVES;
+  protected readonly tamanosPagina = [...TAMANOS_PAGINA_TABLA];
   protected readonly busqueda = signal('');
+  protected readonly busquedaAplicada = signal('');
+  protected readonly pagina = signal(1);
+  protected readonly tamanoPagina = signal(TAMANO_PAGINA_TABLA);
   protected readonly cargando = signal(false);
   protected readonly error = signal<string | null>(null);
-  private readonly porToma = signal<ReadonlyMap<string, AsistenciaToma[]>>(new Map());
-  private readonly resumenes = signal<ReadonlyMap<string, ResumenTomasEstudiante>>(new Map());
+  private readonly respuesta = signal<PaginaApi<ResumenTomasEstudiantePaginado> | null>(null);
+  private readonly busquedas = new Subject<string>();
+
+  protected readonly totalElementos = computed(() => this.respuesta()?.totalElementos ?? 0);
 
   protected readonly filas = computed<FilaResumen[]>(() => {
     const tomas = this.tomas();
-    const datos = this.porToma();
-    const resumenes = this.resumenes();
-    const nombres = new Map<string, string>();
-    for (const t of tomas) {
-      for (const r of datos.get(t.idToma) ?? []) nombres.set(r.estudianteId, r.nombreCompleto);
-    }
-    for (const r of resumenes.values()) nombres.set(r.estudianteId, r.nombreCompleto);
-    return [...nombres]
-      .sort((a, b) => a[1].localeCompare(b[1], 'es'))
-      .map(([estudianteId, nombre]) => {
-        const celdas = tomas.map((t) => {
-          const registro = datos.get(t.idToma)?.find((r) => r.estudianteId === estudianteId);
-          return { tomaId: t.idToma, estado: claveEstadoToma(registro?.estado ?? null) };
-        });
-        return { estudianteId, nombre, celdas, resumen: resumenes.get(estudianteId) ?? null };
-      });
-  });
-
-  protected readonly filasVisibles = computed(() => {
-    const consulta = this.busqueda().trim().toLowerCase();
-    return consulta === '' ? this.filas() : this.filas().filter((f) => f.nombre.toLowerCase().includes(consulta));
+    return (this.respuesta()?.elementos ?? []).map((r) => {
+      const estados = new Map(r.tomas.map((t) => [t.tomaId, t.estado] as const));
+      return {
+        estudianteId: r.estudianteId,
+        nombre: r.nombreCompleto,
+        celdas: tomas.map((t) => ({ tomaId: t.idToma, estado: claveEstadoToma(estados.get(t.idToma) ?? null) })),
+        resumen: r,
+      };
+    });
   });
 
   constructor() {
+    // Cada vez que llegan las tomas recargadas (guardado, SSE) o cambia la página o la búsqueda, se pide la página.
     effect((onCleanup) => {
       const tomas = this.tomas();
       const sesionId = this.sesionId();
+      const busqueda = this.busquedaAplicada();
+      const pagina = this.pagina();
+      const tamano = this.tamanoPagina();
       if (tomas.length === 0) {
-        this.porToma.set(new Map());
-        this.resumenes.set(new Map());
+        untracked(() => this.respuesta.set(null));
         return;
       }
-      this.cargando.set(true);
-      const sub = forkJoin([
-        forkJoin(
-          tomas.map((t) => cargarTodasLasPaginas((pagina) => this.service.consultarAsistencias(t.idToma, pagina, TAMANO_PAGINA_TOMA)))
-        ),
-        this.service.consultarResumenSesion(sesionId),
-      ]).subscribe({
-        next: ([listas, resumen]) => {
+      untracked(() => this.cargando.set(true));
+      const sub = this.service.consultarResumenSesionPaginado(sesionId, busqueda, pagina, tamano).subscribe({
+        next: (respuesta) => {
           this.error.set(null);
-          this.porToma.set(new Map(tomas.map((t, i) => [t.idToma, listas[i]] as const)));
-          this.resumenes.set(new Map(resumen.datos.map((r) => [r.estudianteId, r] as const)));
           this.cargando.set(false);
+          // Si la página quedó vacía (la búsqueda o el padrón la acortó), se va a la última que exista.
+          if (respuesta.elementos.length === 0 && pagina > 1 && respuesta.totalPaginas > 0) {
+            this.pagina.set(respuesta.totalPaginas);
+            return;
+          }
+          this.respuesta.set(respuesta);
         },
         error: (err: unknown) => {
           this.error.set(getApiErrorMessage(err));
@@ -177,7 +195,24 @@ export class ResumenSesionTomasComponent {
         },
       });
       onCleanup(() => sub.unsubscribe());
-    }, { allowSignalWrites: true });
+    });
+
+    this.busquedas
+      .pipe(debounceTime(ESPERA_BUSQUEDA_RESUMEN_MS), takeUntilDestroyed(this.destroyRef))
+      .subscribe((texto) => {
+        this.busquedaAplicada.set(texto.trim());
+        this.pagina.set(1);
+      });
+  }
+
+  protected cambiarBusqueda(texto: string): void {
+    this.busqueda.set(texto);
+    this.busquedas.next(texto);
+  }
+
+  protected cambiarTamano(tamano: number): void {
+    this.tamanoPagina.set(tamano);
+    this.pagina.set(1);
   }
 
   protected valorDe(evento: Event): string {

@@ -72,7 +72,7 @@ describe('TeacherGrupoDecisionesComponent', () => {
 
   it('lista las decisiones pendientes del grupo con estudiante, documento, semáforo y botón Decidir', () => {
     crear();
-    expect(servicio.consultarDocente).toHaveBeenCalledWith({ soloPendientes: true, grupoId: 'g1', pagina: 1, tamano: 50 });
+    expect(servicio.consultarDocente).toHaveBeenCalledWith({ soloPendientes: true, grupoId: 'g1', pagina: 1, tamano: 15 });
     const texto = el().textContent ?? '';
     expect(texto).toContain('Decisiones pendientes');
     expect(texto).toContain('Ana Pérez');
@@ -82,14 +82,15 @@ describe('TeacherGrupoDecisionesComponent', () => {
     expect(texto).toContain('22.5');
   });
 
-  it('bloque E: las decisiones son filas de una tabla, la más reciente primero, paginadas de 15 en 15', () => {
-    const muchas = Array.from({ length: 17 }, (_, i) => ({
+  it('bloque E + PAG-SERVIDOR lote 6: filas de una tabla en el orden del servidor, 15 por página pedidas al servidor', () => {
+    const fila = (i: number) => ({
       ...revision,
       id: `rev-${i}`,
       estudiante: { id: `e${i}`, nombreCompleto: `Estudiante ${i}` },
       fechaCreacionUtc: `2026-11-${String(i + 1).padStart(2, '0')}T10:00:00Z`,
-    }));
-    servicio.consultarDocente.and.returnValue(of(pagina(muchas)));
+    });
+    // El SP ya entrega la más reciente primero: la página 1 trae de la 16 a la 2.
+    servicio.consultarDocente.and.returnValue(of({ ...pagina(Array.from({ length: 15 }, (_, i) => fila(16 - i))), totalElementos: 17 }));
     crear();
 
     const filas = () => el().querySelectorAll('app-tabla-datos tbody tr[data-testid="decision-fila"]');
@@ -97,11 +98,36 @@ describe('TeacherGrupoDecisionesComponent', () => {
     expect(filas()[0].textContent).toContain('Estudiante 16');
     expect(filas()[0].querySelector('[data-testid="decision-decidir"]')).toBeTruthy();
     expect(filas()[0].querySelector('[data-testid="decision-documento"]')?.textContent).toContain('1020304050');
+    expect(el().textContent).toContain('17');
 
-    (fixture.componentInstance as unknown as { pagina: { set(n: number): void } }).pagina.set(2);
+    servicio.consultarDocente.and.returnValue(of({ ...pagina([fila(1), fila(0)]), numeroPagina: 2, totalElementos: 17 }));
+    (fixture.componentInstance as unknown as { irAPagina(n: number): void }).irAPagina(2);
     fixture.detectChanges();
+    expect(servicio.consultarDocente).toHaveBeenCalledWith({ soloPendientes: true, grupoId: 'g1', pagina: 2, tamano: 15 });
     expect(filas()).toHaveSize(2);
     expect(filas()[1].textContent).toContain('Estudiante 0');
+
+    servicio.consultarDocente.and.returnValue(of({ ...pagina(Array.from({ length: 17 }, (_, i) => fila(16 - i))), tamanoPagina: 30 }));
+    (fixture.componentInstance as unknown as { cambiarTamano(n: number): void }).cambiarTamano(30);
+    fixture.detectChanges();
+    expect(servicio.consultarDocente).toHaveBeenCalledWith({ soloPendientes: true, grupoId: 'g1', pagina: 1, tamano: 30 });
+    expect(filas()).toHaveSize(17);
+  });
+
+  it('PAG-SERVIDOR lote 6: si tras decidir la página queda vacía, pide la última página con datos', () => {
+    const fila = (i: number) => ({ ...revision, id: `rev-${i}`, estudiante: { id: `e${i}`, nombreCompleto: `Estudiante ${i}` } });
+    servicio.consultarDocente.and.returnValue(of({ ...pagina(Array.from({ length: 15 }, (_, i) => fila(i))), totalElementos: 16 }));
+    crear();
+    servicio.consultarDocente.and.returnValue(of({ ...pagina([fila(15)]), numeroPagina: 2, totalElementos: 16 }));
+    (fixture.componentInstance as unknown as { irAPagina(n: number): void }).irAPagina(2);
+    servicio.consultarDocente.and.returnValues(
+      of({ ...pagina([]), numeroPagina: 2, totalElementos: 15 }),
+      of({ ...pagina(Array.from({ length: 15 }, (_, i) => fila(i))), totalElementos: 15 })
+    );
+    (fixture.componentInstance as unknown as { alRegistrarDecision(): void }).alRegistrarDecision();
+    fixture.detectChanges();
+    expect(servicio.consultarDocente).toHaveBeenCalledWith({ soloPendientes: true, grupoId: 'g1', pagina: 1, tamano: 15 });
+    expect(el().querySelectorAll('app-tabla-datos tbody tr[data-testid="decision-fila"]')).toHaveSize(15);
   });
 
   it('CIERRE-W3I el semáforo de la decisión es el nivel que clasifica el servidor (codigoPermanenciaActual)', () => {

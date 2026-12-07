@@ -1,10 +1,18 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NEVER, of, throwError } from 'rxjs';
-import { TomaAsistenciasComponent } from './toma-asistencias.component';
+import { ESPERA_BUSQUEDA_TOMA_MS, TomaAsistenciasComponent } from './toma-asistencias.component';
 import { TomaAsistenciaService } from '../../../../core/services/toma-asistencia.service';
 import { RealtimeService } from '../../../../core/realtime/realtime.service';
-import { AsistenciaToma, FaltanteToma, TomaAsistencia } from '../../../../core/models/toma-asistencia.model';
+import {
+  AccionMasivaToma,
+  AsistenciaTomaFiltrada,
+  FiltroEstadoToma,
+  PaginaTomaFiltrada,
+  RegistroTomaRequest,
+  TomaAsistencia,
+} from '../../../../core/models/toma-asistencia.model';
 import { apiHttpError } from '../../../../core/testing/api-error.fixture';
+import { TAMANO_PAGINA_TABLA } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 
 function toma(parcial: Partial<TomaAsistencia> = {}): TomaAsistencia {
   return {
@@ -15,20 +23,67 @@ function toma(parcial: Partial<TomaAsistencia> = {}): TomaAsistencia {
   };
 }
 
-function fila(id: string, estado: AsistenciaToma['estado'], parcial: Partial<AsistenciaToma> = {}): AsistenciaToma {
+function fila(id: string, estado: AsistenciaTomaFiltrada['estado'], parcial: Partial<AsistenciaTomaFiltrada> = {}): AsistenciaTomaFiltrada {
   return {
     estudianteId: id, nombreCompleto: `Estudiante ${id}`, estado,
-    registradoPorEstudiante: false, fechaRegistroUtc: estado ? '2026-11-10T13:05:00Z' : null, ...parcial,
+    registradoPorEstudiante: false, fechaRegistroUtc: estado ? '2026-11-10T13:05:00Z' : null,
+    esFaltante: estado === null || estado === 'SJC', fueMarcadoAlCerrar: false, ...parcial,
   };
 }
 
-function pagina(elementos: AsistenciaToma[], numeroPagina = 1, totalPaginas = 1) {
-  return { exitoso: true, elementos, numeroPagina, tamanoPagina: 100, totalElementos: elementos.length, totalPaginas };
+/** Servidor simulado de la toma (PAG-SERVIDOR lote 6): filtra, busca, pagina y cuenta como el SP. */
+class ServidorToma {
+  filas: AsistenciaTomaFiltrada[] = [];
+
+  consultar(filtro: { estado: FiltroEstadoToma; busqueda: string }, pagina: number, tamano: number): PaginaTomaFiltrada {
+    const consulta = filtro.busqueda.toLowerCase();
+    const filtradas = this.filas.filter(
+      (f) =>
+        (filtro.estado === 'TODOS' ||
+          (filtro.estado === 'POR_VALIDAR' ? f.esFaltante : filtro.estado === 'SIN' ? f.estado === null : f.estado === filtro.estado)) &&
+        f.nombreCompleto.toLowerCase().includes(consulta)
+    );
+    const cuenta = (estado: AsistenciaTomaFiltrada['estado']) => this.filas.filter((f) => f.estado === estado).length;
+    return {
+      exitoso: true,
+      elementos: filtradas.slice((pagina - 1) * tamano, pagina * tamano),
+      numeroPagina: pagina,
+      tamanoPagina: tamano,
+      totalElementos: filtradas.length,
+      totalPaginas: Math.ceil(filtradas.length / tamano),
+      conteos: {
+        totalEstudiantes: this.filas.length,
+        totalPresentes: cuenta('AN'),
+        totalAusentes: cuenta('SJC'),
+        totalExcusas: cuenta('EX'),
+        totalSinRegistro: cuenta(null),
+        totalMarcadosAlCerrar: this.filas.filter((f) => f.fueMarcadoAlCerrar).length,
+      },
+    };
+  }
+
+  registrar(registros: RegistroTomaRequest[]): void {
+    for (const r of registros) this.fijar(r.estudianteId, r.estado);
+  }
+
+  masiva(accion: AccionMasivaToma): number {
+    const afectadas = this.filas.filter((f) => (accion === 'PRESENTES' ? f.estado !== 'AN' && f.estado !== 'EX' : f.estado === null));
+    for (const f of afectadas) this.fijar(f.estudianteId, accion === 'PRESENTES' ? 'AN' : 'SJC');
+    return afectadas.length;
+  }
+
+  private fijar(id: string, estado: AsistenciaTomaFiltrada['estado']): void {
+    this.filas = this.filas.map((f) =>
+      f.estudianteId === id ? { ...f, estado, registradoPorEstudiante: false, esFaltante: estado === 'SJC', fueMarcadoAlCerrar: false } : f
+    );
+  }
 }
 
 describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
   let fixture: ComponentFixture<TomaAsistenciasComponent>;
   let tomas: jasmine.SpyObj<TomaAsistenciaService>;
+  let servidor: ServidorToma;
+  const datos = (filas: AsistenciaTomaFiltrada[]) => (servidor.filas = filas);
 
   const el = (id: string) => (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
   const boton = (id: string) => el(id) as HTMLButtonElement;
@@ -71,13 +126,19 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
 
   beforeEach(() => {
     tomas = jasmine.createSpyObj<TomaAsistenciaService>('TomaAsistenciaService', [
-      'consultarAsistencias', 'registrarAsistencias', 'consultarFaltantes',
+      'consultarAsistenciasFiltradas', 'registrarAsistencias', 'marcarMasivo',
     ]);
-    tomas.consultarAsistencias.and.returnValue(of(pagina([
-      fila('a', 'AN', { registradoPorEstudiante: true }), fila('b', 'SJC'), fila('c', null),
-    ])));
-    tomas.consultarFaltantes.and.returnValue(of({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 100, totalElementos: 0, totalPaginas: 1 }));
-    tomas.registrarAsistencias.and.returnValue(of({ exitoso: true, datos: { idToma: 't-1', idSesion: 's-1', totalRegistros: 1 } }));
+    servidor = new ServidorToma();
+    datos([fila('a', 'AN', { registradoPorEstudiante: true }), fila('b', 'SJC'), fila('c', null)]);
+    tomas.consultarAsistenciasFiltradas.and.callFake((_t, filtro, p, tam) => of(servidor.consultar(filtro, p, tam)));
+    tomas.registrarAsistencias.and.callFake((_t, registros) => {
+      servidor.registrar(registros);
+      return of({ exitoso: true, datos: { idToma: 't-1', idSesion: 's-1', totalRegistros: registros.length } });
+    });
+    tomas.marcarMasivo.and.callFake((_t, accion) => {
+      const total = servidor.masiva(accion);
+      return of({ exitoso: true, datos: { idToma: 't-1', idSesion: 's-1', totalRegistros: total } });
+    });
     TestBed.configureTestingModule({
       imports: [TomaAsistenciasComponent],
       providers: [
@@ -91,7 +152,7 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
 
   it('lista a los estudiantes de SU toma con estado, origen y hora', () => {
     crear();
-    expect(tomas.consultarAsistencias).toHaveBeenCalledWith('t-1', 1, 100);
+    expect(tomas.consultarAsistenciasFiltradas).toHaveBeenCalledWith('t-1', { estado: 'TODOS', busqueda: '' }, 1, TAMANO_PAGINA_TABLA);
     expect(texto('fila-a')).toContain('Estudiante a');
     expect(marcado('a', 'AN')).toBeTrue();
     expect(marcado('b', 'SJC')).toBeTrue();
@@ -119,12 +180,31 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     expect(cabecera).not.toContain('ausente');
   });
 
-  it('recorre todas las paginas de la toma', () => {
-    tomas.consultarAsistencias.and.callFake(((_t: string, p: number) =>
-      of(p === 1 ? pagina([fila('a', 'AN')], 1, 2) : pagina([fila('b', 'AN')], 2, 2))) as never);
+  it('PAG-SERVIDOR lote 6: pagina en el servidor y conserva lo marcado al cambiar de pagina', () => {
+    datos(Array.from({ length: 20 }, (_, i) => fila(`e${String(i).padStart(2, '0')}`, null)));
     crear();
-    expect(el('fila-a')).not.toBeNull();
-    expect(el('fila-b')).not.toBeNull();
+    expect(el('fila-e00')).not.toBeNull();
+    expect(el('fila-e15')).toBeNull();
+    clic('estado-e00-AN');
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[aria-label="Página 2"]')!.click();
+    fixture.detectChanges();
+    expect(tomas.consultarAsistenciasFiltradas).toHaveBeenCalledWith('t-1', { estado: 'TODOS', busqueda: '' }, 2, TAMANO_PAGINA_TABLA);
+    expect(el('fila-e15')).not.toBeNull();
+    expect(el('fila-e00')).toBeNull();
+    expect(texto('indicador-sin-guardar')).toContain('1 sin guardar');
+    expect(texto('contador-marcados')).toContain('1 de 20');
+  });
+
+  it('si la pagina pedida quedo vacia, salta a la ultima que exista', () => {
+    datos(Array.from({ length: 20 }, (_, i) => fila(`e${String(i).padStart(2, '0')}`, null)));
+    crear();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[aria-label="Página 2"]')!.click();
+    fixture.detectChanges();
+    datos(servidor.filas.slice(0, 10));
+    fixture.componentRef.setInput('toma', toma({ totalRegistros: 10 }));
+    fixture.detectChanges();
+    expect(el('fila-e00')).not.toBeNull();
+    expect(tomas.consultarAsistenciasFiltradas.calls.mostRecent().args[2]).toBe(1);
   });
 
   it('muestra el contador de marcados sobre el total', () => {
@@ -163,50 +243,92 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     expect(texto('indicador-sin-guardar')).toContain('Todo guardado');
   });
 
-  it('"Marcar todos presentes" sin sobrescribir marcas aplica sin confirmar y deja Guardar habilitado arriba', () => {
-    tomas.consultarAsistencias.and.returnValue(of(pagina([fila('a', null), fila('b', null)])));
+  it('"Marcar todos presentes" sin sobrescribir faltas se resuelve y guarda en el servidor sin confirmar', () => {
+    datos([fila('a', null), fila('b', null)]);
     crear();
+    let actualizado = 0;
+    fixture.componentInstance.actualizado.subscribe(() => actualizado++);
     clic('marcar-todos-presentes');
     expect(document.querySelector('[data-accion="confirmar"]')).toBeNull();
+    expect(tomas.marcarMasivo).toHaveBeenCalledOnceWith('t-1', 'PRESENTES');
     expect(marcado('a', 'AN')).toBeTrue();
     expect(marcado('b', 'AN')).toBeTrue();
-    expect(texto('indicador-sin-guardar')).toContain('2 sin guardar');
-    expect(boton('guardar-toma').disabled).toBeFalse();
+    expect(texto('indicador-sin-guardar')).toContain('Todo guardado');
+    expect(actualizado).toBe(1);
   });
 
   it('"Marcar todos presentes" pide confirmacion si sobrescribe una falta, y respeta las excusas', () => {
-    tomas.consultarAsistencias.and.returnValue(of(pagina([fila('a', 'SJC'), fila('b', 'EX'), fila('c', null)])));
+    datos([fila('a', 'SJC'), fila('b', 'EX'), fila('c', null)]);
     crear();
     clic('marcar-todos-presentes');
     expect(document.querySelector('[data-accion="confirmar"]')).not.toBeNull();
-    expect(marcado('a', 'AN')).toBeFalse();
+    expect(document.body.textContent).toContain('Se marcarán como presentes 2 estudiante(s)');
+    expect(tomas.marcarMasivo).not.toHaveBeenCalled();
     confirmar('confirmar');
+    expect(tomas.marcarMasivo).toHaveBeenCalledOnceWith('t-1', 'PRESENTES');
     expect(marcado('a', 'AN')).toBeTrue();
     expect(marcado('c', 'AN')).toBeTrue();
     expect(marcado('b', 'EX')).toBeTrue();
   });
 
+  it('"Marcar todos presentes" con todos presentes o excusados avisa y no llama al servidor', () => {
+    datos([fila('a', 'AN'), fila('b', 'EX')]);
+    crear();
+    const avisos: string[] = [];
+    fixture.componentInstance.notificacion.subscribe((n) => avisos.push(n.tipo));
+    clic('marcar-todos-presentes');
+    expect(avisos).toEqual(['info']);
+    expect(tomas.marcarMasivo).not.toHaveBeenCalled();
+  });
+
   it('cancelar la confirmacion no cambia nada', () => {
-    tomas.consultarAsistencias.and.returnValue(of(pagina([fila('a', 'SJC')])));
+    datos([fila('a', 'SJC')]);
     crear();
     clic('marcar-todos-presentes');
     confirmar('cancelar');
+    expect(tomas.marcarMasivo).not.toHaveBeenCalled();
     expect(marcado('a', 'SJC')).toBeTrue();
     expect(texto('indicador-sin-guardar')).toContain('Todo guardado');
   });
 
-  it('"Marcar faltantes" confirma y marca falta solo a quienes no tienen registro', () => {
+  it('"Marcar faltantes" confirma y el servidor marca falta solo a quienes no tienen registro', () => {
     crear();
     clicMenu('marcar-faltantes');
     expect(document.querySelector('[data-accion="confirmar"]')).not.toBeNull();
     confirmar('confirmar');
+    expect(tomas.marcarMasivo).toHaveBeenCalledOnceWith('t-1', 'FALTANTES');
     expect(marcado('c', 'SJC')).toBeTrue();
     expect(marcado('a', 'AN')).toBeTrue();
-    expect(texto('indicador-sin-guardar')).toContain('1 sin guardar');
+    expect(texto('indicador-sin-guardar')).toContain('Todo guardado');
+  });
+
+  it('una accion masiva guarda primero lo marcado a mano y luego la aplica en el servidor', () => {
+    crear();
+    clic('estado-b-EX');
+    clic('marcar-todos-presentes');
+    expect(document.querySelector('[data-accion="confirmar"]')).not.toBeNull();
+    confirmar('confirmar');
+    expect(tomas.registrarAsistencias).toHaveBeenCalledOnceWith('t-1', [{ estudianteId: 'b', estado: 'EX' }]);
+    expect(tomas.registrarAsistencias).toHaveBeenCalledBefore(tomas.marcarMasivo);
+    expect(marcado('b', 'EX')).toBeTrue();
+    expect(marcado('c', 'AN')).toBeTrue();
+  });
+
+  it('un 409 de ventana en la accion masiva descarta lo marcado y pide recargar las tomas', () => {
+    tomas.marcarMasivo.and.returnValue(throwError(() => apiHttpError(409, 'La sesión ya cerró.', 'ERR_SESION_CERRADA')));
+    datos([fila('a', null)]);
+    crear();
+    let actualizado = 0;
+    const avisos: string[] = [];
+    fixture.componentInstance.actualizado.subscribe(() => actualizado++);
+    fixture.componentInstance.notificacion.subscribe((n) => avisos.push(`${n.tipo}:${n.texto}`));
+    clic('marcar-todos-presentes');
+    expect(avisos).toEqual(['error:La sesión ya cerró.']);
+    expect(actualizado).toBe(1);
   });
 
   it('"Marcar faltantes" sin estudiantes sin registro avisa y no abre confirmacion', () => {
-    tomas.consultarAsistencias.and.returnValue(of(pagina([fila('a', 'AN')])));
+    datos([fila('a', 'AN')]);
     crear();
     const avisos: string[] = [];
     fixture.componentInstance.notificacion.subscribe((n) => avisos.push(n.tipo));
@@ -216,9 +338,10 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
   });
 
   it('Guardar envia solo los cambios al lote de la toma, limpia pendientes y notifica con el mensaje del backend', () => {
-    tomas.registrarAsistencias.and.returnValue(of({
-      exitoso: true, mensajeUsuario: 'Asistencia de la toma guardada.', datos: { idToma: 't-1', idSesion: 's-1', totalRegistros: 2 },
-    }));
+    tomas.registrarAsistencias.and.callFake((_t, registros) => {
+      servidor.registrar(registros);
+      return of({ exitoso: true, mensajeUsuario: 'Asistencia de la toma guardada.', datos: { idToma: 't-1', idSesion: 's-1', totalRegistros: 2 } });
+    });
     crear();
     const eventos: string[] = [];
     let actualizado = 0;
@@ -228,7 +351,7 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     clic('estado-b-AN');
     clic('guardar-toma');
     expect(tomas.registrarAsistencias).toHaveBeenCalledOnceWith('t-1', [
-      { estudianteId: 'b', estado: 'AN' }, { estudianteId: 'c', estado: 'AN' },
+      { estudianteId: 'c', estado: 'AN' }, { estudianteId: 'b', estado: 'AN' },
     ]);
     expect(texto('indicador-sin-guardar')).toContain('Todo guardado');
     expect(eventos).toEqual(['success:Asistencia de la toma guardada.']);
@@ -244,10 +367,13 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
   });
 
   it('divide el guardado en lotes de 200 registros (maximo del contrato)', () => {
-    const muchos = Array.from({ length: 201 }, (_, i) => fila(`e${i}`, null));
-    tomas.consultarAsistencias.and.returnValue(of(pagina(muchos)));
+    datos(Array.from({ length: 201 }, (_, i) => fila(`e${i}`, null)));
     crear();
-    clic('marcar-todos-presentes');
+    const componente = fixture.componentInstance as unknown as { cambiarTamano(t: number): void; fijar(id: string, e: 'AN'): void };
+    componente.cambiarTamano(300);
+    fixture.detectChanges();
+    servidor.filas.forEach((f) => componente.fijar(f.estudianteId, 'AN'));
+    fixture.detectChanges();
     clic('guardar-toma');
     expect(tomas.registrarAsistencias).toHaveBeenCalledTimes(2);
     expect(tomas.registrarAsistencias.calls.argsFor(0)[1]).toHaveSize(200);
@@ -337,31 +463,45 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     expect(avisos).toEqual(['warning']);
   });
 
-  it('filtra por nombre y por estado', () => {
+  it('PAG-SERVIDOR lote 6: la busqueda y el filtro de estado se piden al servidor y vuelven a la pagina 1', fakeAsync(() => {
     crear();
     const buscar = el('buscar-estudiante') as HTMLInputElement;
-    buscar.value = 'estudiante b';
+    buscar.value = ' estudiante b ';
     buscar.dispatchEvent(new Event('input'));
     fixture.detectChanges();
+    expect(el('fila-a')).not.toBeNull();
+    tick(ESPERA_BUSQUEDA_TOMA_MS);
+    fixture.detectChanges();
+    expect(tomas.consultarAsistenciasFiltradas).toHaveBeenCalledWith('t-1', { estado: 'TODOS', busqueda: 'estudiante b' }, 1, TAMANO_PAGINA_TABLA);
     expect(el('fila-a')).toBeNull();
     expect(el('fila-b')).not.toBeNull();
     buscar.value = '';
     buscar.dispatchEvent(new Event('input'));
+    tick(ESPERA_BUSQUEDA_TOMA_MS);
+    fixture.detectChanges();
     abrirFiltros();
     clic('filtro-SIN');
+    expect(tomas.consultarAsistenciasFiltradas).toHaveBeenCalledWith('t-1', { estado: 'SIN', busqueda: '' }, 1, TAMANO_PAGINA_TABLA);
     expect(el('fila-a')).toBeNull();
     expect(el('fila-c')).not.toBeNull();
     clic('filtro-TODOS');
     expect(el('fila-a')).not.toBeNull();
+  }));
+
+  it('sin coincidencias muestra el aviso del filtro, no el de toma vacia', () => {
+    crear();
+    abrirFiltros();
+    clic('filtro-EX');
+    expect(texto('toma-vacia')).toContain('Ningún estudiante coincide con el filtro.');
   });
 
   it('un cambio de toma del backend recarga la lista y conserva lo marcado sin guardar', () => {
     crear();
     clic('estado-c-AN');
-    tomas.consultarAsistencias.calls.reset();
+    tomas.consultarAsistenciasFiltradas.calls.reset();
     fixture.componentRef.setInput('toma', toma({ totalPresentes: 2 }));
     fixture.detectChanges();
-    expect(tomas.consultarAsistencias).toHaveBeenCalledTimes(1);
+    expect(tomas.consultarAsistenciasFiltradas).toHaveBeenCalledTimes(1);
     expect(marcado('c', 'AN')).toBeTrue();
     expect(texto('indicador-sin-guardar')).toContain('1 sin guardar');
   });
@@ -369,14 +509,14 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
   it('si el servidor ya trae lo que el docente marco, deja de contarlo como pendiente', () => {
     crear();
     clic('estado-c-AN');
-    tomas.consultarAsistencias.and.returnValue(of(pagina([fila('a', 'AN'), fila('b', 'SJC'), fila('c', 'AN')])));
+    datos([fila('a', 'AN'), fila('b', 'SJC'), fila('c', 'AN')]);
     fixture.componentRef.setInput('toma', toma({ totalPresentes: 3 }));
     fixture.detectChanges();
     expect(texto('indicador-sin-guardar')).toContain('Todo guardado');
   });
 
   it('un error al cargar muestra el mensaje del backend', () => {
-    tomas.consultarAsistencias.and.returnValue(throwError(() => apiHttpError(403, 'No es titular.', 'SEC_002')));
+    tomas.consultarAsistenciasFiltradas.and.returnValue(throwError(() => apiHttpError(403, 'No es titular.', 'SEC_002')));
     crear();
     expect(texto('toma-error')).toContain('No es titular.');
   });
@@ -411,26 +551,20 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
   });
 
   describe('pendientes de validar en la lista unica', () => {
-    const faltante = (id: string, parcial: Partial<FaltanteToma> = {}): FaltanteToma => ({
-      estudianteId: id, nombreCompleto: `Estudiante ${id}`, tieneRegistro: false, estado: null, marcadoAlCerrar: false, ...parcial,
-    });
-    const paginaFaltantes = (elementos: FaltanteToma[]) =>
-      of({ exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 100, totalElementos: elementos.length, totalPaginas: 1 });
+    const porValidarPedido = () =>
+      tomas.consultarAsistenciasFiltradas.calls.allArgs().some(([, filtro]) => filtro.estado === 'POR_VALIDAR');
 
-    it('en una toma manual abierta no consulta pendientes ni ofrece el filtro "Por validar"', () => {
+    it('en una toma manual abierta no ofrece el filtro "Por validar" ni el aviso', () => {
       crear();
-      expect(tomas.consultarFaltantes).not.toHaveBeenCalled();
       expect(el('aviso-por-validar')).toBeNull();
+      expect(el('por-validar-c')).toBeNull();
       abrirFiltros();
       expect(el('filtro-POR_VALIDAR')).toBeNull();
     });
 
     it('no hay una segunda lista: cada pendiente aparece una sola vez, señalado en su fila', () => {
-      tomas.consultarFaltantes.and.returnValue(paginaFaltantes([
-        faltante('b', { tieneRegistro: true, estado: 'SJC', marcadoAlCerrar: true }), faltante('c'),
-      ]));
+      datos([fila('a', 'AN'), fila('b', 'SJC', { fueMarcadoAlCerrar: true }), fila('c', null)]);
       crear({ toma: toma({ modo: 'QR', estado: 'CERRADA' }) });
-      expect(tomas.consultarFaltantes).toHaveBeenCalledWith('t-1', 1, 100);
       expect(el('seccion-pendientes')).toBeNull();
       const raiz = fixture.nativeElement as HTMLElement;
       expect(raiz.querySelectorAll('[data-testid="fila-b"]')).toHaveSize(1);
@@ -441,7 +575,7 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     });
 
     it('H-44: en una toma manual cerrada ni el aviso ni las filas hablan de QR o PIN', () => {
-      tomas.consultarFaltantes.and.returnValue(paginaFaltantes([faltante('c')]));
+      datos([fila('a', 'AN'), fila('c', null)]);
       crear({ toma: toma({ modo: 'MANUAL', estado: 'CERRADA' }) });
       expect(texto('por-validar-c')).toBe('Sin registro · por validar');
       const aviso = texto('aviso-por-validar');
@@ -450,10 +584,7 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     });
 
     it('ATA D4: con la sesión terminada no pide corregir: sin aviso "por validar" y las filas solo dicen el motivo', () => {
-      tomas.consultarFaltantes.and.returnValue(paginaFaltantes([
-        faltante('b', { tieneRegistro: true, estado: 'SJC', marcadoAlCerrar: true }), faltante('c'),
-        faltante('a', { tieneRegistro: true, estado: 'SJC' }),
-      ]));
+      datos([fila('a', 'SJC'), fila('b', 'SJC', { fueMarcadoAlCerrar: true }), fila('c', null)]);
       crear({ toma: toma({ modo: 'QR', estado: 'CERRADA', esEditable: false }) });
       expect(el('aviso-por-validar')).toBeNull();
       expect(texto('por-validar-b')).toBe('Falta al cerrar');
@@ -462,15 +593,15 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     });
 
     it('un faltante con registro y sin marca de cierre se etiqueta "Por validar"', () => {
-      tomas.consultarFaltantes.and.returnValue(paginaFaltantes([faltante('b', { tieneRegistro: true, estado: 'SJC' })]));
       crear({ toma: toma({ modo: 'QR' }) });
       expect(texto('por-validar-b')).toBe('Por validar');
     });
 
-    it('"Ver solo por validar" y el filtro dejan solo a los pendientes, con su conteo', () => {
-      tomas.consultarFaltantes.and.returnValue(paginaFaltantes([faltante('c')]));
+    it('"Ver solo por validar" pide al servidor solo los pendientes, con el conteo de toda la toma', () => {
+      datos([fila('a', 'AN'), fila('b', 'AN'), fila('c', null)]);
       crear({ toma: toma({ modo: 'QR' }) });
       clic('ver-por-validar');
+      expect(porValidarPedido()).toBeTrue();
       expect(el('fila-a')).toBeNull();
       expect(el('fila-b')).toBeNull();
       expect(el('fila-c')).not.toBeNull();
@@ -481,28 +612,21 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     });
 
     it('el pendiente se corrige con los botones de su fila y se guarda en el lote de la toma', () => {
-      tomas.consultarFaltantes.and.returnValue(paginaFaltantes([faltante('c')]));
       crear({ toma: toma({ modo: 'QR' }) });
       clic('estado-c-AN');
       clic('guardar-toma');
       expect(tomas.registrarAsistencias).toHaveBeenCalledOnceWith('t-1', [{ estudianteId: 'c', estado: 'AN' }]);
     });
 
-    it('si la consulta de pendientes falla muestra el mensaje del backend sin ocultar la lista', () => {
-      tomas.consultarFaltantes.and.returnValue(throwError(() => apiHttpError(500, 'No se pudieron consultar los pendientes.')));
-      crear({ toma: toma({ modo: 'QR' }) });
-      expect(texto('toma-error')).toContain('No se pudieron consultar los pendientes.');
-      expect(el('fila-a')).not.toBeNull();
-    });
-
-    it('si la toma pasa a manual abierta se limpian los pendientes y el filtro vuelve a "Todos"', () => {
-      tomas.consultarFaltantes.and.returnValue(paginaFaltantes([faltante('c')]));
+    it('si la toma pasa a manual abierta se quitan los pendientes y el filtro vuelve a "Todos"', () => {
       crear({ toma: toma({ modo: 'QR' }) });
       clic('ver-por-validar');
       fixture.componentRef.setInput('toma', toma({ modo: 'MANUAL' }));
       fixture.detectChanges();
+      fixture.detectChanges();
       expect(el('por-validar-c')).toBeNull();
       expect(el('fila-a')).not.toBeNull();
+      expect(tomas.consultarAsistenciasFiltradas.calls.mostRecent().args[1].estado).toBe('TODOS');
     });
   });
 

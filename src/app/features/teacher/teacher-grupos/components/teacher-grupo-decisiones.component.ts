@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  computed,
   effect,
   inject,
   input,
@@ -28,7 +27,6 @@ import { RevisionDecisionModalComponent } from '../../revision-cancelacion/revis
 import {
   TablaDatosComponent,
   TAMANO_PAGINA_TABLA,
-  paginarEnCliente,
 } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 
 
@@ -47,7 +45,7 @@ import {
       <div class="p-3.5 rounded-xl bg-danger-50 border border-danger-200 text-xs text-danger-800" role="alert">{{ msg }}</div>
     }
 
-    @if (pendientes().length > 0) {
+    @if (totalPendientes() > 0) {
       <section
         data-testid="decisiones-tarjeta"
         aria-labelledby="decisiones-titulo"
@@ -56,7 +54,7 @@ import {
         <div class="px-5 py-4 bg-warning-50 border-b border-warning-200">
           <h3 id="decisiones-titulo" class="font-serif font-bold text-lg text-warm-900">
             Decisiones pendientes
-            <span class="ml-1 px-2 py-0.5 rounded-full text-xs bg-warning-100 text-warning-800">{{ pendientes().length }}</span>
+            <span class="ml-1 px-2 py-0.5 rounded-full text-xs bg-warning-100 text-warning-800">{{ totalPendientes() }}</span>
           </h3>
           <p class="text-xs text-warm-700 mt-0.5">
             Estos estudiantes superaron el límite de inasistencia. Decide si mantienes su matrícula o propones la cancelación al coordinador.
@@ -68,10 +66,10 @@ import {
             [columnas]="5"
             anchoMinimo="48rem"
             [paginada]="true"
-            [totalItems]="pendientesOrdenadas().length"
+            [totalItems]="totalPendientes()"
             [pagina]="pagina()"
             [tamanoPagina]="tamanoPagina()"
-            (paginaChange)="pagina.set($event)"
+            (paginaChange)="irAPagina($event)"
             (tamanoPaginaChange)="cambiarTamano($event)"
           >
             <thead>
@@ -84,7 +82,7 @@ import {
               </tr>
             </thead>
             <tbody>
-              @for (rev of pendientesPagina(); track rev.id) {
+              @for (rev of pendientes(); track rev.id) {
                 <tr data-testid="decision-fila">
                   <td class="font-bold text-warm-900">{{ nombre(rev) }}</td>
                   <td class="whitespace-nowrap">
@@ -163,19 +161,23 @@ export class TeacherGrupoDecisionesComponent {
   protected readonly nombre = nombreEstudianteRevision;
   protected readonly porcentaje = porcentajeRevision;
 
-  /** Tabla (bloque E): la más reciente primero (fecha en que cruzó el umbral) y paginación en el cliente 15/30/50. */
+  /**
+   * Tabla (bloque E) 15/30/50. PAG-SERVIDOR lote 6: `pendientes` es solo la página que entrega el servidor, ya ordenada por el SP
+   * (la más reciente primero, fecha en que cruzó el umbral), y `totalPendientes` el total de pendientes del grupo.
+   */
   protected readonly pagina = signal(1);
   protected readonly tamanoPagina = signal(TAMANO_PAGINA_TABLA);
-  protected readonly pendientesOrdenadas = computed(() =>
-    [...this.pendientes()].sort((a, b) => (b.fechaCreacionUtc ?? '').localeCompare(a.fechaCreacionUtc ?? ''))
-  );
-  protected readonly pendientesPagina = computed(() =>
-    paginarEnCliente(this.pendientesOrdenadas(), this.pagina(), this.tamanoPagina())
-  );
+  protected readonly totalPendientes = signal(0);
+
+  protected irAPagina(pagina: number): void {
+    this.pagina.set(pagina);
+    this.cargar();
+  }
 
   protected cambiarTamano(tamano: number): void {
     this.tamanoPagina.set(tamano);
     this.pagina.set(1);
+    this.cargar();
   }
 
   constructor() {
@@ -185,6 +187,7 @@ export class TeacherGrupoDecisionesComponent {
         this.pagina.set(1);
         if (!grupo) {
           this.pendientes.set([]);
+          this.totalPendientes.set(0);
           return;
         }
         this.cargar();
@@ -207,17 +210,25 @@ export class TeacherGrupoDecisionesComponent {
   private cargar(): void {
     this.suscripcionCarga?.unsubscribe();
     this.suscripcionCarga = this.servicio
-      .consultarDocente({ soloPendientes: true, grupoId: this.grupoId(), pagina: 1, tamano: 50 })
+      .consultarDocente({ soloPendientes: true, grupoId: this.grupoId(), pagina: this.pagina(), tamano: this.tamanoPagina() })
       .subscribe({
         next: (res) => {
+          const elementos = res.elementos ?? [];
+          const total = Number(res.totalElementos ?? elementos.length);
+          // Si al recargar quedan menos filas (se decidió la última de la página), no se queda en una página que ya no existe.
+          const ultima = Math.max(1, Math.ceil(total / this.tamanoPagina()));
+          if (elementos.length === 0 && this.pagina() > ultima) {
+            this.pagina.set(ultima);
+            this.cargar();
+            return;
+          }
           this.error.set(null);
-          this.pendientes.set(res.elementos ?? []);
-          // Si al recargar quedan menos filas, no se queda en una página que ya no existe.
-          const ultima = Math.max(1, Math.ceil(this.pendientes().length / this.tamanoPagina()));
-          if (this.pagina() > ultima) this.pagina.set(ultima);
+          this.pendientes.set(elementos);
+          this.totalPendientes.set(total);
         },
         error: (err: unknown) => {
           this.pendientes.set([]);
+          this.totalPendientes.set(0);
           this.error.set(getApiErrorMessage(err));
         },
       });

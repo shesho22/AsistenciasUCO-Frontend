@@ -117,3 +117,51 @@ export interface FaltanteToma {
   estado: EstadoRegistroToma | null;
   marcadoAlCerrar: boolean;
 }
+
+/** PAG-SERVIDOR lote 6: filtro por estado de `GET /tomas/{id}/asistencias/filtradas` (SIN = sin registro; POR_VALIDAR = sin registro o falta). */
+export type FiltroEstadoToma = 'TODOS' | 'AN' | 'SJC' | 'EX' | 'SIN' | 'POR_VALIDAR';
+
+/** PAG-SERVIDOR lote 6: fila de la toma filtrada en el servidor, con las banderas de pendiente de validar. */
+export interface AsistenciaTomaFiltrada extends AsistenciaToma {
+  /** Sin registro o con falta: el backend la lista como pendiente de validar. */
+  esFaltante: boolean;
+  /** Falta que puso el cierre de la toma. */
+  fueMarcadoAlCerrar: boolean;
+}
+
+/** PAG-SERVIDOR lote 6: conteos de TODA la toma, sin filtro ni búsqueda. */
+export interface ConteosToma {
+  totalEstudiantes: number;
+  totalPresentes: number;
+  totalAusentes: number;
+  totalExcusas: number;
+  totalSinRegistro: number;
+  totalMarcadosAlCerrar: number;
+}
+
+/** PAG-SERVIDOR lote 6: página de la toma filtrada más los conteos de toda la toma. */
+export interface PaginaTomaFiltrada extends PaginaApi<AsistenciaTomaFiltrada> {
+  conteos: ConteosToma;
+}
+
+/** PAG-SERVIDOR lote 6: acciones masivas resueltas en el servidor. */
+export type AccionMasivaToma = 'PRESENTES' | 'FALTANTES';
+
+/** PAG-SERVIDOR lote 6: estado del estudiante en una toma de la sesión (`null` = sin registro). */
+export interface EstadoEnToma {
+  tomaId: string;
+  estado: EstadoRegistroToma | null;
+}
+
+/** PAG-SERVIDOR lote 6: fila de `GET /sesiones/{id}/tomas/resumen/paginado`. */
+export interface ResumenTomasEstudiantePaginado extends ResumenTomasEstudiante {
+  tomas: EstadoEnToma[];
+}
+
+/** PAG-SERVIDOR lote 6: fila de `GET /sesiones/{id}/registros/paginados` (último registro de la sesión; `null` sin registro). */
+export interface RegistroSesion {
+  estudianteId: string;
+  documento: string;
+  nombreCompleto: string;
+  estado: EstadoRegistroToma | null;
+}

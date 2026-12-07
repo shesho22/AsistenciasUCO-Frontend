@@ -1,14 +1,20 @@
-import { Component, ChangeDetectionStrategy, input, output, inject, computed, effect, signal, untracked } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, computed, input, output, inject, effect, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, debounceTime } from 'rxjs';
 
 import { ModalComponent } from '../../../../../shared/components/modal/modal.component';
 import { ButtonComponent } from '../../../../../shared/components/button/button.component';
-import {
-  TablaDatosComponent,
-  TAMANO_PAGINA_TABLA,
-  paginarEnCliente,
-} from '../../../../../shared/components/tabla-datos/tabla-datos.component';
+import { TablaDatosComponent, TAMANO_PAGINA_TABLA } from '../../../../../shared/components/tabla-datos/tabla-datos.component';
 import { ClassSession } from '../../../../../core/models/attendance.model';
+import { PaginaApi, RegistroSesion } from '../../../../../core/models/toma-asistencia.model';
 import { SessionTimeZoneService } from '../../../../../core/services/session-timezone.service';
+import { TomaAsistenciaService } from '../../../../../core/services/toma-asistencia.service';
+import { getApiErrorMessage } from '../../../../../core/api/errors/api-error.util';
+
+/** Espera tras la última tecla antes de pedir la búsqueda al servidor. */
+export const ESPERA_BUSQUEDA_DETALLE_MS = 300;
+
+type EstadoRegistro = RegistroSesion['estado'];
 
 @Component({
     selector: 'app-teacher-sesion-detalle-modal',
@@ -42,11 +48,26 @@ import { SessionTimeZoneService } from '../../../../../core/services/session-tim
 
           <!-- Listado de Asistencia en esta Sesión -->
           <div>
-            <div class="flex items-center justify-between mb-2">
-              <h5 class="text-xs font-bold uppercase tracking-wider text-warm-700">
-                Registro de Asistencias ({{ (sesion()?.records || []).length }} estudiantes)
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+              <h5 class="text-xs font-bold uppercase tracking-wider text-warm-700" data-testid="sesion-detalle-total">
+                Registro de Asistencias ({{ totalEstudiantes() }} estudiantes)
               </h5>
+              <input
+                type="search"
+                data-testid="sesion-detalle-buscar"
+                aria-label="Buscar estudiante por nombre o documento"
+                placeholder="Buscar por nombre o documento…"
+                [value]="busqueda()"
+                (input)="cambiarBusqueda(valorDe($event))"
+                class="w-full sm:w-60 bg-warm-50 text-warm-900 border border-warm-300 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
             </div>
+
+            @if (error()) {
+              <p class="rounded-xl bg-danger-100 text-danger-900 px-4 py-2 text-xs font-medium mb-2" role="alert" data-testid="sesion-detalle-error">
+                {{ error() }}
+              </p>
+            }
 
             <app-tabla-datos
               etiqueta="Registro de asistencias de la sesión"
@@ -54,9 +75,9 @@ import { SessionTimeZoneService } from '../../../../../core/services/session-tim
               anchoMinimo="24rem"
               alturaMaxima="20rem"
               [vacio]="registros().length === 0"
-              mensajeVacio="Sin registros individuales para esta sesión."
+              [mensajeVacio]="busquedaAplicada() ? 'Ningún estudiante coincide con la búsqueda.' : 'Sin registros individuales para esta sesión.'"
               [paginada]="true"
-              [totalItems]="registros().length"
+              [totalItems]="totalFiltrados()"
               [pagina]="pagina()"
               [tamanoPagina]="tamanoPagina()"
               (paginaChange)="pagina.set($event)"
@@ -70,13 +91,13 @@ import { SessionTimeZoneService } from '../../../../../core/services/session-tim
                 </tr>
               </thead>
               <tbody>
-                @for (rec of registrosPagina(); track rec.studentId) {
+                @for (rec of registros(); track rec.estudianteId) {
                   <tr data-testid="sesion-detalle-registro">
-                    <td class="font-bold text-warm-900 text-xs">{{ rec.studentName }}</td>
-                    <td class="text-xs text-warm-500 font-mono whitespace-nowrap">{{ rec.studentCode }}</td>
+                    <td class="font-bold text-warm-900 text-xs">{{ rec.nombreCompleto }}</td>
+                    <td class="text-xs text-warm-500 font-mono whitespace-nowrap">{{ rec.documento }}</td>
                     <td class="whitespace-nowrap">
-                      <span class="px-2 py-0.5 font-bold rounded-full text-[10px]" [class]="statusBadgeClasses(rec.status)">
-                        {{ statusLabel(rec.status) }}
+                      <span class="px-2 py-0.5 font-bold rounded-full text-[10px]" [class]="statusBadgeClasses(rec.estado)">
+                        {{ statusLabel(rec.estado) }}
                       </span>
                     </td>
                   </tr>
@@ -97,22 +118,80 @@ import { SessionTimeZoneService } from '../../../../../core/services/session-tim
 })
 export class TeacherSesionDetalleModalComponent {
   readonly timeZone = inject(SessionTimeZoneService);
+  private readonly tomas = inject(TomaAsistenciaService);
+  private readonly destroyRef = inject(DestroyRef);
   isOpen = input.required<boolean>();
   sesion = input<ClassSession | null>(null);
   closed = output<void>();
 
-  /** Registros de la sesión en tabla paginada en el cliente (15 por defecto, 15/30/50). */
-  readonly registros = computed(() => this.sesion()?.records ?? []);
+  /** PAG-SERVIDOR lote 6: la página, la búsqueda y el total salen de `GET /sesiones/{id}/registros/paginados`. */
+  readonly registros = signal<RegistroSesion[]>([]);
+  readonly totalFiltrados = signal(0);
+  /** Estudiantes de la sesión sin búsqueda: el título no cambia al buscar. */
+  readonly totalEstudiantes = signal(0);
   readonly pagina = signal(1);
   readonly tamanoPagina = signal(TAMANO_PAGINA_TABLA);
-  readonly registrosPagina = computed(() => paginarEnCliente(this.registros(), this.pagina(), this.tamanoPagina()));
+  readonly busqueda = signal('');
+  readonly busquedaAplicada = signal('');
+  readonly error = signal<string | null>(null);
+  private readonly busquedas = new Subject<string>();
 
   constructor() {
-    // Otra sesión: se vuelve a la primera página.
+    // Otra sesión: se limpia la búsqueda y se vuelve a la primera página.
+    const sesionId = computed(() => this.sesion()?.id ?? null);
     effect(() => {
-      this.sesion();
-      untracked(() => this.pagina.set(1));
+      sesionId();
+      untracked(() => {
+        this.busqueda.set('');
+        this.busquedaAplicada.set('');
+        this.pagina.set(1);
+        this.registros.set([]);
+        this.totalFiltrados.set(0);
+        this.totalEstudiantes.set(0);
+      });
     });
+
+    effect((onCleanup) => {
+      const sesion = this.sesion();
+      const abierto = this.isOpen();
+      const busqueda = this.busquedaAplicada();
+      const pagina = this.pagina();
+      const tamano = this.tamanoPagina();
+      if (!abierto || !sesion) return;
+      const sub = this.tomas.consultarRegistrosSesion(sesion.id, busqueda, pagina, tamano).subscribe({
+        next: (respuesta) => this.aplicar(respuesta, busqueda, pagina),
+        error: (err: unknown) => this.error.set(getApiErrorMessage(err) || 'No fue posible consultar los registros de la sesión.'),
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
+
+    this.busquedas
+      .pipe(debounceTime(ESPERA_BUSQUEDA_DETALLE_MS), takeUntilDestroyed(this.destroyRef))
+      .subscribe((texto) => {
+        this.busquedaAplicada.set(texto.trim());
+        this.pagina.set(1);
+      });
+  }
+
+  private aplicar(respuesta: PaginaApi<RegistroSesion>, busqueda: string, pagina: number): void {
+    this.error.set(null);
+    // Si la página quedó vacía (otra búsqueda o el padrón la acortó), se va a la última que exista.
+    if (respuesta.elementos.length === 0 && pagina > 1 && respuesta.totalPaginas > 0) {
+      this.pagina.set(respuesta.totalPaginas);
+      return;
+    }
+    this.registros.set(respuesta.elementos);
+    this.totalFiltrados.set(respuesta.totalElementos);
+    if (busqueda === '') this.totalEstudiantes.set(respuesta.totalElementos);
+  }
+
+  valorDe(evento: Event): string {
+    return (evento.target as HTMLInputElement).value;
+  }
+
+  cambiarBusqueda(texto: string): void {
+    this.busqueda.set(texto);
+    this.busquedas.next(texto);
   }
 
   cambiarTamano(tamano: number): void {
@@ -120,7 +199,7 @@ export class TeacherSesionDetalleModalComponent {
     this.pagina.set(1);
   }
 
-  statusLabel(status: ClassSession['records'][number]['status']): string {
+  statusLabel(status: EstadoRegistro): string {
     switch (status) {
       case 'AN':
         return 'Presente';
@@ -133,7 +212,7 @@ export class TeacherSesionDetalleModalComponent {
     }
   }
 
-  statusBadgeClasses(status: ClassSession['records'][number]['status']): string {
+  statusBadgeClasses(status: EstadoRegistro): string {
     switch (status) {
       case 'AN':
         return 'bg-success-100 text-success-800';

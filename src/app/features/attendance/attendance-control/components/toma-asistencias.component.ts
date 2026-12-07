@@ -11,15 +11,20 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { concatMap, from, last, finalize } from 'rxjs';
+import { Observable, Subject, Subscription, concat, debounceTime, finalize, last } from 'rxjs';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
 import { TomaAsistenciaService } from '../../../../core/services/toma-asistencia.service';
 import { SessionTimeZoneService } from '../../../../core/services/session-timezone.service';
+import { ApiDataResponse } from '../../../../core/api/models/api-data-response.model';
 import {
-  AsistenciaToma,
+  AccionMasivaToma,
+  AsistenciaTomaFiltrada,
+  ConteosToma,
   EstadoRegistroToma,
-  FaltanteToma,
+  FiltroEstadoToma,
+  LoteToma,
+  PaginaTomaFiltrada,
   RegistroTomaRequest,
   TomaAsistencia,
 } from '../../../../core/models/toma-asistencia.model';
@@ -27,8 +32,9 @@ import { getApiErrorCode, getApiErrorMessage } from '../../../../core/api/errors
 import { isAttendanceWindowErrorCode } from '../../../../core/utils/session-attendance-window.util';
 import { ActionMenuComponent, ActionMenuItem } from '../../../../shared/components/action-menu/action-menu.component';
 import { FiltrosPlegablesComponent } from '../../../../shared/components/filtros-plegables/filtros-plegables.component';
-import { TAMANO_PAGINA_TOMA, cargarTodasLasPaginas } from './toma-paginas.util';
-import { ClaveEstadoToma, ETIQUETA_ESTADO_TOMA, EstadoFilaToma, claveEstadoToma } from './toma-estado';
+import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
+import { TAMANO_PAGINA_TABLA, TAMANOS_PAGINA_TABLA } from '../../../../shared/components/tabla-datos/tabla-datos.component';
+import { ETIQUETA_ESTADO_TOMA, EstadoFilaToma, claveEstadoToma } from './toma-estado';
 
 /** Máximo de registros por lote de `POST /tomas/{id}/asistencias` (CONTRACT 3.2.5). */
 export const MAXIMO_REGISTROS_LOTE_TOMA = 200;
@@ -38,8 +44,26 @@ export interface NotificacionToma {
   texto: string;
 }
 
-type AccionMasiva = 'PRESENTES' | 'FALTANTES';
-type FiltroEstado = 'TODOS' | ClaveEstadoToma | 'POR_VALIDAR';
+type AccionMasiva = AccionMasivaToma;
+type FiltroEstado = FiltroEstadoToma;
+
+/** Espera tras la última tecla antes de pedir la búsqueda al servidor. */
+export const ESPERA_BUSQUEDA_TOMA_MS = 300;
+
+const CONTEOS_VACIOS: ConteosToma = {
+  totalEstudiantes: 0,
+  totalPresentes: 0,
+  totalAusentes: 0,
+  totalExcusas: 0,
+  totalSinRegistro: 0,
+  totalMarcadosAlCerrar: 0,
+};
+
+/** Cambio marcado y no guardado, con el estado que tenía en el servidor al marcarlo. */
+interface CambioLocal {
+  estado: EstadoRegistroToma;
+  anterior: EstadoFilaToma;
+}
 
 interface FilaToma {
   estudianteId: string;
@@ -75,11 +99,14 @@ const OPCIONES_ESTADO: readonly EstadoRegistroToma[] = ['AN', 'SJC', 'EX'];
  * acciones fija (marcar, contador y Guardar) queda siempre a la vista. Los pendientes de validar (sin presencia en
  * una toma QR o cerrada, según `GET /tomas/{id}/faltantes`) no forman una segunda lista: se señalan en la misma fila,
  * con un aviso y un filtro "Por validar", y se corrigen con los mismos botones. Los estados, el origen y la hora vienen del backend; lo marcado y no guardado es local.
+ * PAG-SERVIDOR lote 6: la lista llega paginada y filtrada del servidor (`GET /tomas/{id}/asistencias/filtradas`), con los
+ * conteos de toda la toma; "Marcar todos presentes" y "Marcar faltantes" se resuelven y guardan en el servidor
+ * (`POST /tomas/{id}/asistencias/masivas`), después de guardar lo marcado a mano.
  */
 @Component({
     selector: 'app-toma-asistencias',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ConfirmDialogComponent, AvatarComponent, ActionMenuComponent, FiltrosPlegablesComponent],
+    imports: [ConfirmDialogComponent, AvatarComponent, ActionMenuComponent, FiltrosPlegablesComponent, PaginationComponent],
     // La barra queda fija bajo la barra superior de escritorio (4 rem) y al tope en móvil, sin sumar CSS global.
     styles: ['.barra-fija { top: 0; } @media (min-width: 768px) { .barra-fija { top: 4rem; } }'],
     template: `
@@ -135,7 +162,7 @@ const OPCIONES_ESTADO: readonly EstadoRegistroToma[] = ['AN', 'SJC', 'EX'];
         </button>
         <div class="flex-1 min-w-[8rem] text-xs leading-tight">
           <p class="font-semibold text-warm-900" data-testid="contador-marcados">
-            {{ marcados() }} de {{ filas().length }} marcados
+            {{ marcados() }} de {{ conteos().totalEstudiantes }} marcados
           </p>
           <p
             data-testid="indicador-sin-guardar"
@@ -185,7 +212,7 @@ const OPCIONES_ESTADO: readonly EstadoRegistroToma[] = ['AN', 'SJC', 'EX'];
             <button
               type="button"
               data-testid="ver-por-validar"
-              (click)="filtro.set('POR_VALIDAR')"
+              (click)="cambiarFiltro('POR_VALIDAR')"
               class="min-h-[44px] px-3 rounded-xl border border-warning-300 bg-white text-warning-900 text-xs font-semibold hover:bg-warning-100 shrink-0"
             >
               Ver solo por validar
@@ -203,7 +230,7 @@ const OPCIONES_ESTADO: readonly EstadoRegistroToma[] = ['AN', 'SJC', 'EX'];
           aria-label="Buscar estudiante en la toma"
           placeholder="Buscar por nombre…"
           [value]="busqueda()"
-          (input)="busqueda.set(valorDe($event))"
+          (input)="cambiarBusqueda(valorDe($event))"
           class="w-full md:w-72 bg-warm-50 text-warm-900 border border-warm-300 rounded-xl px-3 py-2 text-xs min-h-[44px] focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
         <div class="flex items-center bg-warm-100/80 p-1 rounded-xl gap-1 overflow-x-auto max-w-full" role="group" aria-label="Filtrar por estado">
@@ -212,7 +239,7 @@ const OPCIONES_ESTADO: readonly EstadoRegistroToma[] = ['AN', 'SJC', 'EX'];
               type="button"
               [attr.data-testid]="'filtro-' + f.clave"
               [attr.aria-pressed]="filtro() === f.clave"
-              (click)="filtro.set(f.clave)"
+              (click)="cambiarFiltro(f.clave)"
               class="whitespace-nowrap shrink-0 min-h-[36px] px-3 rounded-lg text-xs transition-all"
               [class]="filtro() === f.clave ? 'font-bold bg-white text-warm-900 shadow-xs' : 'font-medium text-warm-600 hover:text-warm-900'"
             >
@@ -231,13 +258,13 @@ const OPCIONES_ESTADO: readonly EstadoRegistroToma[] = ['AN', 'SJC', 'EX'];
       <!-- Lista de la toma -->
       @if (cargando() && filas().length === 0) {
         <div class="h-24 rounded-xl bg-warm-100 animate-pulse" data-testid="toma-cargando"></div>
-      } @else if (filasVisibles().length === 0) {
+      } @else if (filas().length === 0) {
         <p class="text-sm text-warm-500 text-center py-6" data-testid="toma-vacia">
-          {{ filas().length === 0 ? 'No hay estudiantes matriculados en esta toma.' : 'Ningún estudiante coincide con el filtro.' }}
+          {{ conteos().totalEstudiantes === 0 ? 'No hay estudiantes matriculados en esta toma.' : 'Ningún estudiante coincide con el filtro.' }}
         </p>
       } @else {
-        <ul class="grid gap-2">
-          @for (f of filasVisibles(); track f.estudianteId) {
+        <ul class="grid gap-2" [attr.aria-busy]="cargando() ? 'true' : null">
+          @for (f of filas(); track f.estudianteId) {
             <li
               class="rounded-xl border bg-white p-3 flex flex-col md:flex-row md:items-center justify-between gap-3"
               [class]="f.pendiente ? 'border-warning-300' : 'border-warm-200'"
@@ -287,6 +314,16 @@ const OPCIONES_ESTADO: readonly EstadoRegistroToma[] = ['AN', 'SJC', 'EX'];
         </ul>
       }
 
+      @if (totalFiltrados() > 0) {
+        <app-pagination
+          [totalItems]="totalFiltrados()"
+          [currentPage]="pagina()"
+          [pageSize]="tamanoPagina()"
+          [pageSizeOptions]="tamanosPagina"
+          (pageChange)="irAPagina($event)"
+          (pageSizeChange)="cambiarTamano($event)"
+        />
+      }
     </div>
 
     <app-confirm-dialog
@@ -317,19 +354,30 @@ export class TomaAsistenciasComponent {
   readonly sinGuardar = output<number>();
 
   protected readonly opciones = OPCIONES_ESTADO;
+  protected readonly tamanosPagina = [...TAMANOS_PAGINA_TABLA];
 
-  private readonly registros = signal<AsistenciaToma[]>([]);
-  /** Pendientes de validar de la toma, por estudiante (vienen del backend). */
-  private readonly faltantes = signal<ReadonlyMap<string, FaltanteToma>>(new Map());
-  private readonly locales = signal<ReadonlyMap<string, EstadoRegistroToma>>(new Map());
+  /** PAG-SERVIDOR lote 6: página filtrada que entrega el servidor, con los conteos de toda la toma. */
+  private readonly respuesta = signal<PaginaTomaFiltrada | null>(null);
+  /** Cambios marcados y no guardados, por estudiante; sobreviven al cambio de página, filtro o búsqueda. */
+  private readonly locales = signal<ReadonlyMap<string, CambioLocal>>(new Map());
   /** ATA D8: estudiantes cuyo estado ya guardado se volvió a pulsar sin cambio. */
   protected readonly yaRegistrada = signal<ReadonlySet<string>>(new Set());
   protected readonly cargando = signal(false);
   protected readonly guardando = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Texto escrito en el buscador; el servidor recibe `busquedaAplicada` tras la espera. */
   protected readonly busqueda = signal('');
+  private readonly busquedaAplicada = signal('');
   protected readonly filtro = signal<FiltroEstado>('TODOS');
+  protected readonly pagina = signal(1);
+  protected readonly tamanoPagina = signal(TAMANO_PAGINA_TABLA);
   protected readonly confirmacion = signal<ConfirmacionMasiva | null>(null);
+
+  private readonly busquedas = new Subject<string>();
+  private consulta: Subscription | null = null;
+
+  protected readonly conteos = computed(() => this.respuesta()?.conteos ?? CONTEOS_VACIOS);
+  protected readonly totalFiltrados = computed(() => this.respuesta()?.totalElementos ?? 0);
 
   /** El backend decide si la toma admite cambios (`esEditable`); el cliente no lo recalcula. */
   protected readonly bloqueado = computed(() => !this.toma().esEditable || this.guardando());
@@ -375,50 +423,59 @@ export class TomaAsistenciasComponent {
 
   protected readonly filas = computed<FilaToma[]>(() => {
     const locales = this.locales();
-    const faltantes = this.faltantes();
-    return this.registros().map((r) => {
+    const mostrarPendientes = this.mostrarPendientes();
+    return (this.respuesta()?.elementos ?? []).map((r) => {
       const local = locales.get(r.estudianteId);
       const pendiente = local !== undefined;
-      const estado = pendiente ? local : r.estado;
       return {
         estudianteId: r.estudianteId,
         nombre: r.nombreCompleto,
-        estado,
+        estado: pendiente ? local.estado : r.estado,
         pendiente,
         origen: pendiente ? 'Manual (sin guardar)' : this.origenDe(r),
         hora: !pendiente && r.estado !== null && r.fechaRegistroUtc ? this.zona.formatTemporal(r.fechaRegistroUtc, 'time') : null,
-        porValidar: this.motivoPorValidar(faltantes.get(r.estudianteId)),
+        porValidar:
+          mostrarPendientes && r.esFaltante
+            ? this.motivoPorValidar(r.estado !== null, r.fueMarcadoAlCerrar)
+            : null,
       };
     });
   });
 
-  protected readonly totalPorValidar = computed(() => this.filas().filter((f) => f.porValidar !== null).length);
+  /** Pendientes de validar de TODA la toma, según los conteos del servidor (misma regla que las etiquetas). */
+  protected readonly totalPorValidar = computed(() => {
+    if (!this.mostrarPendientes()) return 0;
+    const c = this.conteos();
+    return this.toma().esEditable ? c.totalSinRegistro + c.totalAusentes : c.totalSinRegistro + c.totalMarcadosAlCerrar;
+  });
 
-  protected readonly marcados = computed(() => this.filas().filter((f) => f.estado !== null).length);
-
-  protected readonly filasVisibles = computed(() => {
-    const consulta = this.busqueda().trim().toLowerCase();
-    const filtro = this.filtro();
-    return this.filas().filter(
-      (f) =>
-        (filtro === 'TODOS' ||
-          (filtro === 'POR_VALIDAR' ? f.porValidar !== null : claveEstadoToma(f.estado) === filtro)) &&
-        (consulta === '' || f.nombre.toLowerCase().includes(consulta))
-    );
+  /** Marcados en toda la toma: los que ya tienen registro en el servidor más los nuevos aún sin guardar. */
+  protected readonly marcados = computed(() => {
+    const c = this.conteos();
+    let nuevos = 0;
+    for (const cambio of this.locales().values()) {
+      if (cambio.anterior === null) nuevos++;
+    }
+    return c.totalEstudiantes - c.totalSinRegistro + nuevos;
   });
 
   protected readonly mensajeConfirmacion = computed(() => {
     const c = this.confirmacion();
     if (!c) return '';
     return c.accion === 'PRESENTES'
-      ? `Se marcarán como presentes ${c.cantidad} estudiante(s); esto reemplaza las faltas ya marcadas. Las excusas se respetan. Los cambios quedan sin guardar hasta que pulses Guardar.`
-      : `Se marcarán como falta ${c.cantidad} estudiante(s) que aún no tienen registro. Los cambios quedan sin guardar hasta que pulses Guardar.`;
+      ? `Se marcarán como presentes ${c.cantidad} estudiante(s); esto reemplaza las faltas ya marcadas. Las excusas se respetan. El cambio se guarda de inmediato.`
+      : `Se marcarán como falta ${c.cantidad} estudiante(s) que aún no tienen registro. El cambio se guarda de inmediato.`;
   });
 
   constructor() {
-    // Cada vez que el contenedor entrega esta toma recargada (evento SSE, reconexión o guardado) se vuelve a consultar su lista.
+    // Cada vez que el contenedor entrega esta toma recargada (evento SSE, reconexión o guardado), o cambia
+    // el filtro, la búsqueda aplicada o la página, se vuelve a pedir la página al servidor.
     effect(() => {
       this.toma();
+      this.filtro();
+      this.busquedaAplicada();
+      this.pagina();
+      this.tamanoPagina();
       untracked(() => this.cargar());
     });
 
@@ -439,6 +496,14 @@ export class TomaAsistenciasComponent {
         });
       }
     });
+
+    this.busquedas
+      .pipe(debounceTime(ESPERA_BUSQUEDA_TOMA_MS), takeUntilDestroyed(this.destroyRef))
+      .subscribe((texto) => {
+        this.busquedaAplicada.set(texto.trim());
+        this.pagina.set(1);
+      });
+    this.destroyRef.onDestroy(() => this.consulta?.unsubscribe());
   }
 
   protected valorDe(evento: Event): string {
@@ -460,120 +525,140 @@ export class TomaAsistenciasComponent {
     return 'font-bold bg-warning-500 text-black shadow-xs';
   }
 
+  protected cambiarBusqueda(texto: string): void {
+    this.busqueda.set(texto);
+    this.busquedas.next(texto);
+  }
+
+  protected cambiarFiltro(filtro: FiltroEstado): void {
+    this.filtro.set(filtro);
+    this.pagina.set(1);
+  }
+
+  protected irAPagina(pagina: number): void {
+    this.pagina.set(pagina);
+  }
+
+  protected cambiarTamano(tamano: number): void {
+    this.tamanoPagina.set(tamano);
+    this.pagina.set(1);
+  }
+
   /** La etiqueta sale de las banderas del backend; al guardar, la recarga quita a quien ya quedó presente. */
-  private motivoPorValidar(faltante: FaltanteToma | undefined): string | null {
-    if (!faltante) return null;
+  private motivoPorValidar(tieneRegistro: boolean, marcadoAlCerrar: boolean): string | null {
     // ATA D4: si la toma ya no admite cambios, la fila solo explica el motivo (no invita a validar).
     const sufijo = this.toma().esEditable ? ' · por validar' : '';
-    if (faltante.marcadoAlCerrar) return `Falta al cerrar${sufijo}`;
-    if (faltante.tieneRegistro) return this.toma().esEditable ? 'Por validar' : null;
+    if (marcadoAlCerrar) return `Falta al cerrar${sufijo}`;
+    if (tieneRegistro) return this.toma().esEditable ? 'Por validar' : null;
     // H-44: el texto de QR/PIN solo se usa en tomas QR; en una manual el vocabulario es el de los estados.
     return `${this.toma().modo === 'QR' ? 'Sin lectura QR/PIN' : ETIQUETA_ESTADO_TOMA.SIN}${sufijo}`;
   }
 
-  private origenDe(registro: AsistenciaToma): string | null {
+  private origenDe(registro: AsistenciaTomaFiltrada): string | null {
     if (registro.estado === null) return null;
     return registro.registradoPorEstudiante ? 'QR / PIN' : 'Manual';
   }
 
   protected fijar(estudianteId: string, estado: EstadoRegistroToma): void {
     if (this.bloqueado()) return;
+    const fila = this.respuesta()?.elementos.find((r) => r.estudianteId === estudianteId);
+    if (!fila) return;
+    const locales = this.locales();
     // ATA D8: pulsar el estado ya guardado, sin cambio local, no genera pendiente: se avisa en la propia fila.
-    const guardado = this.registros().find((r) => r.estudianteId === estudianteId)?.estado;
-    if (guardado === estado && !this.locales().has(estudianteId)) {
+    if (fila.estado === estado && !locales.has(estudianteId)) {
       this.yaRegistrada.set(new Set([estudianteId]));
       return;
     }
     this.yaRegistrada.set(new Set());
-    this.aplicar([[estudianteId, estado]]);
+    const siguiente = new Map(locales);
+    if (fila.estado === estado) siguiente.delete(estudianteId);
+    else siguiente.set(estudianteId, { estado, anterior: fila.estado });
+    this.locales.set(siguiente);
   }
 
-  private aplicar(cambios: readonly (readonly [string, EstadoRegistroToma])[]): void {
-    const servidor = new Map(this.registros().map((r) => [r.estudianteId, r.estado] as const));
-    this.locales.update((actual) => {
-      const siguiente = new Map(actual);
-      for (const [id, estado] of cambios) {
-        if (servidor.get(id) === estado) siguiente.delete(id);
-        else siguiente.set(id, estado);
-      }
-      return siguiente;
-    });
-  }
-
+  /** Cuántos estudiantes de TODA la toma cambia la acción, según los conteos del servidor. */
   protected solicitarMasiva(accion: AccionMasiva): void {
     if (this.bloqueado()) return;
-    const filas = this.filas();
+    const c = this.conteos();
     if (accion === 'PRESENTES') {
-      const afectados = filas.filter((f) => f.estado !== 'AN' && f.estado !== 'EX');
-      if (afectados.length === 0) {
+      const cantidad = c.totalEstudiantes - c.totalPresentes - c.totalExcusas;
+      if (cantidad <= 0) {
         this.notificacion.emit({ tipo: 'info', texto: 'No hay estudiantes por marcar como presentes.' });
         return;
       }
-      if (afectados.some((f) => f.estado !== null)) {
-        this.confirmacion.set({ accion, cantidad: afectados.length });
+      if (c.totalAusentes > 0) {
+        this.confirmacion.set({ accion, cantidad });
         return;
       }
-      this.aplicarA(afectados, 'AN');
+      this.ejecutarMasiva(accion);
       return;
     }
-    const sinRegistro = filas.filter((f) => f.estado === null);
-    if (sinRegistro.length === 0) {
+    if (c.totalSinRegistro <= 0) {
       this.notificacion.emit({ tipo: 'info', texto: 'No hay estudiantes sin registro por marcar como falta.' });
       return;
     }
-    this.confirmacion.set({ accion, cantidad: sinRegistro.length });
+    this.confirmacion.set({ accion, cantidad: c.totalSinRegistro });
   }
 
   protected aplicarMasiva(): void {
     const c = this.confirmacion();
     this.confirmacion.set(null);
     if (!c || this.bloqueado()) return;
-    if (c.accion === 'PRESENTES') {
-      this.aplicarA(this.filas().filter((f) => f.estado !== 'AN' && f.estado !== 'EX'), 'AN');
-    } else {
-      this.aplicarA(this.filas().filter((f) => f.estado === null), 'SJC');
-    }
+    this.ejecutarMasiva(c.accion);
   }
 
-  private aplicarA(filas: readonly FilaToma[], estado: EstadoRegistroToma): void {
-    this.aplicar(filas.map((f) => [f.estudianteId, estado] as const));
+  /**
+   * PAG-SERVIDOR lote 6: lo marcado a mano se guarda primero y luego el servidor aplica la acción sobre toda la toma
+   * (presentes respeta las excusas; faltantes solo toca a quien no tiene registro).
+   */
+  private ejecutarMasiva(accion: AccionMasiva): void {
+    const tomaId = this.toma().idToma;
+    const pasos: Observable<ApiDataResponse<LoteToma>>[] = [
+      ...this.lotesLocales().map((lote) => this.tomas.registrarAsistencias(tomaId, lote)),
+      this.tomas.marcarMasivo(tomaId, accion),
+    ];
+    this.enviar(pasos, accion === 'PRESENTES' ? 'Estudiantes marcados como presentes.' : 'Faltantes marcados como falta.');
   }
 
   protected guardar(): void {
     if (!this.puedeGuardar()) return;
-    const locales = this.locales();
-    const registros: RegistroTomaRequest[] = this.registros()
-      .filter((r) => locales.has(r.estudianteId))
-      .map((r) => ({ estudianteId: r.estudianteId, estado: locales.get(r.estudianteId) as EstadoRegistroToma }));
+    const tomaId = this.toma().idToma;
+    this.enviar(
+      this.lotesLocales().map((lote) => this.tomas.registrarAsistencias(tomaId, lote)),
+      'Asistencia de la toma guardada.'
+    );
+  }
+
+  private lotesLocales(): RegistroTomaRequest[][] {
+    const registros: RegistroTomaRequest[] = [...this.locales()].map(([estudianteId, cambio]) => ({
+      estudianteId,
+      estado: cambio.estado,
+    }));
     const lotes: RegistroTomaRequest[][] = [];
     for (let i = 0; i < registros.length; i += MAXIMO_REGISTROS_LOTE_TOMA) {
       lotes.push(registros.slice(i, i + MAXIMO_REGISTROS_LOTE_TOMA));
     }
-    const tomaId = this.toma().idToma;
+    return lotes;
+  }
+
+  private enviar(pasos: Observable<ApiDataResponse<LoteToma>>[], textoExito: string): void {
     this.guardando.set(true);
-    from(lotes)
+    concat(...pasos)
       .pipe(
-        concatMap((lote) => this.tomas.registrarAsistencias(tomaId, lote)),
         last(),
         finalize(() => this.guardando.set(false)),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
         next: (respuesta) => {
-          this.registros.update((actuales) =>
-            actuales.map((r) => {
-              const local = this.locales().get(r.estudianteId);
-              return local === undefined ? r : { ...r, estado: local, registradoPorEstudiante: false };
-            })
-          );
           this.locales.set(new Map());
-          this.notificacion.emit({ tipo: 'success', texto: respuesta.mensajeUsuario || 'Asistencia de la toma guardada.' });
+          this.notificacion.emit({ tipo: 'success', texto: respuesta.mensajeUsuario || textoExito });
           this.actualizado.emit();
+          this.cargar();
         },
         error: (err: unknown) => {
           this.notificacion.emit({ tipo: 'error', texto: getApiErrorMessage(err) || 'No fue posible guardar la asistencia.' });
-          const codigo = getApiErrorCode(err);
-          if (isAttendanceWindowErrorCode(codigo)) {
+          if (isAttendanceWindowErrorCode(getApiErrorCode(err))) {
             // El backend es la autoridad temporal: lo marcado vuelve al estado persistido.
             this.locales.set(new Map());
             this.actualizado.emit();
@@ -583,37 +668,34 @@ export class TomaAsistenciasComponent {
   }
 
   private cargar(): void {
-    const tomaId = this.toma().idToma;
-    this.cargando.set(true);
-    cargarTodasLasPaginas((pagina) => this.tomas.consultarAsistencias(tomaId, pagina, TAMANO_PAGINA_TOMA))
-      .pipe(finalize(() => this.cargando.set(false)), takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (registros) => {
-          this.error.set(null);
-          this.registros.set(registros);
-          // Lo que el servidor ya trae igual a lo marcado deja de ser un cambio pendiente.
-          const servidor = new Map(registros.map((r) => [r.estudianteId, r.estado] as const));
-          this.locales.update((actual) => {
-            const siguiente = new Map([...actual].filter(([id, estado]) => servidor.has(id) && servidor.get(id) !== estado));
-            return siguiente.size === actual.size ? actual : siguiente;
-          });
-          this.cargarFaltantes(tomaId);
-        },
-        error: (err: unknown) => this.error.set(getApiErrorMessage(err)),
-      });
-  }
-
-  /** Los pendientes de validar solo existen en una toma QR o cerrada; en una manual abierta no se consultan. */
-  private cargarFaltantes(tomaId: string): void {
-    if (!this.mostrarPendientes()) {
-      this.faltantes.set(new Map());
-      if (this.filtro() === 'POR_VALIDAR') this.filtro.set('TODOS');
+    // Los pendientes de validar solo existen en una toma QR o cerrada; en una manual abierta el filtro no aplica.
+    if (!this.mostrarPendientes() && this.filtro() === 'POR_VALIDAR') {
+      this.filtro.set('TODOS');
       return;
     }
-    cargarTodasLasPaginas((pagina) => this.tomas.consultarFaltantes(tomaId, pagina, TAMANO_PAGINA_TOMA))
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    const tomaId = this.toma().idToma;
+    const pagina = this.pagina();
+    this.consulta?.unsubscribe();
+    this.cargando.set(true);
+    this.consulta = this.tomas
+      .consultarAsistenciasFiltradas(tomaId, { estado: this.filtro(), busqueda: this.busquedaAplicada() }, pagina, this.tamanoPagina())
+      .pipe(finalize(() => this.cargando.set(false)))
       .subscribe({
-        next: (faltantes) => this.faltantes.set(new Map(faltantes.map((f) => [f.estudianteId, f] as const))),
+        next: (respuesta) => {
+          this.error.set(null);
+          // Si la página quedó vacía (otro registro la acortó), se va a la última que exista.
+          if (respuesta.elementos.length === 0 && pagina > 1 && respuesta.totalPaginas > 0) {
+            this.pagina.set(respuesta.totalPaginas);
+            return;
+          }
+          this.respuesta.set(respuesta);
+          // Lo que el servidor ya trae igual a lo marcado deja de ser un cambio pendiente.
+          const servidor = new Map(respuesta.elementos.map((r) => [r.estudianteId, r.estado] as const));
+          this.locales.update((actual) => {
+            const siguiente = new Map([...actual].filter(([id, cambio]) => !servidor.has(id) || servidor.get(id) !== cambio.estado));
+            return siguiente.size === actual.size ? actual : siguiente;
+          });
+        },
         error: (err: unknown) => this.error.set(getApiErrorMessage(err)),
       });
   }
