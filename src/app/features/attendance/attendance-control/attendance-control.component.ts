@@ -69,6 +69,8 @@ import {
   msUntilAttendanceWindowChange,
 } from '../../../core/utils/session-attendance-window.util';
 import { ATTENDANCE_NOW } from '../../../core/utils/attendance-now.token';
+import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
+import { TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabla-datos.component';
 
 /** Re-evaluación máxima de la ventana aunque no haya límite cercano (suspensión, reloj ajustado). */
 const MAX_ATTENDANCE_WINDOW_TICK_MS = 30_000;
@@ -279,8 +281,13 @@ type StudentEnrollmentField =
         <app-group-info-modal
           [isOpen]="isGroupInfoModalOpen()"
           [course]="currentCourse()"
-          [students]="groupStudents()"
-          [isLoading]="isLoadingGroupStudents()"
+          [students]="listadoInfoGrupo.filas()"
+          [totalStudents]="listadoInfoGrupo.total()"
+          [pagina]="listadoInfoGrupo.pagina()"
+          [tamanoPagina]="listadoInfoGrupo.tamano()"
+          [isLoading]="listadoInfoGrupo.cargando()"
+          (paginaChange)="listadoInfoGrupo.irAPagina($event)"
+          (tamanoPaginaChange)="listadoInfoGrupo.cambiarTamano($event)"
           [resendingStudentId]="resendingStudentId()"
           (resendVerification)="onResendVerification($event)"
           (closed)="isGroupInfoModalOpen.set(false)"
@@ -406,8 +413,17 @@ export class AttendanceControlComponent {
 
   // Estado para Info del Grupo & Alumnos
   isGroupInfoModalOpen = signal<boolean>(false);
-  groupStudents = signal<EstudianteGrupoApiDto[]>([]);
-  isLoadingGroupStudents = signal<boolean>(false);
+  /**
+   * PAG-SERVIDOR lote 2: padrón del modal «Información del grupo» como página del servidor (GET /docente/grupos/{id}/estudiantes);
+   * la toma de asistencia sigue usando su propia lista del grupo.
+   */
+  readonly listadoInfoGrupo = new ListadoPaginado<EstudianteGrupoApiDto>(
+    (pagina, tamano) => this.studentService.getPadronGrupoPagina(this.selectedCourseId(), { pagina, tamano }),
+    (mensaje) => {
+      this.toastMessage.set(mensaje || 'No fue posible cargar el padrón del grupo.');
+      this.showToast.set(true);
+    }
+  );
 
   // Estado para Reclamos del Grupo
   isGroupClaimsModalOpen = signal<boolean>(false);
@@ -681,13 +697,13 @@ export class AttendanceControlComponent {
     if (!courseId) return;
 
     this.isGroupInfoModalOpen.set(true);
-    this.cargarEstudiantesGrupo(courseId);
+    this.listadoInfoGrupo.buscar();
   }
 
   /** HU176B: un estudiante se matriculó por QR/PIN (evento SSE del grupo); si el listado del grupo está abierto, se actualiza. */
   onEstudianteMatriculado(grupoId: string): void {
     if (this.selectedCourseId() === grupoId && this.isGroupInfoModalOpen()) {
-      this.cargarEstudiantesGrupo(grupoId);
+      this.listadoInfoGrupo.cargar();
     }
   }
 
@@ -696,21 +712,7 @@ export class AttendanceControlComponent {
     this.cargarReclamosDocente(this.selectedCourseId());
   }
 
-  private cargarEstudiantesGrupo(courseId: string): void {
-    this.isLoadingGroupStudents.set(true);
-    this.studentService
-      .getStudentsByGroup(courseId)
-      .pipe(finalize(() => this.isLoadingGroupStudents.set(false)))
-      .subscribe({
-        next: (res) => {
-          this.groupStudents.set(res.datos || []);
-        },
-        error: (err: unknown) => {
-          this.groupStudents.set([]);
-          this.mostrarError(err, 'No fue posible cargar el padrón del grupo.');
-        },
-      });
-  }
+
 
   private cargarReclamosDocente(courseId: string, forzar = false): void {
     const grupoId = courseId.toLowerCase();
@@ -829,6 +831,7 @@ export class AttendanceControlComponent {
   }
 
   constructor() {
+    this.listadoInfoGrupo.tamano.set(TAMANO_PAGINA_TABLA);
     this.catalogService
       .getIdentityDocumentTypes()
       .pipe(takeUntilDestroyed(this.destroyRef))

@@ -696,9 +696,13 @@ export class CoordinatorManagementService {
     return this.getEstudiantesDirectorioPagina({ page: 0, size: 1, activo }).pipe(map((p) => Number(p.totalItems ?? 0)));
   }
 
-  /** Nómina del grupo (`GET /grupos/{id}/estudiantes`): filas `EstudianteGrupoDTO` del backend (estado en `codigoEstado`/`nombreEstado`). */
-  getEstudiantesPorGrupo(grupoId: string): Observable<ApiResponse<EstudianteGrupoApiDto[]>> {
-    return this.http.get<ApiResponse<EstudianteGrupoApiDto[]>>(`${environment.apiUrl}/grupos/${grupoId}/estudiantes`);
+  /**
+   * PAG-SERVIDOR lote 2: una página de los inscritos del grupo (`GET /coordinador/grupos/{id}/estudiantes`). La página y el
+   * total los resuelve el servidor (solo estudiantes de los programas del coordinador); filas `EstudianteGrupoDTO`.
+   */
+  getInscritosGrupoPagina(grupoId: string, filtro: { pagina: number; tamano: number }): Observable<PaginaApi<EstudianteGrupoApiDto>> {
+    const params = new HttpParams().set('pagina', filtro.pagina).set('tamano', filtro.tamano);
+    return this.http.get<PaginaApi<EstudianteGrupoApiDto>>(`${environment.apiUrl}/coordinador/grupos/${grupoId}/estudiantes`, { params });
   }
 
   // --- HU064/HU060/HU061: GRUPOS, SESIONES Y ASISTENCIAS DEL PROGRAMA (SOLO LECTURA) ---

@@ -103,11 +103,11 @@ function codigoMatriculaMock(estado: string): string {
 }
 
 /**
- * Matriculas del grupo de una ruta `/docente/grupos/{id}/...` filtradas por `busqueda` (nombre o documento) y la pagina pedida,
+ * Matriculas del grupo de una ruta `/docente/grupos/{id}/...` (o `/coordinador/grupos/{id}/...`, PAG-SERVIDOR lote 2) filtradas por `busqueda` (nombre o documento) y la pagina pedida,
  * como las resuelve el SP del backend. Las usan el padron, la matriz y el resumen por horas para devolver el mismo orden y filtro.
  */
 function matriculasDelGrupoMock(url: string, params: { get(nombre: string): string | null }, tamanoPorDefecto = 10) {
-  const grupoId = url.split('/docente/grupos/')[1].split('/')[0];
+  const grupoId = url.split(/\/(?:docente|coordinador)\/grupos\//)[1].split('/')[0];
   const busqueda = (params.get('busqueda') ?? '').trim().toLowerCase();
   const pagina = Math.max(1, Number(params.get('pagina') ?? 1));
   const tamano = Math.min(100, Math.max(1, Number(params.get('tamano') ?? tamanoPorDefecto)));
@@ -964,8 +964,9 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
       .map((r) => ({ ...r, nombre: r.folio ?? r.id, ...datosTomaMock(r.idToma) }));
     return of(okResponse(pagina$, undefined, filtradas.length)).pipe(delay(250));
   }
-  if (/\/docente\/grupos\/[^/]+\/estudiantes$/.test(url) && method === 'GET') {
+  if (/\/(?:docente|coordinador)\/grupos\/[^/]+\/estudiantes$/.test(url) && method === 'GET') {
     // CIERRE-W1A: padron paginado del docente titular (pagina, tamano, busqueda por nombre o documento), como el backend real.
+    // PAG-SERVIDOR lote 2: la misma pagina atiende los inscritos del grupo del coordinador.
     const { pagina, tamano, matriculados } = matriculasDelGrupoMock(url, req.params);
     return of(okPageResponse(matriculados.slice((pagina - 1) * tamano, pagina * tamano), pagina, tamano, matriculados.length)).pipe(
       delay(250)

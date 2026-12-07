@@ -808,7 +808,7 @@ describe('CoordinatorManagementService', () => {
       expect(items.map((i) => i.estaActivoUsuario)).toEqual([false, true, true]);
     });
 
-    it('getEstudiantesDirectorioPagina y getEstudiantesPorGrupo funcionan', () => {
+    it('getEstudiantesDirectorioPagina y getInscritosGrupoPagina funcionan', () => {
       service.getEstudiantesDirectorioPagina({ page: 0, size: 10, nombre: 'Laura', activo: true }).subscribe((res) => {
         expect(res.items).toHaveSize(1);
         expect(res.totalItems).toBe(1);
@@ -830,12 +830,15 @@ describe('CoordinatorManagementService', () => {
         totalPaginas: 1,
       });
 
-      service.getEstudiantesPorGrupo('grp-1').subscribe((res) => {
-        expect(res.exitoso).toBeTrue();
-      });
-      const reqGrp = http.expectOne(`${environment.apiUrl}/grupos/grp-1/estudiantes`);
+      // PAG-SERVIDOR lote 2: inscritos del grupo paginados en el servidor (ruta propia del coordinador).
+      let totalInscritos = -1;
+      service.getInscritosGrupoPagina('grp-1', { pagina: 2, tamano: 15 }).subscribe((res) => (totalInscritos = res.totalElementos));
+      const reqGrp = http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/grupos/grp-1/estudiantes`);
       expect(reqGrp.request.method).toBe('GET');
-      reqGrp.flush({ exitoso: true, datos: [] });
+      expect(reqGrp.request.params.get('pagina')).toBe('2');
+      expect(reqGrp.request.params.get('tamano')).toBe('15');
+      reqGrp.flush({ exitoso: true, elementos: [], numeroPagina: 2, tamanoPagina: 15, totalElementos: 16, totalPaginas: 2 });
+      expect(totalInscritos).toBe(16);
 
       expect(service.getAsignaturasPlan('plan-inexistente')).toEqual([]);
     });
