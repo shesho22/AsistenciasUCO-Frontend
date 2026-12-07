@@ -105,4 +105,22 @@ describe('DeanIndicatorsService', () => {
     expect(fallo?.status).toBe(404);
     expect(service.aforo()).toEqual([]);
   });
+
+  it('PAG-SERVIDOR lote 5: getComparativaPagina pide la página, el tamaño y el período a la ruta paginada', () => {
+    let total = -1;
+    service.getComparativaPagina(2, 15, 'per-1').subscribe((r) => (total = r.totalElementos));
+    const req = http.expectOne((r) => r.url === `${base}/comparativa-programas/paginada`);
+    expect(req.request.params.get('pagina')).toBe('2');
+    expect(req.request.params.get('tamano')).toBe('15');
+    expect(req.request.params.get('idPeriodoAcademico')).toBe('per-1');
+    req.flush({ exitoso: true, elementos: [], numeroPagina: 2, tamanoPagina: 15, totalElementos: 16, totalPaginas: 2 });
+    expect(total).toBe(16);
+  });
+
+  it('PAG-SERVIDOR lote 5: getComparativaPagina sin período no lo envía', () => {
+    service.getComparativaPagina(1, 15).subscribe();
+    const req = http.expectOne((r) => r.url === `${base}/comparativa-programas/paginada`);
+    expect(req.request.params.has('idPeriodoAcademico')).toBeFalse();
+    req.flush({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 15, totalElementos: 0, totalPaginas: 0 });
+  });
 });

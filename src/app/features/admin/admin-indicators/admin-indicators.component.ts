@@ -4,7 +4,7 @@ import { KpiCardComponent } from '../../../shared/components/kpi-card/kpi-card.c
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Observable, finalize } from 'rxjs';
 import { AdminIndicatorsService } from '../../../core/services/admin-indicators.service';
-import { GranularidadTendencia } from '../../../core/models/admin-indicators.model';
+import { ComparativaFacultad, GranularidadTendencia } from '../../../core/models/admin-indicators.model';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
 import { RolSinAmbito, rolSinAmbito } from '../../../core/api/errors/sin-ambito.util';
 import { SinEntidadAsignadaComponent } from '../../../shared/components/sin-entidad-asignada/sin-entidad-asignada.component';
@@ -14,7 +14,6 @@ import { BadgeComponent } from '../../../shared/components/badge/badge.component
 import {
   TablaDatosComponent,
   TAMANO_PAGINA_TABLA,
-  paginarEnCliente,
 } from '../../../shared/components/tabla-datos/tabla-datos.component';
 
 /** Dimensiones del lienzo SVG (solo presentación; los valores a graficar los entrega el backend). */
@@ -60,7 +59,7 @@ const MARGEN_IZQ = 44;
       <div class="superficie p-4">
         <h2 class="font-serif font-bold text-lg text-warm-900">Ausentismo por facultad</h2>
         <p class="mb-3 text-xs text-warm-600" data-testid="nota-horas">Calculado por horas dictadas.</p>
-        @if (service.comparativa().length === 0 && !cargando()) {
+        @if (totalComparativa() === 0 && !cargando()) {
           <p class="py-6 text-center text-sm text-warm-600">No hay facultades en esta institución.</p>
         } @else {
           <p class="mb-2 text-xs text-warm-600">Ausentismo: porcentaje de las horas dictadas, sin justa causa.</p>
@@ -70,10 +69,10 @@ const MARGEN_IZQ = 44;
             anchoMinimo="40rem"
             [cargando]="cargandoComparativa()"
             [paginada]="true"
-            [totalItems]="service.comparativa().length"
+            [totalItems]="totalComparativa()"
             [pagina]="paginaComparativa()"
             [tamanoPagina]="tamanoComparativa()"
-            (paginaChange)="paginaComparativa.set($event)"
+            (paginaChange)="irAPaginaComparativa($event)"
             (tamanoPaginaChange)="cambiarTamanoComparativa($event)"
           >
             <thead>
@@ -174,12 +173,12 @@ export class AdminIndicatorsComponent implements OnInit {
   readonly cargando = computed(() => this.pendientes() > 0);
   readonly granularidad = signal<GranularidadTendencia>('SEMANA');
   /** Esqueleto de la tabla solo en la primera carga (no al recargar la tendencia). */
-  readonly cargandoComparativa = computed(() => this.cargando() && this.service.comparativa().length === 0);
+  readonly cargandoComparativa = computed(() => this.cargando() && this.comparativaPagina().length === 0);
+  /** PAG-SERVIDOR lote 5: la tabla muestra solo la página que entrega `GET /admin/comparativa-facultades/paginada`. */
   readonly paginaComparativa = signal(1);
   readonly tamanoComparativa = signal(TAMANO_PAGINA_TABLA);
-  readonly comparativaPagina = computed(() =>
-    paginarEnCliente(this.service.comparativa(), this.paginaComparativa(), this.tamanoComparativa()),
-  );
+  readonly comparativaPagina = signal<ComparativaFacultad[]>([]);
+  readonly totalComparativa = signal(0);
   /** Variacion (pp) del ausentismo por horas entre los dos ultimos intervalos con dato; sin periodo previo se oculta. */
   readonly variacionAusentismo = computed<number | null>(() => {
     const valores = this.service
@@ -196,7 +195,7 @@ export class AdminIndicatorsComponent implements OnInit {
 
   cargar(): void {
     this.seguir(this.service.consultarKpis()).subscribe({ error: this.fallo });
-    this.seguir(this.service.consultarComparativa()).subscribe({ error: this.fallo });
+    this.cargarComparativa();
     this.cargarTendencia();
   }
 
@@ -205,9 +204,29 @@ export class AdminIndicatorsComponent implements OnInit {
     this.cargar();
   }
 
+  irAPaginaComparativa(pagina: number): void {
+    this.paginaComparativa.set(pagina);
+    this.cargarComparativa();
+  }
+
   cambiarTamanoComparativa(tamano: number): void {
     this.tamanoComparativa.set(tamano);
     this.paginaComparativa.set(1);
+    this.cargarComparativa();
+  }
+
+  private cargarComparativa(): void {
+    this.seguir(this.service.getComparativaPagina(this.paginaComparativa(), this.tamanoComparativa())).subscribe({
+      next: (pagina) => {
+        this.comparativaPagina.set(pagina.elementos ?? []);
+        this.totalComparativa.set(pagina.totalElementos ?? 0);
+      },
+      error: (e: unknown) => {
+        this.comparativaPagina.set([]);
+        this.totalComparativa.set(0);
+        this.fallo(e);
+      },
+    });
   }
 
   cambiarGranularidad(valor: GranularidadTendencia): void {

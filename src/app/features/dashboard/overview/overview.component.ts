@@ -112,7 +112,18 @@ import { SessionTimeZoneService } from '../../../core/services/session-timezone.
             <app-sin-entidad-asignada rol="DECANO" />
           } @else {
             @defer (on immediate) {
-              <app-overview-dean [coordinadores]="coordinadores()" [kpis]="deanKpis()" [estado]="deanEstado()" />
+              <app-overview-dean
+                [coordinadores]="listadoCoordinadores.filas()"
+                [totalCoordinadores]="listadoCoordinadores.total()"
+                [pagina]="listadoCoordinadores.pagina()"
+                [tamanoPagina]="listadoCoordinadores.tamano()"
+                (paginaChange)="listadoCoordinadores.irAPagina($event)"
+                (tamanoPaginaChange)="listadoCoordinadores.cambiarTamano($event)"
+                [coordinadoresSinPrograma]="coordinadoresSinPrograma()"
+                [totalSinPrograma]="totalSinPrograma()"
+                [kpis]="deanKpis()"
+                [estado]="deanEstado()"
+              />
             } @placeholder {
               <div class="min-h-56 rounded-2xl bg-white animate-pulse" aria-hidden="true"></div>
             }
@@ -234,7 +245,16 @@ export class OverviewComponent implements OnInit {
   adminEstado = signal<EstadoIndicadores>('cargando');
 
   // Datos Decano (CIERRE-W3I: coordinadores, docentes, grupos y periodo salen de GET /decano/indicadores)
-  coordinadores = signal<CoordinadorItem[]>([]);
+  /**
+   * PAG-SERVIDOR lote 5: la tabla de programas es una página del servidor (`GET /decano/coordinadores?sinPrograma=false`); los
+   * coordinadores sin programa se piden aparte (`sinPrograma=true`, hasta 100) para el aviso de abajo.
+   */
+  readonly listadoCoordinadores = new ListadoPaginado<CoordinadorItem>(
+    (pagina, tamano) => this.deanService.getCoordinadores({ pagina, tamano, sinPrograma: false }),
+    () => undefined
+  );
+  coordinadoresSinPrograma = signal<CoordinadorItem[]>([]);
+  totalSinPrograma = signal(0);
   deanKpis = signal<KpisDecano | null>(null);
   deanEstado = signal<EstadoIndicadores>('cargando');
 
@@ -300,15 +320,19 @@ export class OverviewComponent implements OnInit {
             this.deanEstado.set('error');
           },
         });
-        this.deanService.getCoordinadores().subscribe({
+        this.listadoCoordinadores.tamano.set(TAMANO_PAGINA_TABLA);
+        this.listadoCoordinadores.cargar();
+        this.deanService.getCoordinadores({ pagina: 1, tamano: 100, sinPrograma: true }).subscribe({
           next: (res) => {
-            if (res.exitoso && res.datos) {
-              this.coordinadores.set(res.datos);
-            }
-            this.isLoading.set(false);
+            this.coordinadoresSinPrograma.set(res.datos ?? []);
+            this.totalSinPrograma.set(res.totalElementos ?? res.datos?.length ?? 0);
           },
-          error: () => this.isLoading.set(false),
+          error: () => {
+            this.coordinadoresSinPrograma.set([]);
+            this.totalSinPrograma.set(0);
+          },
         });
+        this.isLoading.set(false);
         break;
 
       case 'COORDINADOR':

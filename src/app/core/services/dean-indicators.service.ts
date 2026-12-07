@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, finalize, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api-response.model';
+import { ApiPageResponse } from '../api/models/api-page-response.model';
 import { AforoFiltro, AforoGrupo, ComparativaPrograma, KpisDecano } from '../models/dean-indicators.model';
 
 /** Lectura de indicadores de la facultad del decano: las cifras se publican tal como las entrega el backend. */
@@ -29,6 +30,16 @@ export class DeanIndicatorsService {
     return this.http
       .get<ApiResponse<ComparativaPrograma[]>>(`${this.base}/comparativa-programas`, { params: this.periodo(idPeriodoAcademico) })
       .pipe(tap((r) => this.comparativa.set(r.datos)));
+  }
+
+  /**
+   * PAG-SERVIDOR lote 5: una página de la comparativa (`GET /decano/comparativa-programas/paginada`), en el mismo orden que la
+   * completa. La lista completa (`consultarComparativa`) sigue alimentando el selector de programas del aforo.
+   */
+  getComparativaPagina(pagina: number, tamano: number, idPeriodoAcademico?: string): Observable<ApiPageResponse<ComparativaPrograma>> {
+    return this.http.get<ApiPageResponse<ComparativaPrograma>>(`${this.base}/comparativa-programas/paginada`, {
+      params: this.periodo(idPeriodoAcademico).set('pagina', pagina).set('tamano', tamano),
+    });
   }
 
   consultarAforo(filtro: AforoFiltro): Observable<ApiResponse<AforoGrupo[]>> {
