@@ -6,11 +6,7 @@ import { ButtonComponent } from '../../../../shared/components/button/button.com
 import { PeriodoRecesosListaComponent } from './periodo-recesos-lista.component';
 import { AcademicPeriodFormModalComponent, PeriodoFormDatos } from './academic-period-form-modal.component';
 import { RecesoPendiente } from '../../../../core/models/receso-academico.model';
-import {
-  TAMANO_PAGINA_TABLA,
-  TablaDatosComponent,
-  paginarEnCliente,
-} from '../../../../shared/components/tabla-datos/tabla-datos.component';
+import { TAMANO_PAGINA_TABLA, TablaDatosComponent } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 
 @Component({
   selector: 'app-academic-periods-tab',
@@ -44,11 +40,11 @@ import {
         [vacio]="periodos().length === 0"
         mensajeVacio="No hay períodos académicos registrados."
         [paginada]="true"
-        [totalItems]="periodos().length"
-        [pagina]="currentPage()"
-        [tamanoPagina]="pageSize()"
-        (paginaChange)="currentPage.set($event)"
-        (tamanoPaginaChange)="cambiarTamano($event)"
+        [totalItems]="totalPeriodos()"
+        [pagina]="pagina()"
+        [tamanoPagina]="tamanoPagina()"
+        (paginaChange)="paginaChange.emit($event)"
+        (tamanoPaginaChange)="tamanoPaginaChange.emit($event)"
       >
         <thead>
           <tr>
@@ -61,7 +57,7 @@ import {
           </tr>
         </thead>
         <tbody>
-          @for (periodo of pagedPeriodos(); track periodo.id) {
+          @for (periodo of periodos(); track periodo.id) {
             <tr data-testid="periodo-fila">
               <td class="whitespace-nowrap">
                 <span class="inline-block rounded-md bg-warm-100 px-2 py-0.5 font-mono text-xs font-bold text-warm-800">{{ periodo.codigo }}</span>
@@ -138,7 +134,16 @@ import {
   `,
 })
 export class AcademicPeriodsTabComponent {
+  /**
+   * PAG-SERVIDOR lote 4: `periodos` es la página que entrega el servidor, ya ordenada (la más reciente primero); el padre la pide y
+   * recibe los cambios de página.
+   */
   periodos = input.required<PeriodoAcademicoItem[]>();
+  totalPeriodos = input(0);
+  pagina = input(1);
+  tamanoPagina = input(TAMANO_PAGINA_TABLA);
+  paginaChange = output<number>();
+  tamanoPaginaChange = output<number>();
   /** HU096-HU098: decano y coordinador solo consultan; crear, editar y eliminar es del administrador. */
   soloLectura = input(false);
 
@@ -151,9 +156,6 @@ export class AcademicPeriodsTabComponent {
   /** Solicita eliminar el período; el backend lo rechaza si tiene grupos o sesiones. */
   deletePeriodo = output<PeriodoAcademicoItem>();
 
-  currentPage = signal(1);
-  pageSize = signal(TAMANO_PAGINA_TABLA);
-
   /** DEC-081: período cuyos días de receso se muestran (solo lectura). */
   protected readonly periodoRecesosId = signal<string | null>(null);
   protected readonly periodoRecesos = computed(() => this.periodos().find((p) => p.id === this.periodoRecesosId()) ?? null);
@@ -161,18 +163,6 @@ export class AcademicPeriodsTabComponent {
   mostrarModal = signal(false);
   private readonly recesosPendientes = signal<RecesoPendiente[]>([]);
   periodoEditando = signal<PeriodoAcademicoItem | null>(null);
-
-  /** Más reciente primero (por fecha de inicio ISO); la lista original no tenía orden elegido por el usuario. */
-  periodosOrdenados = computed(() =>
-    [...this.periodos()].sort((a, b) => (b.fechaInicio ?? '').localeCompare(a.fechaInicio ?? '')),
-  );
-
-  pagedPeriodos = computed(() => paginarEnCliente(this.periodosOrdenados(), this.currentPage(), this.pageSize()));
-
-  cambiarTamano(tamano: number): void {
-    this.pageSize.set(tamano);
-    this.currentPage.set(1);
-  }
 
   alternarRecesos(periodo: PeriodoAcademicoItem): void {
     this.periodoRecesosId.update((actual) => (actual === periodo.id ? null : periodo.id));

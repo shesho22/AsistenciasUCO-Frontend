@@ -39,7 +39,11 @@ describe('CoordinatorStudyPlansComponent', () => {
 
   /** Responde las tres consultas de la carga: lista, total de vigentes y total de vínculos (los totales los da el servidor). */
   function responderCarga(planes: PlanEstudioItem[], totalLista: number, vigentes: number, vinculados: number): void {
-    http.expectOne(listaPlanes).flush(paginaApi(planes, 1, 100, totalLista));
+    const lista = http.expectOne(listaPlanes);
+    // PAG-SERVIDOR lote 4: la tabla pide solo su página (15), no todas las páginas de 100.
+    expect(lista.request.params.get('pagina')).toBe('1');
+    expect(lista.request.params.get('tamano')).toBe('15');
+    lista.flush(paginaApi(planes, 1, 15, totalLista));
     http.expectOne(vigentesPlanes).flush(paginaApi([], 1, 1, vigentes));
     http.expectOne(vinculos).flush(paginaApi([], 1, 1, vinculados));
   }
@@ -77,7 +81,7 @@ describe('CoordinatorStudyPlansComponent', () => {
 
   it('debe cargar el listado de planes de estudio y mostrar los totales del servidor', () => {
     expect(component).toBeTruthy();
-    expect(component.planes()).toHaveSize(1);
+    expect(component.listado.filas()).toHaveSize(1);
     expect(component.totalPlanes()).toBe(7);
     expect(component.totalVigentes()).toBe(5);
     expect(component.totalAsignaturasVinculadas()).toBe(120);

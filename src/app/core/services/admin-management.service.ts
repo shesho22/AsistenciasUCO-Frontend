@@ -399,6 +399,16 @@ export class AdminManagementService {
       );
   }
 
+  /**
+   * PAG-SERVIDOR lote 4: una página del historial (`GET /admin/cierre-masivo/historial/paginado`), el más reciente primero; la tabla
+   * ya no descarga el historial completo.
+   */
+  getHistorialCierresPagina(pagina: number, tamano: number): Observable<PaginaServidor<CierrePeriodoReporte>> {
+    return this.http.get<PaginaServidor<CierrePeriodoReporte>>(`${environment.apiUrl}/admin/cierre-masivo/historial/paginado`, {
+      params: paramsSinVacios({ pagina, tamano }),
+    });
+  }
+
   /** `POST /admin/cierre-masivo`: el contrato solo acepta `idPeriodoAcademico` (el backend rechaza campos extra). */
   ejecutarCierreMasivo(idPeriodoAcademico: string): Observable<ApiResponse<void>> {
     return this.http.post<ApiResponse<void>>(`${environment.apiUrl}/admin/cierre-masivo`, {

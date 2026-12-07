@@ -33,6 +33,23 @@ describe('AdminFestivosService (CULM-001 B.1, pantalla 3.7)', () => {
     expect(respuesta).toEqual(body);
   });
 
+  it('PAG-SERVIDOR lote 4: consultar(anio, pagina, tamano) pide solo esa página al servidor', () => {
+    service.consultar(2026, 2, 15).subscribe();
+    const req = http.expectOne((r) => r.url === base());
+    expect(req.request.params.get('anio')).toBe('2026');
+    expect(req.request.params.get('pagina')).toBe('2');
+    expect(req.request.params.get('tamano')).toBe('15');
+    req.flush({ exitoso: true, datos: { anio: 2026, festivos: [], totalFestivos: 19 } });
+  });
+
+  it('PAG-SERVIDOR lote 4: consultar sin tamaño no envía la paginación (año completo)', () => {
+    service.consultar(2026, 2).subscribe();
+    const req = http.expectOne((r) => r.url === base());
+    expect(req.request.params.has('pagina')).toBeFalse();
+    expect(req.request.params.has('tamano')).toBeFalse();
+    req.flush({ exitoso: true, datos: { anio: 2026, festivos: [], totalFestivos: 0 } });
+  });
+
   it('B1-F-29 recargar(anio) hace POST /admin/festivos/{anio}/recarga sin cuerpo', () => {
     let respuesta: unknown;
     service.recargar(2026).subscribe((r) => (respuesta = r));

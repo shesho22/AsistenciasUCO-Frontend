@@ -1042,6 +1042,25 @@ describe('mockBackendInterceptor', () => {
     tick(300);
     expect(ninguna?.totalElementos).toBe(0);
   }));
+  it('PAG-SERVIDOR lote 4: simula períodos paginados (búsqueda, estado, más reciente primero) e historial de cierres', fakeAsync(() => {
+    auth.setMockMode(true);
+    const pedir = <T>(ruta: string, params: Record<string, string>): SobrePagina<T> | undefined => {
+      let res: SobrePagina<T> | undefined;
+      httpClient.get<SobrePagina<T>>(`${environment.apiUrl}${ruta}`, { params }).subscribe((r) => (res = r));
+      tick(300);
+      return res;
+    };
+    const total = mockStore.periodosAcademicos.length;
+    const todos = pedir<{ fechaInicio: string }>('/coordinador/periodos-academicos/paginados', { pagina: '1', tamano: '100' });
+    expect(todos?.totalElementos).toBe(total);
+    const fechas = (todos?.elementos ?? []).map((p) => p.fechaInicio ?? '');
+    expect(fechas).toEqual([...fechas].sort((a, b) => b.localeCompare(a)));
+    const activos = mockStore.periodosAcademicos.filter((p) => p.estado === 'ACTIVO').length;
+    expect(pedir('/coordinador/periodos-academicos/paginados', { estado: 'activo' })?.totalElementos).toBe(activos);
+    expect(pedir('/coordinador/periodos-academicos/paginados', { busqueda: 'zzz-no-existe' })?.totalElementos).toBe(0);
+
+    expect(pedir('/admin/cierre-masivo/historial/paginado', { pagina: '1', tamano: '10' })?.totalElementos).toBe(mockStore.reportesCierre.length);
+  }));
   it('PAG-SERVIDOR lote 3: simula facultades, decanos y áreas paginados con búsqueda y estado', fakeAsync(() => {
     auth.setMockMode(true);
     const pedir = <T>(ruta: string, params: Record<string, string>): SobrePagina<T> | undefined => {

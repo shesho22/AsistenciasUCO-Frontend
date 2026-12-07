@@ -1,15 +1,16 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, effect, inject, signal } from '@angular/core';
+import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminManagementService } from '../../../core/services/admin-management.service';
+import { CierrePeriodoReporte } from '../../../core/models/role-management.model';
 import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
-import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
 import { ErrorCargaComponent } from '../../../shared/components/error-carga/error-carga.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
@@ -94,7 +95,7 @@ import { mensajeUi } from '../../../core/messages/mensajes-ui';
               </tr>
             </thead>
             <tbody class="divide-y divide-warm-100">
-              @for (rep of reportesPagina(); track rep.id) {
+              @for (rep of listado.filas(); track rep.id) {
                 <tr class="hover:bg-warm-50/70 transition-colors">
                   <td class="px-5 py-4 font-mono text-xs font-bold text-primary-800">{{ rep.id }}</td>
                   <td class="px-5 py-4 font-bold text-warm-900">{{ rep.periodoCodigo }}</td>
@@ -127,19 +128,19 @@ import { mensajeUi } from '../../../core/messages/mensajes-ui';
             </tbody>
           </table>
         </div>
-        @if (errorHistorial(); as error) {
+        @if (listado.error(); as error) {
           <div class="mt-3">
-            <app-error-carga [error]="error" (reintentar)="cargarHistorial()" />
+            <app-error-carga [error]="error" (reintentar)="listado.reintentar()" />
           </div>
         }
-        @if (reportesCierre().length > tamanoPagina()) {
+        @if (listado.total() > listado.tamano()) {
           <app-pagination
             class="mt-3 block"
-            [totalItems]="reportesCierre().length"
-            [pageSize]="tamanoPagina()"
-            [currentPage]="pagina()"
-            (pageChange)="pagina.set($event)"
-            (pageSizeChange)="cambiarTamano($event)"
+            [totalItems]="listado.total()"
+            [pageSize]="listado.tamano()"
+            [currentPage]="listado.pagina()"
+            (pageChange)="listado.irAPagina($event)"
+            (pageSizeChange)="listado.cambiarTamano($event)"
           />
         }
       </div>
@@ -166,15 +167,11 @@ export class AdminCierreMasivoComponent implements OnInit {
   isProcesandoCierre = signal<boolean>(false);
   cierrePendiente = signal<boolean>(false);
 
-  reportesCierre = this.adminService.reportesCierre;
-  pagina = signal(1);
-  tamanoPagina = signal(10);
-  errorHistorial = signal<LoadErrorState | null>(null);
-  /** El backend entrega el historial completo: la paginación de la tabla se hace aquí, sobre esa lista. */
-  reportesPagina = computed(() => {
-    const inicio = (this.pagina() - 1) * this.tamanoPagina();
-    return this.reportesCierre().slice(inicio, inicio + this.tamanoPagina());
-  });
+  /** PAG-SERVIDOR lote 4: el servidor entrega solo la página visible del historial (10 por página), el más reciente primero. */
+  readonly listado = new ListadoPaginado<CierrePeriodoReporte>(
+    (pagina, tamano) => this.adminService.getHistorialCierresPagina(pagina, tamano),
+    () => undefined
+  );
   periodos = this.coordService.periodos;
 
   private readonly sincronizarPeriodo = effect(() => {
@@ -187,20 +184,9 @@ export class AdminCierreMasivoComponent implements OnInit {
     this.cargarHistorial();
   }
 
+  /** Vuelve a la primera página (la más reciente) y la pide al servidor. */
   cargarHistorial(): void {
-    this.errorHistorial.set(null);
-    this.adminService
-      .cargarHistorialCierres()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => this.pagina.set(1),
-        error: (err: unknown) => this.errorHistorial.set(classifyLoadError(err)),
-      });
-  }
-
-  cambiarTamano(tamano: number): void {
-    this.tamanoPagina.set(tamano);
-    this.pagina.set(1);
+    this.listado.buscar();
   }
 
   /** H-70: no se preselecciona ningún período (cierre irreversible); solo se descarta una selección que ya no existe. */

@@ -134,22 +134,31 @@ describe('AcademicPeriodsTabComponent', () => {
     http.verify();
   });
 
-  it('pagina de a 15 y muestra el estado vacio', () => {
-    fixture.componentRef.setInput('periodos', Array.from({ length: 20 }, (_, i) => periodo(i + 1)));
+  it('PAG-SERVIDOR lote 4: muestra la página que recibe, emite los cambios de página y el estado vacío', () => {
+    const paginas: number[] = [];
+    const tamanos: number[] = [];
+    component.paginaChange.subscribe((p) => paginas.push(p));
+    component.tamanoPaginaChange.subscribe((t) => tamanos.push(t));
+    fixture.componentRef.setInput('periodos', Array.from({ length: 5 }, (_, i) => periodo(i + 1)));
+    fixture.componentRef.setInput('totalPeriodos', 20);
+    fixture.componentRef.setInput('pagina', 2);
     fixture.detectChanges();
-    expect(component.pagedPeriodos()).toHaveSize(15);
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('tr[data-testid="periodo-fila"]')).toHaveSize(15);
-    component.currentPage.set(2);
-    expect(component.pagedPeriodos()).toHaveSize(5);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('tr[data-testid="periodo-fila"]')).toHaveSize(5);
+    const tabla = fixture.debugElement.query((d) => d.name === 'app-tabla-datos');
+    tabla.triggerEventHandler('paginaChange', 1);
+    tabla.triggerEventHandler('tamanoPaginaChange', 30);
+    expect(paginas).toEqual([1]);
+    expect(tamanos).toEqual([30]);
     fixture.componentRef.setInput('periodos', []);
+    fixture.componentRef.setInput('totalPeriodos', 0);
     fixture.detectChanges();
     expect(texto()).toContain('No hay períodos académicos registrados.');
   });
 
-  it('bloque E: muestra una tabla con una fila por periodo, la mas reciente primero', () => {
+  it('bloque E: muestra una tabla con una fila por periodo en el orden del servidor (la mas reciente primero)', () => {
     const viejo = { ...periodo(1), id: 'viejo', nombre: '2025-2', fechaInicio: '2025-07-01' };
     const nuevo = { ...periodo(2), id: 'nuevo', nombre: '2027-1', fechaInicio: '2027-02-01' };
-    fixture.componentRef.setInput('periodos', [viejo, nuevo]);
+    fixture.componentRef.setInput('periodos', [nuevo, viejo]);
     fixture.detectChanges();
     const filas = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('app-tabla-datos tbody tr[data-testid="periodo-fila"]');
     expect(filas).toHaveSize(2);

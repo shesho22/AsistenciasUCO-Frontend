@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpRequest, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AdminPeriodosComponent } from './admin-periodos.component';
 import { environment } from '../../../../environments/environment';
@@ -7,6 +7,13 @@ import { PeriodoAcademicoItem } from '../../../core/models/role-management.model
 import { By } from '@angular/platform-browser';
 import { AcademicPeriodsTabComponent } from '../../coordinator/coordinator-study-plans/components/academic-periods-tab.component';
 import { ToastService } from '../../../shared/components/toast/toast.component';
+
+const URL_PERIODOS_PAGINA = `${environment.apiUrl}/coordinador/periodos-academicos/paginados`;
+/** PAG-SERVIDOR lote 4: la tabla de administración pide su página al servidor sin filtro de estado. */
+const esTabla = (r: HttpRequest<unknown>) => r.url === URL_PERIODOS_PAGINA && !r.params.has('estado');
+const paginaDe = (elementos: unknown[], totalElementos = elementos.length) => ({
+  exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 15, totalElementos, totalPaginas: 1,
+});
 
 describe('AdminPeriodosComponent', () => {
   let fixture: ComponentFixture<AdminPeriodosComponent>;
@@ -39,9 +46,8 @@ describe('AdminPeriodosComponent', () => {
     fixture.detectChanges();
 
     http.match(`${environment.apiUrl}/coordinador/planes-estudio`).forEach((req) => req.flush({ exitoso: true, datos: [] }));
-    http.match(`${environment.apiUrl}/coordinador/periodos-academicos`).forEach((req) =>
-      req.flush({ exitoso: true, datos: mockPeriodos })
-    );
+    http.expectOne(esTabla).flush(paginaDe(mockPeriodos));
+    http.expectNone(esTabla);
     fixture.detectChanges();
   });
 
@@ -49,8 +55,19 @@ describe('AdminPeriodosComponent', () => {
     http.verify();
   });
 
-  it('carga los períodos de la institución', () => {
-    expect(component.periodos()).toHaveSize(1);
+  it('carga la página de períodos de la institución desde el servidor', () => {
+    expect(component.listado.filas()).toHaveSize(1);
+    expect(component.listado.total()).toBe(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('1 Períodos');
+  });
+
+  it('PAG-SERVIDOR lote 4: cambiar de página pide esa página al servidor', () => {
+    component.listado.irAPagina(2);
+    const req = http.expectOne(esTabla);
+    expect(req.request.params.get('pagina')).toBe('2');
+    expect(req.request.params.get('tamano')).toBe('15');
+    req.flush(paginaDe(mockPeriodos, 16));
+    expect(component.listado.total()).toBe(16);
   });
 
   it('HU096/HU097: crea y modifica por el endpoint del administrador y recarga', () => {
@@ -60,14 +77,14 @@ describe('AdminPeriodosComponent', () => {
     expect(postReq.request.method).toBe('POST');
     expect(postReq.request.body).toEqual(datos);
     postReq.flush({ exitoso: true, mensajeUsuario: 'Periodo academico registrado(a) exitosamente.', datos: null });
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush({ exitoso: true, datos: mockPeriodos });
+    http.expectOne(esTabla).flush(paginaDe(mockPeriodos));
     expect(toastSpy.success).toHaveBeenCalledWith('Periodo academico registrado(a) exitosamente.');
 
     component.guardarPeriodo({ modo: 'EDITAR', id: 'per-2026-2', datos });
     const putReq = http.expectOne(`${environment.apiUrl}/admin/periodos-academicos/per-2026-2`);
     expect(putReq.request.method).toBe('PUT');
     putReq.flush({ exitoso: true, datos: null });
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush({ exitoso: true, datos: mockPeriodos });
+    http.expectOne(esTabla).flush(paginaDe(mockPeriodos));
   });
 
   it('DEC-065: el dialogo permanece abierto y muestra el mensaje del backend si guardar falla', () => {
@@ -81,7 +98,7 @@ describe('AdminPeriodosComponent', () => {
     expect(component.guardando()).toBeFalse();
     expect(component.errorGuardado()).toBe('Ya existe un periodo con ese nombre.');
     expect(tab.mostrarModal()).toBeTrue();
-    http.expectNone(`${environment.apiUrl}/coordinador/periodos-academicos`);
+    http.expectNone(esTabla);
   });
 
   it('DEC-065: respuesta exitoso=false sin excepcion HTTP deja el dialogo abierto con el mensaje', () => {
@@ -105,7 +122,7 @@ describe('AdminPeriodosComponent', () => {
     http.expectOne(`${environment.apiUrl}/admin/periodos-academicos`).flush({ exitoso: true, datos: null });
     expect(tab.mostrarModal()).toBeFalse();
     expect(toastSpy.success).toHaveBeenCalledWith('Período académico guardado.');
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush({ exitoso: true, datos: mockPeriodos });
+    http.expectOne(esTabla).flush(paginaDe(mockPeriodos));
   });
 
   it('HU098: elimina tras confirmar en el dialogo, no elimina si cancela y muestra el rechazo si tiene grupos', () => {
@@ -120,7 +137,7 @@ describe('AdminPeriodosComponent', () => {
     const okReq = http.expectOne(`${environment.apiUrl}/admin/periodos-academicos/per-2026-2`);
     expect(okReq.request.method).toBe('DELETE');
     okReq.flush({ exitoso: true, datos: null });
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush({ exitoso: true, datos: [] });
+    http.expectOne(esTabla).flush(paginaDe([]));
     expect(toastSpy.success).toHaveBeenCalledWith('Período 2026-2 eliminado.');
 
     component.eliminarPeriodo(mockPeriodos[0]);
@@ -151,7 +168,7 @@ describe('AdminPeriodosComponent', () => {
     function crearPeriodoConRecesos(): void {
       component.guardarPeriodo({ modo: 'CREAR', datos, recesos });
       http.expectOne(`${environment.apiUrl}/admin/periodos-academicos`).flush({ exitoso: true, datos: { id: 'per-nuevo', nombre: '2027-1' } });
-      http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush({ exitoso: true, datos: mockPeriodos });
+      http.expectOne(esTabla).flush(paginaDe(mockPeriodos));
     }
 
     it('crea primero el período y luego registra cada día en orden, con un solo resumen si todos salen bien', () => {
@@ -206,21 +223,21 @@ describe('AdminPeriodosComponent', () => {
     it('sin días agregados conserva el flujo anterior (un solo mensaje del período y sin llamadas de receso)', () => {
       component.guardarPeriodo({ modo: 'CREAR', datos, recesos: [] });
       http.expectOne(`${environment.apiUrl}/admin/periodos-academicos`).flush({ exitoso: true, datos: { id: 'per-nuevo' }, mensajeUsuario: 'Creado.' });
-      http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush({ exitoso: true, datos: mockPeriodos });
+      http.expectOne(esTabla).flush(paginaDe(mockPeriodos));
       expect(toastSpy.success).toHaveBeenCalledOnceWith('Creado.');
     });
 
     it('al editar no registra días pendientes aunque lleguen en el evento', () => {
       component.guardarPeriodo({ modo: 'EDITAR', id: 'per-2026-2', datos, recesos });
       http.expectOne(`${environment.apiUrl}/admin/periodos-academicos/per-2026-2`).flush({ exitoso: true, datos: null });
-      http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush({ exitoso: true, datos: mockPeriodos });
+      http.expectOne(esTabla).flush(paginaDe(mockPeriodos));
       expect(toastSpy.success).toHaveBeenCalledOnceWith('Período académico guardado.');
     });
   });
 
   it('carga con error muestra el mensaje', () => {
     component.cargarPeriodos();
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne(esTabla).flush(null, { status: 500, statusText: 'Error' });
     expect(toastSpy.error).toHaveBeenCalled();
   });
 });

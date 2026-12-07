@@ -324,6 +324,18 @@ export class CoordinatorManagementService {
     );
   }
 
+  /**
+   * PAG-SERVIDOR lote 4: una página de planes del programa (`GET /coordinador/planes-estudio?pagina&tamano`); la tabla de planes
+   * ya no descarga todas las páginas.
+   */
+  getPlanesEstudioPagina(pagina: number, tamano: number): Observable<PaginaApi<PlanEstudioItem>> {
+    return this.http
+      .get<PaginaApi<PlanEstudioItem>>(`${environment.apiUrl}/coordinador/planes-estudio`, {
+        params: paramsPrograma(this.programaIdActual()).set('pagina', pagina).set('tamano', tamano),
+      })
+      .pipe(map((page) => ({ ...page, elementos: (page.elementos ?? []).map(normalizarPlanEstudio) })));
+  }
+
   /** Total de planes activos (vigentes): `totalElementos` del servidor con el filtro `estaActivo` y una página de un elemento. */
   getTotalPlanesVigentes(): Observable<number> {
     return this.http
@@ -542,6 +554,23 @@ export class CoordinatorManagementService {
         }
       })
     );
+  }
+
+  /**
+   * PAG-SERVIDOR lote 4: una página de períodos (`GET /coordinador/periodos-academicos/paginados`) con la búsqueda (código o nombre,
+   * sin tildes) y el estado resueltos en el servidor, la más reciente primero. No toca la lista compartida de los selectores.
+   */
+  getPeriodosPagina(filtro: {
+    busqueda?: string | null;
+    estado?: PeriodoAcademicoItem['estado'] | null;
+    pagina: number;
+    tamano: number;
+  }): Observable<PaginaApi<PeriodoAcademicoItem>> {
+    return this.http
+      .get<PaginaApi<PeriodoAcademicoItem>>(`${environment.apiUrl}/coordinador/periodos-academicos/paginados`, {
+        params: paramsSinVacios({ busqueda: filtro.busqueda, estado: filtro.estado, pagina: filtro.pagina, tamano: filtro.tamano }),
+      })
+      .pipe(map((page) => ({ ...page, elementos: (page.elementos ?? []).map((p) => normalizarPeriodoAcademico(p)) })));
   }
 
   /** Total de períodos en un estado (PLANEACION, ACTIVO o CERRADO): el servidor filtra y entrega `total`; no toca la lista compartida. */

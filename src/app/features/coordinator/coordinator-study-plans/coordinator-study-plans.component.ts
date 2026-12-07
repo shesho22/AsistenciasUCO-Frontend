@@ -10,6 +10,8 @@ import { StudyPlansListComponent } from './components/study-plans-list.component
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
+import { TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabla-datos.component';
 
 @Component({
     selector: 'app-coordinator-study-plans',
@@ -87,7 +89,12 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 
       <!-- Listado de Planes de Estudio -->
       <app-study-plans-list
-        [planes]="planes()"
+        [planes]="listado.filas()"
+        [totalPlanes]="listado.total()"
+        [pagina]="listado.pagina()"
+        [tamanoPagina]="listado.tamano()"
+        (paginaChange)="listado.irAPagina($event)"
+        (tamanoPaginaChange)="listado.cambiarTamano($event)"
         (createPlan)="abrirCrearPlan()"
         (editPlan)="abrirEditarPlan($event)"
         (toggleEstado)="toggleEstadoPlan($event)"
@@ -114,10 +121,14 @@ export class CoordinatorStudyPlansComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
-  planes = signal<PlanEstudioItem[]>(this.coordService.planes());
+  /** PAG-SERVIDOR lote 4: la tabla pide al servidor solo la página visible (antes se descargaban todas las páginas). */
+  readonly listado = new ListadoPaginado<PlanEstudioItem>(
+    (pagina, tamano) => this.coordService.getPlanesEstudioPagina(pagina, tamano),
+    (mensaje) => this.toast.error(mensaje)
+  );
 
   /** Totales del servidor (`total` de la lista de planes, planes activos y vínculos asignatura-plan); la pantalla no cuenta filas. */
-  totalPlanes = signal(0);
+  readonly totalPlanes = computed(() => this.listado.total());
   totalVigentes = signal(0);
   totalAsignaturasVinculadas = signal(0);
 
@@ -145,17 +156,12 @@ export class CoordinatorStudyPlansComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.listado.tamano.set(TAMANO_PAGINA_TABLA);
     this.cargarPlanes();
   }
 
   cargarPlanes(): void {
-    this.coordService.getPlanesEstudio().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (res) => {
-        this.planes.set(res.datos || []);
-        this.totalPlanes.set(Number(res.total ?? 0));
-      },
-      error: (err) => this.toast.error(getApiErrorMessage(err)),
-    });
+    this.listado.cargar();
     this.coordService.getTotalPlanesVigentes().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (total) => this.totalVigentes.set(total),
       error: (err) => this.toast.error(getApiErrorMessage(err)),

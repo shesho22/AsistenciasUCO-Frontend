@@ -1371,5 +1371,16 @@ function responderListadosAdminPaginadosMock(req: HttpRequest<unknown>): Observa
     const filas = mockStore.areasConocimiento.filter((a) => coincide(a.codigo, a.nombre));
     return of(okPagina(filas, req)).pipe(delay(200));
   }
+  // PAG-SERVIDOR lote 4: periodos (la mas reciente primero, busqueda y estado) e historial de cierres masivos.
+  if (req.url.endsWith('/coordinador/periodos-academicos/paginados')) {
+    const estado = req.params.get('estado')?.toUpperCase();
+    const filas = mockStore.periodosAcademicos
+      .filter((p) => coincide(p.codigo, p.nombre) && (!estado || p.estado === estado))
+      .sort((a, b) => (b.fechaInicio ?? '').localeCompare(a.fechaInicio ?? ''));
+    return of(okPagina(filas, req)).pipe(delay(200));
+  }
+  if (req.url.endsWith('/admin/cierre-masivo/historial/paginado')) {
+    return of(okPagina(mockStore.reportesCierre, req)).pipe(delay(150));
+  }
   return null;
 }
