@@ -22,10 +22,9 @@ describe('AdminCierreMasivoComponent - Cierre Masivo RCN_012 (C-F-57)', () => {
 
     adminServiceSpy = jasmine.createSpyObj<AdminManagementService>(
       'AdminManagementService',
-      ['cargarParametros', 'ejecutarCierreMasivo', 'cargarHistorialCierres'],
+      ['cargarParametros', 'ejecutarCierreMasivo', 'getHistorialCierresPagina'],
       {
         parametros: signal([]).asReadonly(),
-        reportesCierre: signal([]).asReadonly(),
       }
     );
     adminServiceSpy.cargarParametros.and.returnValue(
@@ -40,7 +39,9 @@ describe('AdminCierreMasivoComponent - Cierre Masivo RCN_012 (C-F-57)', () => {
       } as never)
     );
 
-    adminServiceSpy.cargarHistorialCierres.and.returnValue(of({ exitoso: true, datos: [] }));
+    adminServiceSpy.getHistorialCierresPagina.and.returnValue(
+      of({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 10, totalElementos: 0, totalPaginas: 0 })
+    );
 
     coordServiceSpy = jasmine.createSpyObj<CoordinatorManagementService>(
       'CoordinatorManagementService',

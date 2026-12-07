@@ -106,13 +106,21 @@ describe('StudyPlansListComponent (CULM-001, densidad de acciones)', () => {
     expect(q('app-card')).toBeNull();
   });
 
-  it('bloque E: pagina de a 15 en el cliente', () => {
-    const muchos = Array.from({ length: 20 }, (_, i) => plan(`p${i}`, 'VIGENTE'));
-    crear(muchos);
-    expect(root().querySelectorAll('tr[data-testid="plan-fila"]')).toHaveSize(15);
-    component.currentPage.set(2);
+  it('PAG-SERVIDOR lote 4: muestra la página que recibe y emite los cambios de página', () => {
+    crear(Array.from({ length: 5 }, (_, i) => plan(`p${i}`, 'VIGENTE')));
+    const paginas: number[] = [];
+    const tamanos: number[] = [];
+    component.paginaChange.subscribe((p) => paginas.push(p));
+    component.tamanoPaginaChange.subscribe((t) => tamanos.push(t));
+    fixture.componentRef.setInput('totalPlanes', 20);
+    fixture.componentRef.setInput('pagina', 2);
     fixture.detectChanges();
     expect(root().querySelectorAll('tr[data-testid="plan-fila"]')).toHaveSize(5);
+    const tabla = fixture.debugElement.query((d) => d.name === 'app-tabla-datos');
+    tabla.triggerEventHandler('paginaChange', 1);
+    tabla.triggerEventHandler('tamanoPaginaChange', 30);
+    expect(paginas).toEqual([1]);
+    expect(tamanos).toEqual([30]);
   });
 
   it('bloque E: sin planes muestra el mensaje vacio de la tabla', () => {

@@ -768,4 +768,17 @@ describe('AdminManagementService', () => {
       expect(total).toBe(17);
     });
   });
+
+  describe('PAG-SERVIDOR lote 4: historial de cierres paginado', () => {
+    it('getHistorialCierresPagina pide la página y el tamaño a la ruta paginada', () => {
+      let total = 0;
+      service.getHistorialCierresPagina(2, 10).subscribe((r) => (total = r.totalElementos));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/admin/cierre-masivo/historial/paginado`);
+      expect(req.request.method).toBe('GET');
+      expect(req.request.params.get('pagina')).toBe('2');
+      expect(req.request.params.get('tamano')).toBe('10');
+      req.flush({ exitoso: true, elementos: [], numeroPagina: 2, tamanoPagina: 10, totalElementos: 11, totalPaginas: 2 });
+      expect(total).toBe(11);
+    });
+  });
 });

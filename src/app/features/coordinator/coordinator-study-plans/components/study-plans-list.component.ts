@@ -1,14 +1,10 @@
-import { Component, ChangeDetectionStrategy, input, output, signal, computed } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 
 import { PlanEstudioItem } from '../../../../core/models/role-management.model';
 import { BadgeComponent, BadgeVariant } from '../../../../shared/components/badge/badge.component';
 import { ActionMenuComponent, ActionMenuItem } from '../../../../shared/components/action-menu/action-menu.component';
 import { ButtonComponent } from '../../../../shared/components/button/button.component';
-import {
-  TAMANO_PAGINA_TABLA,
-  TablaDatosComponent,
-  paginarEnCliente,
-} from '../../../../shared/components/tabla-datos/tabla-datos.component';
+import { TAMANO_PAGINA_TABLA, TablaDatosComponent } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 
 @Component({
     selector: 'app-study-plans-list',
@@ -36,11 +32,11 @@ import {
         [vacio]="planes().length === 0"
         mensajeVacio="No hay planes de estudio registrados."
         [paginada]="true"
-        [totalItems]="planes().length"
-        [pagina]="currentPage()"
-        [tamanoPagina]="pageSize()"
-        (paginaChange)="currentPage.set($event)"
-        (tamanoPaginaChange)="cambiarTamano($event)"
+        [totalItems]="totalPlanes()"
+        [pagina]="pagina()"
+        [tamanoPagina]="tamanoPagina()"
+        (paginaChange)="paginaChange.emit($event)"
+        (tamanoPaginaChange)="tamanoPaginaChange.emit($event)"
       >
         <thead>
           <tr>
@@ -54,7 +50,7 @@ import {
           </tr>
         </thead>
         <tbody>
-          @for (plan of pagedPlanes(); track plan.id) {
+          @for (plan of planes(); track plan.id) {
             <tr data-testid="plan-fila">
               <td class="min-w-[16rem]">
                 <span class="inline-block rounded-md bg-warm-100 px-2 py-0.5 font-mono text-xs font-bold text-warm-800">{{ plan.codigo }}</span>
@@ -92,7 +88,13 @@ import {
   `
 })
 export class StudyPlansListComponent {
+  /** PAG-SERVIDOR lote 4: `planes` es la página que entrega el servidor; el padre la pide y recibe los cambios de página. */
   planes = input.required<PlanEstudioItem[]>();
+  totalPlanes = input(0);
+  pagina = input(1);
+  tamanoPagina = input(TAMANO_PAGINA_TABLA);
+  paginaChange = output<number>();
+  tamanoPaginaChange = output<number>();
 
   createPlan = output<void>();
   editPlan = output<PlanEstudioItem>();
@@ -109,16 +111,6 @@ export class StudyPlansListComponent {
   alElegirAccion(plan: PlanEstudioItem, id: string): void {
     if (id === 'editar') this.editPlan.emit(plan);
     else if (id === 'estado') this.toggleEstado.emit(plan);
-  }
-
-  currentPage = signal(1);
-  pageSize = signal(TAMANO_PAGINA_TABLA);
-
-  pagedPlanes = computed(() => paginarEnCliente(this.planes(), this.currentPage(), this.pageSize()));
-
-  cambiarTamano(tamano: number): void {
-    this.pageSize.set(tamano);
-    this.currentPage.set(1);
   }
 
   getPlanBadgeVariant(estado: PlanEstudioItem['estado']): BadgeVariant {

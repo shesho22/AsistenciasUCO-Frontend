@@ -780,6 +780,49 @@ describe('CoordinatorManagementService', () => {
 
   });
 
+  describe('PAG-SERVIDOR lote 4: planes y períodos paginados en el servidor', () => {
+    const pagina = (elementos: unknown[]) => ({ exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 15, totalElementos: 16, totalPaginas: 2 });
+
+    it('getPlanesEstudioPagina pide una página de planes y normaliza cada plan', () => {
+      let res: { totalElementos: number; elementos: { id: string }[] } | undefined;
+      service.getPlanesEstudioPagina(1, 15).subscribe((r) => (res = r));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/planes-estudio`);
+      expect(req.request.params.get('pagina')).toBe('1');
+      expect(req.request.params.get('tamano')).toBe('15');
+      req.flush(pagina([{ id: 'plan-9', codigo: 'P9', nombre: 'Plan 9' }]));
+      expect(res?.totalElementos).toBe(16);
+      expect(res?.elementos.map((p) => p.id)).toEqual(['plan-9']);
+    });
+
+    it('getPlanesEstudioPagina tolera una página sin elementos', () => {
+      let n = -1;
+      service.getPlanesEstudioPagina(1, 15).subscribe((r) => (n = r.elementos.length));
+      http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/planes-estudio`).flush({ exitoso: true });
+      expect(n).toBe(0);
+    });
+
+    it('getPeriodosPagina envía solo los filtros con valor y normaliza cada período', () => {
+      let res: { elementos: { id: string; estado: string }[] } | undefined;
+      service.getPeriodosPagina({ busqueda: '2026', estado: 'ACTIVO', pagina: 2, tamano: 10 }).subscribe((r) => (res = r));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/periodos-academicos/paginados`);
+      expect(req.request.params.get('busqueda')).toBe('2026');
+      expect(req.request.params.get('estado')).toBe('ACTIVO');
+      expect(req.request.params.get('pagina')).toBe('2');
+      req.flush(pagina([{ id: 'per-1', codigo: '2026-1', nombre: '2026-1', fechaInicio: '2026-01-15', fechaFin: '2026-06-15', estado: 'ACTIVO' }]));
+      expect(res?.elementos[0].id).toBe('per-1');
+    });
+
+    it('getPeriodosPagina omite búsqueda y estado vacíos y tolera una página sin elementos', () => {
+      let n = -1;
+      service.getPeriodosPagina({ busqueda: null, estado: null, pagina: 1, tamano: 10 }).subscribe((r) => (n = r.elementos.length));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/periodos-academicos/paginados`);
+      expect(req.request.params.has('busqueda')).toBeFalse();
+      expect(req.request.params.has('estado')).toBeFalse();
+      req.flush({ exitoso: true });
+      expect(n).toBe(0);
+    });
+  });
+
   describe('Semestres de plan y directorio', () => {
     it('agregarSemestrePlan y eliminarSemestrePlan ejecutan endpoints correspondientes', () => {
       service.agregarSemestrePlan('plan-1').subscribe((res) => {

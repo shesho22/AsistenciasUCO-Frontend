@@ -1,4 +1,6 @@
-import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, debounceTime } from 'rxjs';
 import { FechaCivilPipe } from '../../../shared/pipes/fecha-hora.pipes';
 
 import { FormsModule } from '@angular/forms';
@@ -8,11 +10,7 @@ import { PeriodoAcademicoItem } from '../../../core/models/role-management.model
 import { BadgeComponent } from '../../../shared/components/badge/badge.component';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import {
-  TablaDatosComponent,
-  TAMANO_PAGINA_TABLA,
-  paginarEnCliente,
-} from '../../../shared/components/tabla-datos/tabla-datos.component';
+import { TAMANO_PAGINA_TABLA, TablaDatosComponent } from '../../../shared/components/tabla-datos/tabla-datos.component';
 
 @Component({
     selector: 'app-dean-periodos',
@@ -38,7 +36,7 @@ import {
             ← Mi facultad
           </button>
           <span class="px-3.5 py-2 rounded-xl bg-warm-100 text-xs font-bold text-warm-800 border border-warm-200">
-            {{ errorPeriodos() ? '—' : periodos().length }} Períodos
+            {{ errorPeriodos() ? '—' : totalPeriodos() }} Períodos
           </span>
         </div>
       </app-page-header>
@@ -48,7 +46,7 @@ import {
         <input aria-label="Buscar período académico"
           type="text"
           [ngModel]="filtroTexto()"
-          (ngModelChange)="filtroTexto.set($event); pagina.set(1)"
+          (ngModelChange)="filtroTexto.set($event); busqueda$.next()"
           placeholder="Buscar período por código o nombre..."
           class="w-full pl-10 pr-4 py-2.5 bg-white border border-warm-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20"
         />
@@ -71,13 +69,13 @@ import {
           etiqueta="Períodos académicos"
           [columnas]="5"
           anchoMinimo="44rem"
-          [vacio]="periodosFiltrados().length === 0"
+          [vacio]="periodos().length === 0"
           mensajeVacio="No se encontraron períodos académicos registrados."
           [paginada]="true"
-          [totalItems]="periodosFiltrados().length"
+          [totalItems]="totalFiltrados()"
           [pagina]="pagina()"
           [tamanoPagina]="tamanoPagina()"
-          (paginaChange)="pagina.set($event)"
+          (paginaChange)="irAPagina($event)"
           (tamanoPaginaChange)="cambiarTamano($event)"
         >
           <thead>
@@ -90,7 +88,7 @@ import {
             </tr>
           </thead>
           <tbody>
-            @for (p of periodosPagina(); track p.id) {
+            @for (p of periodos(); track p.id) {
               <tr data-testid="periodo-fila">
                 <td class="font-mono text-xs font-bold text-warm-800 whitespace-nowrap">{{ p.codigo }}</td>
                 <td class="font-semibold text-warm-900">{{ p.nombre }}</td>
@@ -118,27 +116,33 @@ export class DeanPeriodosComponent implements OnInit {
   private readonly coordService = inject(CoordinatorManagementService);
   private readonly router = inject(Router);
 
-  periodos = signal<PeriodoAcademicoItem[]>(this.coordService.periodos());
+  /**
+   * PAG-SERVIDOR lote 4: `periodos` es la página que entrega el servidor (`GET /coordinador/periodos-academicos/paginados`), con la
+   * búsqueda por código o nombre (espera de 300 ms) y la más reciente primero. El contador muestra el total sin búsqueda.
+   */
+  readonly periodos = signal<PeriodoAcademicoItem[]>([]);
+  /** Períodos que cumplen la búsqueda actual (paginación). */
+  readonly totalFiltrados = signal(0);
+  /** Total de períodos: se actualiza con cada respuesta sin búsqueda. */
+  readonly totalPeriodos = signal(0);
   filtroTexto = signal('');
   /** Mensaje del último error HTTP; `null` si la última carga fue exitosa (aunque vacía). */
   errorPeriodos = signal<string | null>(null);
 
-  /** Más recientes primero (por fecha de inicio). */
-  periodosFiltrados = computed(() => {
-    const q = this.filtroTexto().toLowerCase().trim();
-    const lista = q
-      ? this.periodos().filter((p) => p.codigo.toLowerCase().includes(q) || p.nombre.toLowerCase().includes(q))
-      : this.periodos();
-    return [...lista].sort((a, b) => (b.fechaInicio ?? '').localeCompare(a.fechaInicio ?? ''));
-  });
-
   pagina = signal(1);
   tamanoPagina = signal(TAMANO_PAGINA_TABLA);
-  periodosPagina = computed(() => paginarEnCliente(this.periodosFiltrados(), this.pagina(), this.tamanoPagina()));
+
+  readonly busqueda$ = new Subject<void>();
+  private readonly busquedaSub = this.busqueda$.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(() => this.irAPagina(1));
 
   cambiarTamano(tamano: number): void {
     this.tamanoPagina.set(tamano);
-    this.pagina.set(1);
+    this.irAPagina(1);
+  }
+
+  irAPagina(pagina: number): void {
+    this.pagina.set(pagina);
+    this.cargar();
   }
 
   ngOnInit(): void {
@@ -146,11 +150,18 @@ export class DeanPeriodosComponent implements OnInit {
   }
 
   cargar(): void {
+    const busqueda = this.filtroTexto().trim() || null;
     this.errorPeriodos.set(null);
-    this.coordService.getPeriodosAcademicos().subscribe({
-      next: (res) => this.periodos.set(res.datos || []),
+    this.coordService.getPeriodosPagina({ busqueda, pagina: this.pagina(), tamano: this.tamanoPagina() }).subscribe({
+      next: (res) => {
+        const total = Number(res.totalElementos ?? 0);
+        this.periodos.set(res.elementos ?? []);
+        this.totalFiltrados.set(total);
+        if (!busqueda) this.totalPeriodos.set(total);
+      },
       error: (error: unknown) => {
         this.periodos.set([]);
+        this.totalFiltrados.set(0);
         this.errorPeriodos.set(getApiErrorMessage(error));
       },
     });

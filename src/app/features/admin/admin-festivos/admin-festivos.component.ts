@@ -11,7 +11,7 @@ import {
 import { AdminFestivosService } from '../../../core/services/admin-festivos.service';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
-import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../../../shared/components/tabla-datos/tabla-datos.component';
+import { TablaDatosComponent, TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabla-datos.component';
 
 type Pestana = 'FESTIVOS' | 'SESIONES';
 
@@ -172,7 +172,7 @@ const ANIO_VALIDO = /^\d{4}$/;
             <div>Diferencias con el cálculo local: {{ d.diferenciasCalculoLocal }}</div>
           </div>
 
-          @if (d.festivos.length === 0) {
+          @if (d.totalFestivos === 0) {
             <div data-testid="estado-vacio" role="status" class="p-10 text-center text-warm-600 bg-white border border-dashed border-warm-300 rounded-2xl">
               <p class="font-semibold text-warm-900">No hay festivos cargados para {{ d.anio }}.</p>
               <p class="text-sm mt-1">Use «Recargar año» para obtenerlos.</p>
@@ -184,7 +184,7 @@ const ANIO_VALIDO = /^\d{4}$/;
               [columnas]="4"
               anchoMinimo="40rem"
               [paginada]="true"
-              [totalItems]="d.festivos.length"
+              [totalItems]="d.totalFestivos"
               [pagina]="paginaFestivos()"
               [tamanoPagina]="tamanoFestivos()"
               (paginaChange)="onPaginaFestivos($event)"
@@ -351,8 +351,9 @@ export class AdminFestivosComponent implements OnInit {
   readonly resumen = signal<RecargaFestivos | null>(null);
 
   readonly atribucion = computed<AtribucionFestivos>(() => this.datos()?.atribucion ?? ATRIBUCION_RESPALDO);
+  /** PAG-SERVIDOR lote 4: `festivos` ya es la página pedida al servidor; `totalFestivos` es el total del año. */
   readonly festivosPagina = computed<DiaFestivo[]>(() => {
-    return paginarEnCliente(this.datos()?.festivos ?? [], this.paginaFestivos(), this.tamanoFestivos());
+    return this.datos()?.festivos ?? [];
   });
 
   private consulta: Subscription | null = null;
@@ -410,7 +411,7 @@ export class AdminFestivosComponent implements OnInit {
     this.consulta?.unsubscribe();
     this.cargando.set(true);
     this.error.set(null);
-    this.consulta = this.service.consultar(this.anio()).subscribe({
+    this.consulta = this.service.consultar(this.anio(), this.paginaFestivos(), this.tamanoFestivos()).subscribe({
       next: (res) => {
         this.datos.set(res.datos);
         this.cargando.set(false);
@@ -446,11 +447,13 @@ export class AdminFestivosComponent implements OnInit {
 
   onPaginaFestivos(pagina: number): void {
     this.paginaFestivos.set(pagina);
+    this.cargarFestivos();
   }
 
   onTamanoFestivos(tamano: number): void {
     this.tamanoFestivos.set(tamano);
     this.paginaFestivos.set(1);
+    this.cargarFestivos();
   }
 
   onPaginaSesiones(pagina: number): void {
