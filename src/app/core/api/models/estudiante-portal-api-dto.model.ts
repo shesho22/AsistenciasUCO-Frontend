@@ -30,6 +30,9 @@ export interface MateriaEstudianteApiDto {
    */
   horasProgramadas?: number | null;
   sesionesProgramadas?: number | null;
+  /** PAG-SERVIDOR lote 1: código de la asignatura y docente del grupo; solo los trae GET /estudiante/materias/paginadas. */
+  codigoAsignatura?: string | null;
+  nombreDocente?: string | null;
 }
 
 /** `ResumenMateriasEstudianteDTO` (CIERRE-W2B): indicadores del tablero calculados en la base. */

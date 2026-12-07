@@ -14,6 +14,11 @@ import { crearMateria } from '../../../core/testing/student-portal.fixtures';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
+/** PAG-SERVIDOR lote 1: página única de GET /estudiante/materias/paginadas. */
+const paginaApi = <T>(elementos: T[]) => ({
+  exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 12, totalElementos: elementos.length, totalPaginas: 1,
+});
+
 describe('StudentCoursesComponent - avisos en tiempo real (DEC-064)', () => {
   let component: StudentCoursesComponent;
   let claims: jasmine.SpyObj<AttendanceClaimService>;
@@ -49,7 +54,7 @@ describe('StudentCoursesComponent - avisos en tiempo real (DEC-064)', () => {
         { provide: AttendanceClaimService, useValue: claims },
         { provide: ToastService, useValue: toast },
         { provide: RealtimeService, useValue: realtime },
-        { provide: StudentManagementService, useValue: { getMaterias: () => of({ exitoso: true, datos: [] }), getResumenMaterias: () => of({ exitoso: true, datos: null }) } },
+        { provide: StudentManagementService, useValue: { getMaterias: () => of({ exitoso: true, datos: [] }), getMateriasPagina: () => of(paginaApi([])), getResumenMaterias: () => of({ exitoso: true, datos: null }) } },
         { provide: AuthService, useValue: { currentUser: () => ({ id: 'u-1' }) } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
         { provide: ConsultasTransversalesService, useValue: { getCategoriasJustificacion: () => of({ exitoso: true, datos: [] }) } },
@@ -114,7 +119,7 @@ describe('StudentCoursesComponent - avisos en tiempo real (DEC-064)', () => {
 describe('StudentCoursesComponent: tiempo real del canal del usuario (H-39)', () => {
   let eventos: Subject<RealtimeEvent>;
   let claims: jasmine.SpyObj<AttendanceClaimService>;
-  let student: { getMaterias: jasmine.Spy; getResumenMaterias: jasmine.Spy };
+  let student: { getMaterias: jasmine.Spy; getMateriasPagina: jasmine.Spy; getResumenMaterias: jasmine.Spy; invalidarCacheMaterias: jasmine.Spy };
   const materia = crearMateria();
 
   const evento = (type: string): RealtimeEvent => ({ eventId: type, type, occurredAt: '2026-12-03T00:00:00Z', correlationId: null, payload: {} } as unknown as RealtimeEvent);
@@ -123,6 +128,8 @@ describe('StudentCoursesComponent: tiempo real del canal del usuario (H-39)', ()
     eventos = new Subject<RealtimeEvent>();
     student = {
       getMaterias: jasmine.createSpy('getMaterias').and.returnValue(of({ exitoso: true, datos: [materia] })),
+      getMateriasPagina: jasmine.createSpy('getMateriasPagina').and.returnValue(of(paginaApi([materia]))),
+      invalidarCacheMaterias: jasmine.createSpy('invalidarCacheMaterias'),
       getResumenMaterias: jasmine.createSpy('getResumenMaterias').and.returnValue(of({ exitoso: true, datos: null })),
     };
     claims = jasmine.createSpyObj<AttendanceClaimService>('AttendanceClaimService', [
@@ -154,13 +161,13 @@ describe('StudentCoursesComponent: tiempo real del canal del usuario (H-39)', ()
   it('«Mis materias» vuelve a pedir la lista y el resumen al retirarse al estudiante de un grupo', fakeAsync(() => {
     const fixture = TestBed.createComponent(StudentCoursesComponent);
     fixture.detectChanges();
-    student.getMaterias.calls.reset();
+    student.getMateriasPagina.calls.reset();
     student.getResumenMaterias.calls.reset();
 
     eventos.next(evento('ESTUDIANTE_RETIRADO'));
     tick(500);
 
-    expect(student.getMaterias).toHaveBeenCalledTimes(1);
+    expect(student.getMateriasPagina).toHaveBeenCalledTimes(1);
     expect(student.getResumenMaterias).toHaveBeenCalledTimes(1);
   }));
 
@@ -170,12 +177,12 @@ describe('StudentCoursesComponent: tiempo real del canal del usuario (H-39)', ()
     fixture.componentInstance.verDetalleCompleto(materia);
     for (const tipo of ['RECLAMO_ASISTENCIA_RESUELTO', 'RECLAMO_ASISTENCIA_RETIRADO', 'RECLAMO_ASISTENCIA_RADICADO']) {
       claims.getSesionesPorMateria.calls.reset();
-      student.getMaterias.calls.reset();
+      student.getMateriasPagina.calls.reset();
       eventos.next(evento(tipo));
       tick(500);
       expect(claims.getSesionesPorMateria).toHaveBeenCalledTimes(1);
       expect(claims.invalidarSesionesMateria).toHaveBeenCalledWith(materia.id);
-      expect(student.getMaterias).not.toHaveBeenCalled();
+      expect(student.getMateriasPagina).not.toHaveBeenCalled();
     }
   }));
 
@@ -183,13 +190,13 @@ describe('StudentCoursesComponent: tiempo real del canal del usuario (H-39)', ()
     const fixture = TestBed.createComponent(StudentCoursesComponent);
     fixture.detectChanges();
     claims.getSesionesPorMateria.calls.reset();
-    student.getMaterias.calls.reset();
+    student.getMateriasPagina.calls.reset();
 
     eventos.next(evento('RECLAMO_ASISTENCIA_RESUELTO'));
     eventos.next(evento('SESION_SOLICITUD_CREADA'));
     tick(500);
 
     expect(claims.getSesionesPorMateria).not.toHaveBeenCalled();
-    expect(student.getMaterias).not.toHaveBeenCalled();
+    expect(student.getMateriasPagina).not.toHaveBeenCalled();
   }));
 });

@@ -1,11 +1,7 @@
-import { Component, ChangeDetectionStrategy, input, output, signal, computed, effect, untracked } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, model, output } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
-import {
-  TablaDatosComponent,
-  TAMANO_PAGINA_TABLA,
-  paginarEnCliente,
-} from '../../../../shared/components/tabla-datos/tabla-datos.component';
+import { TablaDatosComponent, TAMANO_PAGINA_TABLA } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 import { ButtonComponent } from '../../../../shared/components/button/button.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { BadgeComponent } from '../../../../shared/components/badge/badge.component';
@@ -47,7 +43,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
           </div>
           <div>
             <span class="text-xs text-warm-500 font-medium">Grupos Habilitados</span>
-            <p class="text-xl font-serif font-bold text-warm-900" data-testid="total-grupos" [attr.aria-busy]="isLoading()">{{ isLoading() ? '—' : courses().length }}</p>
+            <p class="text-xl font-serif font-bold text-warm-900" data-testid="total-grupos" [attr.aria-busy]="gruposHabilitados() === null">{{ gruposHabilitados() ?? '—' }}</p>
           </div>
         </div>
 
@@ -92,9 +88,9 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
               </tr>
             </thead>
             <tbody>
-              @for (item of gruposConDecisiones(); track item.course.id) {
+              @for (item of gruposConDecisiones(); track item.idGrupo) {
                 <tr data-testid="aviso-decisiones-fila">
-                  <td class="font-semibold text-warm-900">{{ item.course.name }} · {{ item.course.section }}</td>
+                  <td class="font-semibold text-warm-900">{{ item.etiqueta }}</td>
                   <td class="text-right">
                     <span class="rounded-full bg-warning-500 px-2 py-0.5 text-xs font-bold text-black">{{ item.total }}</span>
                   </td>
@@ -102,9 +98,9 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
                     <button
                       type="button"
                       class="inline-flex items-center gap-1 rounded-xl border border-warning-300 bg-white px-3 py-1 text-xs font-semibold text-warm-900 hover:border-warning-500 focus:outline-none focus:ring-2 focus:ring-warning-500/30"
-                      [attr.data-testid]="'ir-decisiones-' + item.course.id"
-                      [attr.aria-label]="'Decidir en ' + item.course.name + ' · ' + item.course.section"
-                      (click)="verDecisiones.emit(item.course)"
+                      [attr.data-testid]="'ir-decisiones-' + item.idGrupo"
+                      [attr.aria-label]="'Decidir en ' + item.etiqueta"
+                      (click)="verDecisionesDeGrupo.emit(item.idGrupo)"
                     >
                       Decidir →
                     </button>
@@ -124,6 +120,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
           aria-label="Buscar grupo por nombre o código de asignatura"
           [ngModel]="searchQuery()"
           (ngModelChange)="searchQuery.set($event)"
+          maxlength="100"
           placeholder="Buscar grupo por nombre o código de asignatura..."
           class="w-full pl-10 pr-4 py-2.5 bg-white border border-warm-200 rounded-xl text-sm text-warm-900 placeholder-warm-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 shadow-warm-sm transition-all"
         />
@@ -147,9 +144,9 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
       </div>
 
       <!-- Tabla de Grupos -->
-      @if (!isLoading() && filteredCourses().length === 0) {
+      @if (!isLoading() && totalGrupos() === 0) {
         <div data-testid="grupos-vacio">
-          @if (courses().length === 0) {
+          @if (!hayFiltros()) {
             <app-empty-state title="Aún no tienes grupos asignados" description="Cuando tengas grupos a tu cargo aparecerán aquí." />
           } @else {
             <app-empty-state
@@ -167,11 +164,11 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
           [filasEsqueleto]="4"
           [cargando]="isLoading()"
           [paginada]="true"
-          [totalItems]="filteredCourses().length"
+          [totalItems]="totalGrupos()"
           [pagina]="pagina()"
           [tamanoPagina]="tamanoPagina()"
-          (paginaChange)="pagina.set($event)"
-          (tamanoPaginaChange)="cambiarTamano($event)"
+          (paginaChange)="paginaChange.emit($event)"
+          (tamanoPaginaChange)="tamanoPaginaChange.emit($event)"
         >
           <thead>
             <tr>
@@ -185,7 +182,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
           </thead>
           <tbody>
             @if (!isLoading()) {
-              @for (course of gruposPagina(); track course.id) {
+              @for (course of courses(); track course.id) {
                 <tr data-testid="grupo-fila">
                   <td>
                     <button
@@ -258,7 +255,17 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
   `
 })
 export class TeacherGruposListComponent {
+  /**
+   * PAG-SERVIDOR lote 1: la página vigente de "Mis grupos" que entrega el servidor (GET /docente/grupos). La búsqueda y el nivel
+   * formativo se aplican en la base; este componente solo los presenta y avisa de los cambios.
+   */
   courses = input<Course[]>([]);
+  /** Total real de grupos que cumplen el filtro (del servidor, no el tamaño de la página). */
+  totalGrupos = input<number>(0);
+  /** Grupos habilitados del docente (GET /docente/resumen-grupos); `null` mientras no llega o si falla. */
+  gruposHabilitados = input<number | null>(null);
+  pagina = input<number>(1);
+  tamanoPagina = input<number>(TAMANO_PAGINA_TABLA);
   /** HU058: catálogo real de tipos de programa; sin opciones no se muestra el filtro. */
   tiposPrograma = input<CatalogoPrograma[]>([]);
   isLoading = input<boolean>(false);
@@ -272,22 +279,22 @@ export class TeacherGruposListComponent {
   tomarAsistencia = output<Course>();
   /** Abre el grupo donde están las decisiones por inasistencia pendientes. */
   verDecisiones = output<Course>();
+  /** Abre por id un grupo del aviso de decisiones (puede no estar en la página visible). */
+  verDecisionesDeGrupo = output<string>();
+  paginaChange = output<number>();
+  tamanoPaginaChange = output<number>();
   /** Decisiones por inasistencia pendientes por id de grupo (las entrega el servidor; aquí solo se presentan). */
   decisionesPorGrupo = input<ReadonlyMap<string, number>>(new Map());
-
-  /** Grupos con decisiones pendientes, en el orden de la lista de grupos. */
-  gruposConDecisiones = computed(() =>
-    this.courses()
-      .map((course) => ({ course, total: this.decisionesPorGrupo().get(course.id) ?? 0 }))
-      .filter((item) => item.total > 0)
-  );
+  /** Grupos con decisiones pendientes, con su nombre (de las propias revisiones). */
+  gruposConDecisiones = input<GrupoConDecisiones[]>([]);
 
   decisionesDe(course: Course): number {
     return this.decisionesPorGrupo().get(course.id) ?? 0;
   }
 
-  searchQuery = signal<string>('');
-  nivelFormativo = signal<string>('');
+  /** Texto buscado y nivel formativo; el padre consulta la primera página al cambiar. */
+  searchQuery = model<string>('');
+  nivelFormativo = model<string>('');
 
   /**
    * CIERRE-W3I: estudiantes activos de los grupos habilitados del docente, calculados por el servidor
@@ -295,35 +302,8 @@ export class TeacherGruposListComponent {
    */
   totalEstudiantes = input<number | null>(null);
 
-  filteredCourses = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
-    const nivel = this.nivelFormativo();
-    const delNivel = nivel ? this.courses().filter((c) => c.idTipoPrograma === nivel) : this.courses();
-    if (!q) return delNivel;
-    return delNivel.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        (c.code ?? '').toLowerCase().includes(q) ||
-        c.section.toLowerCase().includes(q)
-    );
-  });
-
-  /** Paginación en el cliente de la tabla de grupos (15 por defecto, 15/30/50). */
-  readonly pagina = signal(1);
-  readonly tamanoPagina = signal(TAMANO_PAGINA_TABLA);
-  readonly gruposPagina = computed(() => paginarEnCliente(this.filteredCourses(), this.pagina(), this.tamanoPagina()));
-
-  constructor() {
-    // Al cambiar la búsqueda, el nivel formativo o la lista se vuelve a la primera página.
-    effect(() => {
-      this.filteredCourses();
-      untracked(() => this.pagina.set(1));
-    });
-  }
-
-  cambiarTamano(tamano: number): void {
-    this.tamanoPagina.set(tamano);
-    this.pagina.set(1);
+  hayFiltros(): boolean {
+    return this.searchQuery().trim() !== '' || this.nivelFormativo() !== '';
   }
 
   getPorcentajeCupo(course: Course): number {
@@ -333,4 +313,11 @@ export class TeacherGruposListComponent {
     const actuales = course.enrolledStudentsCount || 0;
     return Math.min(Math.round((actuales / max) * 100), 100);
   }
+}
+
+/** Grupo del aviso de decisiones por inasistencia pendientes: id, "Asignatura · Grupo" y cuántas esperan. */
+export interface GrupoConDecisiones {
+  idGrupo: string;
+  etiqueta: string;
+  total: number;
 }

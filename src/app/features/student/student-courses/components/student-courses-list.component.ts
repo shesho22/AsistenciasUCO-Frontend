@@ -1,6 +1,6 @@
 import { formatearHorasMinutos } from '../../../../shared/pipes/horas-minutos.util';
 import { HorasMinutosPipe } from '../../../../shared/pipes/horas-minutos.pipe';
-import { Component, ChangeDetectionStrategy, computed, input, output, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, input, output } from '@angular/core';
 
 import { AttendanceStatusBadgeComponent } from '../../../../shared/components/attendance-status-badge/attendance-status-badge.component';
 import { BadgeComponent, BadgeVariant } from '../../../../shared/components/badge/badge.component';
@@ -10,11 +10,6 @@ import { MateriaEstudianteItem, ResumenMateriasEstudiante } from '../../../../co
 import { esMatriculaOperable } from '../../../../core/utils/matricula-activa.util';
 import { LoadErrorState } from '../../../../core/api/errors/load-error.util';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
-
-/** Minúsculas y sin tildes, para que "calculo" encuentre "Cálculo". */
-function normalizar(texto: string): string {
-  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-}
 
 /** Parte de `total` que representa `valor`, entre 0 y 100. */
 function porcentajeAcotado(valor: number, total: number): number {
@@ -134,7 +129,7 @@ interface BarraHoras {
       </div>
 
       <!-- HU007 (CERT-CULM001): búsqueda y filtrado de las materias matriculadas -->
-      @if (!isLoading() && !error() && materias().length > 0) {
+      @if (!error() && (totalMaterias() > 0 || busqueda().trim() !== '')) {
         <div class="flex flex-col sm:flex-row sm:items-center gap-2">
           <label for="buscar-materia" class="text-xs font-semibold text-warm-700 shrink-0">Buscar materia</label>
           <input
@@ -143,13 +138,14 @@ interface BarraHoras {
             aria-label="Buscar materia por nombre, código, grupo o docente"
             placeholder="Nombre, código, grupo o docente"
             #campoBusqueda
+            maxlength="100"
             [value]="busqueda()"
             (input)="buscar(campoBusqueda.value)"
             class="w-full sm:max-w-sm bg-white text-warm-900 border border-warm-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
             data-testid="buscar-materia"
           />
           @if (busqueda().trim()) {
-            <span class="text-xs text-warm-500" aria-live="polite" data-testid="resultado-busqueda">{{ materiasFiltradas().length }} de {{ materias().length }} materias</span>
+            <span class="text-xs text-warm-500" aria-live="polite" data-testid="resultado-busqueda">{{ totalMaterias() }} {{ totalMaterias() === 1 ? 'materia encontrada' : 'materias encontradas' }}</span>
           }
         </div>
       }
@@ -168,8 +164,8 @@ interface BarraHoras {
           <app-button variant="secondary" size="sm" (clicked)="retry.emit()">Reintentar</app-button>
         </div>
       } @else {
-        @if (materiasPagina().length === 0) {
-          @if (materias().length === 0) {
+        @if (materias().length === 0) {
+          @if (busqueda().trim() === '') {
             <div class="superficie px-4 py-6 text-center" data-testid="materias-vacio">
               <p class="text-xs text-warm-500">No tienes asignaturas matriculadas actualmente.</p>
             </div>
@@ -194,7 +190,7 @@ interface BarraHoras {
                 </tr>
               </thead>
               <tbody>
-                @for (materia of materiasPagina(); track materia.claveGrupo) {
+                @for (materia of materias(); track materia.claveGrupo) {
                   <tr class="border-b border-warm-50 align-top" data-testid="materia-fila">
                     <td class="col-fija tc-ancho py-2 pr-3">
                       <span class="block font-semibold text-warm-900 leading-snug">
@@ -289,12 +285,12 @@ interface BarraHoras {
           </div>
         }
         <app-pagination
-          [totalItems]="materiasFiltradas().length"
+          [totalItems]="totalMaterias()"
           [pageSize]="tamano()"
-          [currentPage]="paginaEfectiva()"
+          [currentPage]="pagina()"
           [pageSizeOptions]="[6, 12, 24]"
-          (pageChange)="pagina.set($event)"
-          (pageSizeChange)="cambiarTamano($event)"
+          (pageChange)="paginaChange.emit($event)"
+          (pageSizeChange)="tamanoChange.emit($event)"
         />
       }
     </div>
@@ -312,29 +308,17 @@ export class StudentCoursesListComponent {
   /** Materias en riesgo del backend; `null` = sin resumen o sin umbrales configurados. */
   materiasEnRiesgo = computed(() => this.resumen()?.materiasEnRiesgo ?? null);
 
-  /** HU007 (CERT-CULM001): texto libre para filtrar por nombre, código, grupo o docente. */
-  readonly busqueda = signal('');
-  readonly materiasFiltradas = computed(() => {
-    const termino = normalizar(this.busqueda());
-    if (!termino) {
-      return this.materias();
-    }
-    return this.materias().filter((materia) =>
-      [materia.nombre, materia.codigo, materia.grupo, materia.docente].some(
-        (campo) => campo != null && normalizar(campo).includes(termino)
-      )
-    );
-  });
-
-  readonly pagina = signal(1);
-  readonly tamano = signal(12);
-  readonly paginaEfectiva = computed(() =>
-    Math.min(this.pagina(), Math.max(1, Math.ceil(this.materiasFiltradas().length / this.tamano())))
-  );
-  readonly materiasPagina = computed(() => {
-    const inicio = (this.paginaEfectiva() - 1) * this.tamano();
-    return this.materiasFiltradas().slice(inicio, inicio + this.tamano());
-  });
+  /**
+   * PAG-SERVIDOR lote 1: `materias` es la página vigente que entrega el servidor (GET /estudiante/materias/paginadas); la búsqueda
+   * (HU007: nombre, código, grupo o docente, sin tildes) y la paginación se resuelven en la base y `totalMaterias` es el total real.
+   */
+  totalMaterias = input<number>(0);
+  pagina = input<number>(1);
+  tamano = input<number>(12);
+  busqueda = input<string>('');
+  busquedaChange = output<string>();
+  paginaChange = output<number>();
+  tamanoChange = output<number>();
 
   /**
    * Barra de horas de una materia. Las horas las entrega el backend (asistidas y dictadas en `indicadores`, programadas
@@ -365,15 +349,9 @@ export class StudentCoursesListComponent {
     };
   }
 
-  /** Cada búsqueda vuelve a la página 1 para no quedar en una página vacía. */
+  /** El padre consulta la primera página con el texto nuevo (con espera de 300 ms). */
   buscar(texto: string): void {
-    this.busqueda.set(texto);
-    this.pagina.set(1);
-  }
-
-  cambiarTamano(tamano: number): void {
-    this.tamano.set(tamano);
-    this.pagina.set(1);
+    this.busquedaChange.emit(texto);
   }
 
   retry = output<void>();

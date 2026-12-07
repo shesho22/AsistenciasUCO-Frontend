@@ -1,5 +1,5 @@
 /**
- * Espejo exacto de `AsignaturaDocenteDTO` (GET /api/v1/docente/asignaturas).
+ * Espejo exacto de `AsignaturaDocenteDTO` (GET /api/v1/docente/asignaturas y, paginado, GET /api/v1/docente/grupos).
  * Una fila por asignación académica (asignatura + grupo) del docente autenticado.
  */
 export interface AsignaturaDocenteApiDto {
@@ -21,4 +21,6 @@ export interface AsignaturaDocenteApiDto {
   /** E2E H-32: período académico del grupo; ausente en backends anteriores. */
   idPeriodoAcademico?: string | null;
   nombrePeriodoAcademico?: string | null;
+  /** PAG-SERVIDOR lote 1: código de la asignatura; solo lo trae la página de GET /docente/grupos. */
+  codigoAsignatura?: string | null;
 }

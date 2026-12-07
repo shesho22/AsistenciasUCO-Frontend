@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { OverviewTeacherComponent } from './overview-teacher.component';
 import { Course } from '../../../../core/models/course.model';
@@ -7,11 +7,16 @@ describe('OverviewTeacherComponent (F-DOC-S02)', () => {
   const curso = (parcial: Partial<Course>): Course => ({
     id: 'g-1', name: 'Arq Software', section: 'Grupo 001', schedule: 'L 08:00', room: '-', enrolledStudentsCount: 3, colorCategory: 'emerald', ...parcial,
   } as Course);
+  /** PAG-SERVIDOR lote 1: el componente recibe la página y el total del servidor (aquí, todos los cursos en una página). */
+  const ponerCursos = (fixture: ComponentFixture<OverviewTeacherComponent>, cursos: Course[], total = cursos.length): void => {
+    fixture.componentRef.setInput('courses', cursos);
+    fixture.componentRef.setInput('totalCourses', total);
+  };
 
   it('el subtitulo no muestra "undefined" cuando el grupo no trae codigo de asignatura', () => {
     TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(OverviewTeacherComponent);
-    fixture.componentRef.setInput('courses', [curso({ code: undefined }), curso({ id: 'g-2', code: 'IS-101' }), curso({ id: 'g-3', code: '-' })]);
+    ponerCursos(fixture, [curso({ code: undefined }), curso({ id: 'g-2', code: 'IS-101' }), curso({ id: 'g-3', code: '-' })]);
     fixture.detectChanges();
 
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -20,36 +25,44 @@ describe('OverviewTeacherComponent (F-DOC-S02)', () => {
     expect(fixture.componentInstance.subtituloCurso(curso({ code: '-' }))).toBe('Grupo 001');
   });
 
-  it('bloque E: las asignaturas se muestran en una tabla (una fila por curso) paginada de 15 en 15', () => {
+  it('bloque E / PAG-SERVIDOR: pinta la página del servidor con su total y avisa los cambios de página y tamaño', () => {
     TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(OverviewTeacherComponent);
-    const cursos = Array.from({ length: 17 }, (_, i) => curso({ id: `g-${i}`, name: `Curso ${i}` }));
-    fixture.componentRef.setInput('courses', cursos);
+    const cursos = Array.from({ length: 15 }, (_, i) => curso({ id: `g-${i}`, name: `Curso ${i}` }));
+    ponerCursos(fixture, cursos, 17);
+    const paginas: number[] = [];
+    const tamanos: number[] = [];
+    fixture.componentInstance.paginaChange.subscribe((n) => paginas.push(n));
+    fixture.componentInstance.tamanoPaginaChange.subscribe((n) => tamanos.push(n));
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('app-tabla-datos table')).toBeTruthy();
     expect(el.querySelector('app-card')).toBeNull();
     expect(el.querySelectorAll('tr[data-testid="overview-docente-curso-fila"]').length).toBe(15);
+    expect((el.querySelector('[data-testid="kpi-asignaturas"]')?.textContent ?? '').trim()).toBe('17');
     // Intencional: «Acceder a Sesiones y Asistencia» abre el grupo de la fila, no el primero de la lista.
     expect(el.querySelector('tr[data-testid="overview-docente-curso-fila"] a')?.getAttribute('href')).toBe('/app/asistencia?courseId=g-0');
 
-    fixture.componentInstance.pagina.set(2);
-    fixture.detectChanges();
-    expect(el.querySelectorAll('tr[data-testid="overview-docente-curso-fila"]').length).toBe(2);
+    const tabla = fixture.debugElement.query((de) => de.name === 'app-tabla-datos');
+    expect(tabla.componentInstance.totalItems()).toBe(17);
+    tabla.triggerEventHandler('paginaChange', 2);
+    tabla.triggerEventHandler('tamanoPaginaChange', 30);
+    expect(paginas).toEqual([2]);
+    expect(tamanos).toEqual([30]);
   });
 
   it('bloque E: mientras carga no pinta filas de cursos y sin cursos muestra el mensaje vacío', () => {
     TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(OverviewTeacherComponent);
-    fixture.componentRef.setInput('courses', [curso({})]);
+    ponerCursos(fixture, [curso({})]);
     fixture.componentRef.setInput('isLoading', true);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('tr[data-testid="overview-docente-curso-fila"]').length).toBe(0);
     expect(el.querySelector('[data-testid="tabla-datos-esqueleto"]')).toBeTruthy();
 
-    fixture.componentRef.setInput('courses', []);
+    ponerCursos(fixture, []);
     fixture.componentRef.setInput('isLoading', false);
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="tabla-datos-vacia"]')?.textContent).toContain('No tienes asignaturas programadas');
@@ -58,7 +71,7 @@ describe('OverviewTeacherComponent (F-DOC-S02)', () => {
   it('H-76: mientras carga, "Asignaturas a Cargo" muestra «—» y no un 0 inventado', () => {
     TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(OverviewTeacherComponent);
-    fixture.componentRef.setInput('courses', []);
+    ponerCursos(fixture, []);
     fixture.componentRef.setInput('isLoading', true);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -69,7 +82,7 @@ describe('OverviewTeacherComponent (F-DOC-S02)', () => {
     fixture.detectChanges();
     expect(kpi()).toBe('0');
 
-    fixture.componentRef.setInput('courses', [curso({}), curso({ id: 'g-2' })]);
+    ponerCursos(fixture, [curso({}), curso({ id: 'g-2' })]);
     fixture.detectChanges();
     expect(kpi()).toBe('2');
   });

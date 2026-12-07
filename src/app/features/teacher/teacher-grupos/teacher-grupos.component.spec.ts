@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { convertToParamMap, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -46,6 +46,10 @@ describe('TeacherGruposComponent', () => {
   const paginaRevisiones = (elementos: Partial<RevisionCancelacion>[]) =>
     of({ exitoso: true, elementos: elementos as RevisionCancelacion[], numeroPagina: 1, tamanoPagina: 100, totalElementos: elementos.length, totalPaginas: 1 });
 
+  const paginaCursos = (elementos: Course[]) => ({
+    exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 15, totalElementos: elementos.length, totalPaginas: 1,
+  });
+
   const course: Course = {
     id: 'crs-1',
     code: 'MAT-301',
@@ -62,6 +66,8 @@ describe('TeacherGruposComponent', () => {
   beforeEach(() => {
     courseService = jasmine.createSpyObj<CourseService>('CourseService', [
       'getTeacherCourses',
+      'getTeacherCoursesPage',
+      'getTeacherCourseById',
       'getAsignaturasDocente',
       'crearGrupo',
       'actualizarGrupo',
@@ -96,6 +102,8 @@ describe('TeacherGruposComponent', () => {
     courseService.getTeacherCourses.and.returnValue(
       of<never>({ exitoso: true, datos: [course] } as never)
     );
+    courseService.getTeacherCoursesPage.and.returnValue(of(paginaCursos([course])));
+    courseService.getTeacherCourseById.and.callFake((id: string) => of(id === course.id ? course : null));
     courseService.getAsignaturasDocente.and.returnValue(
       of<never>({ exitoso: true, datos: [] } as never)
     );
@@ -164,10 +172,9 @@ describe('TeacherGruposComponent', () => {
 
 
   it('muestra un grupo asignado sin horario ni código, sin inventar datos', () => {
-    courseService.getTeacherCourses.and.returnValue(
-      of<never>({
-        exitoso: true,
-        datos: [
+    courseService.getTeacherCoursesPage.and.returnValue(
+      of(
+        paginaCursos([
           {
             id: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
             name: 'Arquitectura de Software',
@@ -176,14 +183,14 @@ describe('TeacherGruposComponent', () => {
             asignaturaId: 'e2f3a4b5-0000-0000-0000-000000000001',
             colorCategory: 'emerald',
           },
-        ],
-      } as never)
+        ])
+      )
     );
 
     component.cargarGrupos();
     fixture.detectChanges();
 
-    expect(component.courses()).toHaveSize(1);
+    expect(component.listadoGrupos.filas()).toHaveSize(1);
     const text = (fixture.nativeElement as HTMLElement).textContent || '';
     expect(text).toContain('Arquitectura de Software');
     expect(text).toContain('Grupo 001 - Arq Software');
@@ -798,6 +805,36 @@ describe('TeacherGruposComponent', () => {
       expect(component.totalEstudiantes()).toBeNull();
     });
   });
+  describe('PAG-SERVIDOR lote 1: Mis grupos paginado en el servidor', () => {
+    it('la primera carga pide la página 1 de 15 sin filtros', () => {
+      expect(courseService.getTeacherCoursesPage).toHaveBeenCalledWith({ busqueda: null, idTipoPrograma: null, pagina: 1, tamano: 15 });
+      expect(component.listadoGrupos.total()).toBe(1);
+    });
+
+    it('la búsqueda espera 300 ms y vuelve a la página 1; el nivel formativo consulta de inmediato', fakeAsync(() => {
+      component.listadoGrupos.irAPagina(3);
+      courseService.getTeacherCoursesPage.calls.reset();
+      component.buscarGrupos(' cálculo ');
+      component.buscarGrupos(' cálculo 2 ');
+      tick(299);
+      expect(courseService.getTeacherCoursesPage).not.toHaveBeenCalled();
+      tick(1);
+      expect(courseService.getTeacherCoursesPage).toHaveBeenCalledOnceWith({
+        busqueda: 'cálculo 2', idTipoPrograma: null, pagina: 1, tamano: 15,
+      });
+
+      courseService.getTeacherCoursesPage.calls.reset();
+      component.filtrarNivel('TP-POS');
+      expect(courseService.getTeacherCoursesPage).toHaveBeenCalledOnceWith({
+        busqueda: 'cálculo 2', idTipoPrograma: 'TP-POS', pagina: 1, tamano: 15,
+      });
+    }));
+
+    it('"Grupos Habilitados" es el del resumen del servidor', () => {
+      expect(component.gruposHabilitados()).toBe(1);
+    });
+  });
+
   describe('decisiones por inasistencia pendientes por grupo', () => {
     it('reparte las decisiones pendientes por grupo (idGrupo o grupo.id) y pide solo las pendientes', () => {
       revisiones.consultarDocente.and.returnValue(
@@ -814,6 +851,31 @@ describe('TeacherGruposComponent', () => {
       expect(component.decisionesPorGrupo().get('crs-1')).toBe(2);
       expect(component.decisionesPorGrupo().get('crs-9')).toBe(1);
       expect(component.decisionesPorGrupo().size).toBe(2);
+    });
+
+    it('PAG-SERVIDOR: el aviso toma el nombre del grupo de las propias revisiones y abre por id un grupo de otra página', () => {
+      revisiones.consultarDocente.and.returnValue(
+        paginaRevisiones([
+          { id: 'r1', estado: 'PENDIENTE_DOCENTE', idGrupo: 'crs-1', nombreAsignatura: 'Matemática', nombreGrupo: 'Sección A' },
+          { id: 'r2', estado: 'PENDIENTE_DOCENTE', idGrupo: 'crs-1', nombreAsignatura: 'Matemática', nombreGrupo: 'Sección A' },
+          { id: 'r3', estado: 'PENDIENTE_DOCENTE', grupo: { id: 'crs-9', codigo: 9, nombre: 'G9' }, asignatura: { id: 'a9', nombre: 'Física' } },
+        ]) as never
+      );
+      component.cargarDecisionesPendientes();
+      expect(component.gruposConDecisiones()).toEqual([
+        { idGrupo: 'crs-1', etiqueta: 'Matemática · Sección A', total: 2 },
+        { idGrupo: 'crs-9', etiqueta: 'Física · G9', total: 1 },
+      ]);
+
+      component.abrirGrupoPorId('crs-1');
+      expect(courseService.getTeacherCourseById).toHaveBeenCalledWith('crs-1');
+      expect(component.vistaActual()).toBe('HUB_GRUPO');
+      expect(component.selectedCourse()?.id).toBe('crs-1');
+    });
+
+    it('PAG-SERVIDOR: un grupo que no es del docente no abre el hub', () => {
+      component.abrirGrupoPorId('ajeno');
+      expect(component.vistaActual()).toBe('LISTA');
     });
 
     it('si la consulta falla no marca ningún grupo', () => {

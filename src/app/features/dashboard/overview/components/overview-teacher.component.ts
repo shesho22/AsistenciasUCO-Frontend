@@ -1,14 +1,10 @@
 import { RangoHorarioPipe } from '../../../../shared/pipes/fecha-hora.pipes';
 import { mensajeUi } from '../../../../core/messages/mensajes-ui';
-import { Component, ChangeDetectionStrategy, computed, effect, input, signal, untracked } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { RevisionesPendientesKpiComponent } from '../../../../shared/components/revisiones-pendientes-kpi/revisiones-pendientes-kpi.component';
-import {
-  TablaDatosComponent,
-  TAMANO_PAGINA_TABLA,
-  paginarEnCliente,
-} from '../../../../shared/components/tabla-datos/tabla-datos.component';
+import { TablaDatosComponent, TAMANO_PAGINA_TABLA } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 import { ButtonComponent } from '../../../../shared/components/button/button.component';
 import { Course } from '../../../../core/models/course.model';
 import { ProximaClaseInfo } from '../utils/proxima-clase.util';
@@ -31,7 +27,7 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
         <div class="superficie px-3 py-2 sm:px-4 sm:py-3 flex flex-col justify-between h-full">
           <span class="rotulo-uco">Asignaturas a Cargo</span>
-          <p class="text-xl font-serif font-bold text-warm-900 mt-0.5" data-testid="kpi-asignaturas" [attr.aria-busy]="isLoading()">{{ isLoading() ? '—' : courses().length }}</p>
+          <p class="text-xl font-serif font-bold text-warm-900 mt-0.5" data-testid="kpi-asignaturas" [attr.aria-busy]="isLoading()">{{ isLoading() ? '—' : totalCourses() }}</p>
           <span class="text-[11px] text-primary-700 font-medium" data-testid="rotulo-periodo">{{ rotuloPeriodo() }}</span>
         </div>
         <div class="superficie px-3 py-2 sm:px-4 sm:py-3 flex flex-col justify-between h-full">
@@ -177,14 +173,14 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
           anchoMinimo="48rem"
           [filasEsqueleto]="3"
           [cargando]="isLoading()"
-          [vacio]="courses().length === 0"
+          [vacio]="totalCourses() === 0"
           mensajeVacio="No tienes asignaturas programadas para el día de hoy."
           [paginada]="true"
-          [totalItems]="courses().length"
+          [totalItems]="totalCourses()"
           [pagina]="pagina()"
           [tamanoPagina]="tamanoPagina()"
-          (paginaChange)="pagina.set($event)"
-          (tamanoPaginaChange)="cambiarTamano($event)"
+          (paginaChange)="paginaChange.emit($event)"
+          (tamanoPaginaChange)="tamanoPaginaChange.emit($event)"
         >
           <thead>
             <tr>
@@ -197,7 +193,7 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
           </thead>
           <tbody>
             @if (!isLoading()) {
-              @for (course of cursosPagina(); track course.id) {
+              @for (course of courses(); track course.id) {
                 <tr data-testid="overview-docente-curso-fila">
                   <td class="font-semibold text-warm-900">{{ course.name }}</td>
                   <td class="text-warm-600 whitespace-nowrap">{{ subtituloCurso(course) }}</td>
@@ -227,6 +223,7 @@ export class OverviewTeacherComponent {
     return mensajeUi('UI_OVERVIEW_001');
   }
 
+  /** Página vigente de los grupos del docente. */
   courses = input<Course[]>([]);
   /** CIERRE-W3I: estudiantes activos de sus grupos habilitados (GET /docente/resumen-grupos); `null` mientras no llega o si falla. */
   totalStudentsCount = input<number | null>(null);
@@ -236,23 +233,12 @@ export class OverviewTeacherComponent {
   proximaClaseCargando = input<boolean>(false);
   isLoading = input<boolean>(false);
 
-  /** Paginacion en el cliente de la tabla de asignaturas (15 por defecto, 15/30/50). */
-  readonly pagina = signal(1);
-  readonly tamanoPagina = signal(TAMANO_PAGINA_TABLA);
-  readonly cursosPagina = computed(() => paginarEnCliente(this.courses(), this.pagina(), this.tamanoPagina()));
-
-  constructor() {
-    // Si cambia la lista de cursos se vuelve a la primera pagina.
-    effect(() => {
-      this.courses();
-      untracked(() => this.pagina.set(1));
-    });
-  }
-
-  cambiarTamano(tamano: number): void {
-    this.tamanoPagina.set(tamano);
-    this.pagina.set(1);
-  }
+  /** PAG-SERVIDOR lote 1: la página de grupos la entrega el servidor (GET /docente/grupos); `totalCourses` es su total real. */
+  totalCourses = input<number>(0);
+  pagina = input<number>(1);
+  tamanoPagina = input<number>(TAMANO_PAGINA_TABLA);
+  paginaChange = output<number>();
+  tamanoPaginaChange = output<number>();
 
   /** Codigo y grupo; sin codigo solo el grupo (nunca el literal "undefined"). */
   subtituloCurso(course: Course): string {

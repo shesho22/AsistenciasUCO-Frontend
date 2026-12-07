@@ -1,7 +1,10 @@
 import { Component, OnInit, OnDestroy, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime } from 'rxjs/operators';
+import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
+import { TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabla-datos.component';
 import { mensajeSolicitudAprobada, mensajeSolicitudRechazadaOCancelada } from '../../../core/models/sesion-manual.util';
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { REALTIME_EVENT_TYPE, SesionCanceladaRealtimePayload, SesionManualCreadaRealtimePayload } from '../../../core/realtime/model/realtime-event.model';
@@ -24,7 +27,7 @@ import { type EstadoCargaReclamos, SolicitudRevisionItem } from '../../../core/m
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
 
 // Componentes Hijos Desacoplados
-import { TeacherGruposListComponent } from './components/teacher-grupos-list.component';
+import { GrupoConDecisiones, TeacherGruposListComponent } from './components/teacher-grupos-list.component';
 import { SubPestanaHub, TeacherGrupoHubComponent, pestanaDeGrupo } from './components/teacher-grupo-hub.component';
 import { TeacherMatriculaModalComponent } from './components/modals/teacher-matricula-modal.component';
 import { TeacherRetiroEstudianteModalComponent } from './components/modals/teacher-retiro-estudiante-modal.component';
@@ -50,10 +53,22 @@ const TAMANO_PAGINA_DECISIONES = 100;
       <!-- 1. VISTA LISTA PRINCIPAL -->
       @if (vistaActual() === 'LISTA') {
         <app-teacher-grupos-list
-          [courses]="courses()"
+          [courses]="listadoGrupos.filas()"
+          [totalGrupos]="listadoGrupos.total()"
+          [gruposHabilitados]="gruposHabilitados()"
+          [pagina]="listadoGrupos.pagina()"
+          [tamanoPagina]="listadoGrupos.tamano()"
+          [searchQuery]="busquedaGrupos()"
+          [nivelFormativo]="nivelGrupos()"
           [totalEstudiantes]="totalEstudiantes()"
           [tiposPrograma]="tiposPrograma()"
-          [isLoading]="isLoading()"
+          [isLoading]="listadoGrupos.cargando()"
+          (searchQueryChange)="buscarGrupos($event)"
+          (nivelFormativoChange)="filtrarNivel($event)"
+          (paginaChange)="listadoGrupos.irAPagina($event)"
+          (tamanoPaginaChange)="listadoGrupos.cambiarTamano($event)"
+          [gruposConDecisiones]="gruposConDecisiones()"
+          (verDecisionesDeGrupo)="abrirGrupoPorId($event)"
           [sessionQrEnabled]="sessionQrEnabled"
           (irAsistencia)="irATomaAsistencia()"
           (seleccionarGrupo)="tomarAsistenciaGrupo($event)"
@@ -147,10 +162,26 @@ export class TeacherGruposComponent implements OnInit, OnDestroy {
   readonly sessionQrEnabled = environment.features.sessionQrEnabled;
 
   vistaActual = signal<VistaGrupos>('LISTA');
-  courses = signal<Course[]>([]);
+  /**
+   * PAG-SERVIDOR lote 1: "Mis grupos" es una página del servidor (GET /docente/grupos); la búsqueda sin tildes y el nivel formativo
+   * se aplican en la base y `total` es el total real del filtro.
+   */
+  readonly listadoGrupos = new ListadoPaginado<Course>(
+    (pagina, tamano) =>
+      this.courseService.getTeacherCoursesPage({
+        busqueda: this.busquedaGrupos().trim() || null,
+        idTipoPrograma: this.nivelGrupos() || null,
+        pagina,
+        tamano,
+      }),
+    (mensaje) => this.toast.error(mensaje || mensajeUi('UI_TEACHER_GRUPOS_001'))
+  );
+  readonly busquedaGrupos = signal('');
+  readonly nivelGrupos = signal('');
+  private readonly busquedaGrupos$ = new Subject<void>();
+  private readonly busquedaGruposSub = this.busquedaGrupos$.pipe(debounceTime(300)).subscribe(() => this.listadoGrupos.buscar());
   /** HU058: opciones del filtro "Nivel formativo" (catálogo real de tipos de programa). */
   tiposPrograma = signal<CatalogoPrograma[]>([]);
-  isLoading = signal<boolean>(true);
 
   // Hub del Grupo
   subPestanaHub = signal<SubPestanaHub>('SABANA');
@@ -189,6 +220,7 @@ export class TeacherGruposComponent implements OnInit, OnDestroy {
   loadingSessions = signal<boolean>(false);
 
   ngOnInit(): void {
+    this.listadoGrupos.tamano.set(TAMANO_PAGINA_TABLA);
     this.cargarGrupos();
     // Si el catálogo no carga, el filtro simplemente no se muestra.
     this.catalogService.getTiposPrograma().subscribe({
@@ -198,6 +230,7 @@ export class TeacherGruposComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.busquedaGruposSub.unsubscribe();
     this.padronSubscription?.unsubscribe();
     this.resumenSesionesSubscription?.unsubscribe();
     this.cancelarCargaReclamosGrupo();
@@ -209,43 +242,66 @@ export class TeacherGruposComponent implements OnInit, OnDestroy {
    * tarjetas para llevar directo al grupo. Una sola página del tamaño máximo; sin datos o con error no se marca ningún grupo.
    */
   readonly decisionesPorGrupo = signal<ReadonlyMap<string, number>>(new Map());
+  /**
+   * Grupos con decisiones pendientes con su nombre, tomados de las propias revisiones: con la lista paginada en el servidor el grupo
+   * puede no estar en la página visible.
+   */
+  readonly gruposConDecisiones = signal<GrupoConDecisiones[]>([]);
 
   cargarDecisionesPendientes(): void {
     this.revisiones.consultarDocente({ soloPendientes: true, pagina: 1, tamano: TAMANO_PAGINA_DECISIONES }).subscribe({
       next: (res) => {
         const porGrupo = new Map<string, number>();
+        const grupos = new Map<string, GrupoConDecisiones>();
         for (const revision of res.elementos ?? []) {
           const idGrupo = revision.idGrupo ?? revision.grupo?.id;
-          if (idGrupo) porGrupo.set(idGrupo, (porGrupo.get(idGrupo) ?? 0) + 1);
+          if (!idGrupo) continue;
+          porGrupo.set(idGrupo, (porGrupo.get(idGrupo) ?? 0) + 1);
+          const etiqueta = [revision.nombreAsignatura ?? revision.asignatura?.nombre, revision.nombreGrupo ?? revision.grupo?.nombre]
+            .filter((parte) => !!parte)
+            .join(' · ');
+          grupos.set(idGrupo, { idGrupo, etiqueta: etiqueta || 'Grupo', total: porGrupo.get(idGrupo) ?? 0 });
         }
         this.decisionesPorGrupo.set(porGrupo);
+        this.gruposConDecisiones.set([...grupos.values()]);
       },
-      error: () => this.decisionesPorGrupo.set(new Map()),
+      error: () => {
+        this.decisionesPorGrupo.set(new Map());
+        this.gruposConDecisiones.set([]);
+      },
     });
   }
 
   /** CIERRE-W3I: total de estudiantes activos de sus grupos habilitados, calculado en la base (no se suma en el cliente). */
   readonly totalEstudiantes = signal<number | null>(null);
 
+  /** CIERRE-W3I: grupos habilitados del docente según el servidor (GET /docente/resumen-grupos); `null` mientras no llega o si falla. */
+  readonly gruposHabilitados = signal<number | null>(null);
+
   cargarGrupos(): void {
-    this.isLoading.set(true);
     this.cargarDecisionesPendientes();
     this.gruposResumen.consultar().subscribe({
-      next: (res) => this.totalEstudiantes.set(res.datos?.estudiantesActivos ?? null),
-      error: () => this.totalEstudiantes.set(null),
-    });
-    this.courseService.getTeacherCourses().subscribe({
-      next: (coursesRes) => {
-        const teacherCourses = coursesRes.datos || [];
-        this.courses.set(teacherCourses);
-        this.isLoading.set(false);
-        this.abrirHubSolicitado(teacherCourses);
+      next: (res) => {
+        this.totalEstudiantes.set(res.datos?.estudiantesActivos ?? null);
+        this.gruposHabilitados.set(res.datos?.gruposHabilitados ?? null);
       },
-      error: (err: unknown) => {
-        this.isLoading.set(false);
-        this.toast.error(getApiErrorMessage(err) || mensajeUi('UI_TEACHER_GRUPOS_001'));
+      error: () => {
+        this.totalEstudiantes.set(null);
+        this.gruposHabilitados.set(null);
       },
     });
+    this.listadoGrupos.cargar();
+    this.abrirHubSolicitado();
+  }
+
+  buscarGrupos(valor: string): void {
+    this.busquedaGrupos.set(valor);
+    this.busquedaGrupos$.next();
+  }
+
+  filtrarNivel(idTipoPrograma: string): void {
+    this.nivelGrupos.set(idTipoPrograma);
+    this.listadoGrupos.buscar();
   }
 
   /**
@@ -253,12 +309,21 @@ export class TeacherGruposComponent implements OnInit, OnDestroy {
    * donde está el retiro con motivo. Un id ajeno se ignora y queda la lista. `&pestana=ESTUDIANTES` abre la
    * matrícula; una pestaña desconocida abre la planilla.
    */
-  private abrirHubSolicitado(cursos: Course[]): void {
+  private abrirHubSolicitado(): void {
     const id = this.route?.snapshot.queryParamMap.get('grupo');
-    const curso = id ? cursos.find((c) => c.id === id) : undefined;
-    if (curso) {
-      this.verHubGrupo(curso, pestanaDeGrupo(this.route?.snapshot.queryParamMap.get('pestana')));
+    if (id) {
+      this.abrirGrupoPorId(id, pestanaDeGrupo(this.route?.snapshot.queryParamMap.get('pestana')));
     }
+  }
+
+  /** Abre un grupo propio por id (aviso de decisiones o enlace) pidiéndolo al servidor: puede no estar en la página visible. */
+  abrirGrupoPorId(idGrupo: string, pestana: SubPestanaHub = 'SABANA'): void {
+    this.courseService.getTeacherCourseById(idGrupo).subscribe({
+      next: (curso) => {
+        if (curso) this.verHubGrupo(curso, pestana);
+      },
+      error: (err: unknown) => this.toast.error(getApiErrorMessage(err) || mensajeUi('UI_TEACHER_GRUPOS_001')),
+    });
   }
 
   verHubGrupo(course: Course, pestana: SubPestanaHub = 'SABANA'): void {
