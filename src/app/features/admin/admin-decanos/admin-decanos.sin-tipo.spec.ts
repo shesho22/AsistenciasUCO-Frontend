@@ -43,7 +43,7 @@ describe('DEUDA-001 P4a TD-119: AdminDecanosComponent sin tipo de documento pres
     http.expectOne(`${environment.apiUrl}/tipos-identificacion`).flush(tipos);
     http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [] });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
-    http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: [] });
+    http.expectOne((r) => r.url === `${environment.apiUrl}/admin/decanos/paginados`).flush({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 10, totalElementos: 0, totalPaginas: 1 });
   });
 
   afterEach(() => http.verify());

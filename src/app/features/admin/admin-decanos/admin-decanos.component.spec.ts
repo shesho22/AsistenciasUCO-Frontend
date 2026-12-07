@@ -1,11 +1,12 @@
 import { convertToParamMap } from '@angular/router';
 import { StudentRegistrationConfigService } from '../../../core/services/student-registration-config.service';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ChangeDetectorRef } from '@angular/core';
 import { of } from 'rxjs';
 import { TestRequest } from '@angular/common/http/testing';
+import { HttpRequest } from '@angular/common/http';
 import { AdminDecanosComponent } from './admin-decanos.component';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
@@ -68,6 +69,37 @@ describe('AdminDecanosComponent', () => {
 
   const mockInstituciones = [{ id: 'inst-1', nombre: 'Universidad Católica de Oriente' }];
 
+  /** PAG-SERVIDOR lote 3: la lista pide `GET /admin/decanos/paginados`; el doble filtra y pagina como el SP. */
+  const URL_DECANOS_PAGINA = `${environment.apiUrl}/admin/decanos/paginados`;
+  const esPaginaDecanos = (r: HttpRequest<unknown>) => r.method === 'GET' && r.url === URL_DECANOS_PAGINA;
+  const normalizar = (t: unknown) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  function paginaDe(datos: ReadonlyArray<Record<string, unknown>>, req: HttpRequest<unknown>) {
+    const busqueda = normalizar(req.params.get('busqueda')).trim();
+    const activo = req.params.get('estaActivo');
+    const filtrados = datos.filter(
+      (d) =>
+        (!busqueda ||
+          [d['nombres'], d['apellidos'], d['nombreCompleto'], d['facultad'], d['numeroIdentificacion']].some((c) => normalizar(c).includes(busqueda))) &&
+        (activo === null || (d['estado'] === 'ACTIVO') === (activo === 'true'))
+    );
+    const pagina = Number(req.params.get('pagina') ?? 1);
+    const tamano = Number(req.params.get('tamano') ?? 10);
+    return {
+      exitoso: true,
+      elementos: filtrados.slice((pagina - 1) * tamano, pagina * tamano),
+      numeroPagina: pagina,
+      tamanoPagina: tamano,
+      totalElementos: filtrados.length,
+      totalPaginas: Math.max(1, Math.ceil(filtrados.length / tamano)),
+    };
+  }
+  /** Responde todas las consultas pendientes de la página de decanos con `datos` (filtrados y paginados como el servidor). */
+  function responderDecanos(datos: ReadonlyArray<object>): void {
+    const pendientes = http.match(esPaginaDecanos);
+    expect(pendientes.length).toBeGreaterThan(0);
+    pendientes.forEach((r) => r.flush(paginaDe(datos as ReadonlyArray<Record<string, unknown>>, r.request)));
+  }
+
   beforeEach(() => {
     const toastSpy = jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'warning']);
 
@@ -104,8 +136,7 @@ describe('AdminDecanosComponent', () => {
     const reqInst = http.expectOne(`${environment.apiUrl}/admin/instituciones`);
     reqInst.flush({ exitoso: true, datos: mockInstituciones });
 
-    const reqDec = http.expectOne(`${environment.apiUrl}/admin/decanos`);
-    reqDec.flush({ exitoso: true, datos: mockDecanos });
+    responderDecanos(mockDecanos);
   }
 
   it('acceso rápido del panel: ?busqueda=<facultad> abre la lista ya filtrada por esa facultad', () => {
@@ -116,7 +147,7 @@ describe('AdminDecanosComponent', () => {
     satisfyInitRequests();
 
     expect(component.busqueda()).toBe('Facultad de Ingeniería');
-    expect(component.filteredDecanos().every((d) => (d.facultad || d.nombreFacultad || '').includes('Ingeniería'))).toBeTrue();
+    expect(component.decanos().every((d) => (d.facultad || d.nombreFacultad || '').includes('Ingeniería'))).toBeTrue();
   });
 
   it('sin ?busqueda la lista abre sin filtro', () => {
@@ -156,9 +187,7 @@ describe('AdminDecanosComponent', () => {
     http.expectOne(`${environment.apiUrl}/tipos-identificacion`).flush(mockTiposDoc);
     http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultades });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: mockInstituciones });
-    http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({
-      exitoso: true, datos: [{ ...mockDecanos[1], correo: undefined }],
-    });
+    responderDecanos([{ ...mockDecanos[1], correo: undefined }]);
     fixture.detectChanges();
 
     const fila = fixture.nativeElement.querySelector('tbody tr') as HTMLElement;
@@ -178,8 +207,7 @@ describe('AdminDecanosComponent', () => {
 
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).error(new ProgressEvent('Network error'));
 
-    const reqDec = http.expectOne(`${environment.apiUrl}/admin/decanos`);
-    reqDec.error(new ProgressEvent('Network error'));
+    http.expectOne(esPaginaDecanos).error(new ProgressEvent('Network error'));
 
     expect(console.warn).toHaveBeenCalledWith('Usando catálogo local de tipos de documento.');
     // Sin datos quemados: si falla el listado de facultades queda vacío y la pantalla lo indica.
@@ -203,43 +231,32 @@ describe('AdminDecanosComponent', () => {
     expect(component.formData.tipoIdentificacion).toBe('CE');
   });
 
-  it('filteredDecanos filtra por todos los campos soportados y por estado', () => {
+  it('PAG-SERVIDOR lote 3: la búsqueda y el estado viajan al servidor y la tabla muestra su página', () => {
     fixture.detectChanges();
     satisfyInitRequests();
 
-    const triggerFilter = () => component.decanos.set([...component.decanos()]);
+    const consultar = (busqueda: string, estado: 'TODOS' | 'ACTIVO' | 'INACTIVO') => {
+      component.busqueda.set(busqueda);
+      component.estado.set(estado);
+      component.cargarDecanos();
+      const req = http.expectOne(esPaginaDecanos);
+      req.flush(paginaDe(mockDecanos, req.request));
+      return req.request.params;
+    };
 
-    component.busqueda.set('roberto');
-    component.estado.set('TODOS');
-    triggerFilter();
-    expect(component.filteredDecanos()).toHaveSize(1);
+    for (const termino of ['roberto', 'carlos', 'zapata', 'ingeniería', '1017000002']) {
+      expect(consultar(termino, 'TODOS').get('busqueda')).toBe(termino);
+      expect(component.decanos()).toHaveSize(1);
+      expect(component.totalDecanos()).toBe(1);
+    }
 
-    component.busqueda.set('carlos');
-    triggerFilter();
-    expect(component.filteredDecanos()).toHaveSize(1);
+    const params = consultar('', 'INACTIVO');
+    expect(params.has('busqueda')).toBeFalse();
+    expect(params.get('estaActivo')).toBe('false');
+    expect(component.decanos()[0].id).toBe('dec-2');
 
-    component.busqueda.set('zapata');
-    triggerFilter();
-    expect(component.filteredDecanos()).toHaveSize(1);
-
-    component.busqueda.set('ingeniería');
-    triggerFilter();
-    expect(component.filteredDecanos()).toHaveSize(1);
-
-    component.busqueda.set('1017000002');
-    triggerFilter();
-    expect(component.filteredDecanos()).toHaveSize(1);
-
-    component.busqueda.set('');
-    component.estado.set('INACTIVO');
-    triggerFilter();
-    expect(component.filteredDecanos()).toHaveSize(1);
-    expect(component.filteredDecanos()[0].id).toBe('dec-2');
-
-    component.estado.set('ACTIVO');
-    triggerFilter();
-    expect(component.filteredDecanos()).toHaveSize(1);
-    expect(component.filteredDecanos()[0].id).toBe('dec-1');
+    expect(consultar('  ', 'ACTIVO').get('estaActivo')).toBe('true');
+    expect(component.decanos()[0].id).toBe('dec-1');
   });
 
   it('toggleEstado cambia el estado del decano exitosamente', () => {
@@ -426,8 +443,7 @@ describe('AdminDecanosComponent', () => {
       expect('password' in (req.request.body as Record<string, unknown>)).toBeFalse();
       req.flush({ exitoso: true, datos: { ...mockDecanos[0], id: 'dec-nuevo' } });
 
-      const reqDecReload = http.expectOne(`${environment.apiUrl}/admin/decanos`);
-      reqDecReload.flush({ exitoso: true, datos: mockDecanos });
+      responderDecanos(mockDecanos);
 
       const reqFacReload = http.expectOne(`${environment.apiUrl}/admin/facultades`);
       reqFacReload.flush({ exitoso: true, datos: mockFacultades });
@@ -470,8 +486,7 @@ component.guardarDecano();
 
       reqPost.flush({ exitoso: true, mensajeUsuario: 'Decano registrado exitosamente.' });
 
-      const reqDecReload = http.expectOne(`${environment.apiUrl}/admin/decanos`);
-      reqDecReload.flush({ exitoso: true, datos: mockDecanos });
+      responderDecanos(mockDecanos);
 
       const reqFacReload = http.expectOne(`${environment.apiUrl}/admin/facultades`);
       reqFacReload.flush({ exitoso: true, datos: mockFacultades });
@@ -490,7 +505,7 @@ component.guardarDecano();
       component.modoFacultad.set('SIN');
 component.guardarDecano();
       http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, mensajeUsuario: 'Decano registrado exitosamente.' });
-      http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
+      responderDecanos(mockDecanos);
       http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultades });
 
       fixture.detectChanges();
@@ -525,10 +540,10 @@ component.guardarDecano();
     expect(posts).toHaveSize(1);
     expect(component.isSubmitting()).toBeTrue();
     posts[0].flush({ exitoso: true, mensajeUsuario: 'Decano registrado exitosamente.' });
-    http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: [
+    responderDecanos([
       ...mockDecanos,
       { ...mockDecanos[0], id: 'dec-nuevo', numeroIdentificacion: '1020304050', correo: 'carlos.zapata@uco.edu.co' },
-    ] });
+    ]);
     http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultades });
 
     expect(component.isSubmitting()).toBeFalse();
@@ -538,14 +553,14 @@ component.guardarDecano();
     component.cargarDecanos();
     component.cargarDecanos();
 
-    const requests = http.match(`${environment.apiUrl}/admin/decanos`);
+    const requests = http.match(esPaginaDecanos);
     expect(requests).toHaveSize(2);
     const nuevoListado = [
       ...mockDecanos,
       { ...mockDecanos[0], id: 'dec-nuevo', numeroIdentificacion: '1020304050' },
     ];
-    requests[1].flush({ exitoso: true, datos: nuevoListado });
-    requests[0].flush({ exitoso: true, datos: mockDecanos });
+    requests[1].flush(paginaDe(nuevoListado, requests[1].request));
+    requests[0].flush(paginaDe(mockDecanos, requests[0].request));
 
     expect(component.decanos().some((decano) => decano.id === 'dec-nuevo')).toBeTrue();
   });
@@ -593,6 +608,9 @@ component.guardarDecano();
       };
 
       component.onDecanoSeleccionadoDelDirectorio(existingUser);
+      const busqueda = http.expectOne(esPaginaDecanos);
+      expect(busqueda.request.params.get('busqueda')).toBe('1017000001');
+      busqueda.flush(paginaDe(mockDecanos, busqueda.request));
       expect(toastService.info).toHaveBeenCalledWith('El profesional Roberto Carlos Gómez Pérez ya está nombrado como Decano.');
     });
 
@@ -612,6 +630,7 @@ component.guardarDecano();
       };
 
       component.onDecanoSeleccionadoDelDirectorio(newUser);
+      responderDecanos(mockDecanos);
 
       expect(component.vistaActual()).toBe('REGISTRO');
       expect(component.formData.numeroIdentificacion).toBe('1099887766');
@@ -653,7 +672,7 @@ component.guardarDecano();
     const put = http.expectOne(`${environment.apiUrl}/admin/decanos/${decano.id}/identidad`);
     expect(put.request.method).toBe("PUT");
     put.flush({ exitoso: true, datos: { idRegistro: decano.id, sincronizacionIdentidad: "PENDIENTE", mensajeUsuario: "Pendiente" } });
-    http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
+    responderDecanos(mockDecanos);
 
     expect(toastService.warning).toHaveBeenCalledWith("Pendiente");
     expect(component.decanoACorregir()).toBeNull();
@@ -731,12 +750,15 @@ component.guardarDecano();
       expect(component.decanoACorregir()?.id).toBe('dec-2');
     });
 
-    it('los filtros (búsqueda y estado) están plegados y actualizan la tabla y el contador', () => {
+    it('los filtros (búsqueda y estado) están plegados y actualizan la tabla y el contador', fakeAsync(() => {
       cargar();
       expect(el().querySelector('app-filtros-plegables')).toBeTruthy();
       const buscador = el().querySelector('input[type="search"]') as HTMLInputElement;
       buscador.value = 'zapata';
       buscador.dispatchEvent(new Event('input'));
+      http.expectNone(esPaginaDecanos);
+      tick(300);
+      responderDecanos(mockDecanos);
       fixture.detectChanges();
       expect(filas()).toHaveSize(1);
       expect(filas()[0].textContent).toContain('María Zapata');
@@ -744,21 +766,25 @@ component.guardarDecano();
 
       component.onBusqueda('');
       component.onEstado('ACTIVO');
+      tick(300);
+      responderDecanos(mockDecanos);
       fixture.detectChanges();
       expect(filas()).toHaveSize(1);
       expect(filas()[0].textContent).toContain('Roberto');
       expect(component.filtrosActivos()).toBe(1);
-    });
+    }));
 
-    it('sin coincidencias muestra el mensaje de lista vacía', () => {
+    it('sin coincidencias muestra el mensaje de lista vacía', fakeAsync(() => {
       cargar();
       component.onBusqueda('nadie-con-ese-nombre');
+      tick(300);
+      responderDecanos(mockDecanos);
       fixture.detectChanges();
       expect(filas()).toHaveSize(0);
       expect(el().textContent).toContain('No hay decanos que coincidan con la búsqueda.');
-    });
+    }));
 
-    it('pagina en el cliente: parte la lista, navega y vuelve a la primera página al filtrar o cambiar el tamaño', () => {
+    it('PAG-SERVIDOR lote 3: pide cada página al servidor, navega y vuelve a la primera al filtrar o cambiar el tamaño', fakeAsync(() => {
       cargar();
       const muchos = Array.from({ length: 12 }, (_, i) => ({
         ...mockDecanos[0],
@@ -769,37 +795,51 @@ component.guardarDecano();
         nombres: 'Decano',
         apellidos: `Número ${i + 1}`,
       }));
-      component.decanos.set(muchos);
+      component.cargarDecanos();
+      responderDecanos(muchos);
       fixture.detectChanges();
       expect(filas()).toHaveSize(10);
       expect(component.totalPaginas()).toBe(2);
       expect(el().querySelector('app-pagination')).toBeTruthy();
 
       component.irAPagina(2);
+      const pag2 = http.expectOne(esPaginaDecanos);
+      expect(pag2.request.params.get('pagina')).toBe('2');
+      pag2.flush(paginaDe(muchos, pag2.request));
       fixture.detectChanges();
       expect(filas()).toHaveSize(2);
       expect(filas()[0].textContent).toContain('Decano Número 11');
 
       component.onBusqueda('Número');
       expect(component.pagina()).toBe(1);
+      tick(300);
+      responderDecanos(muchos);
       component.irAPagina(2);
+      responderDecanos(muchos);
       component.onEstado('TODOS');
       expect(component.pagina()).toBe(1);
+      responderDecanos(muchos);
 
       component.cambiarTamano(5);
+      const pag5 = http.expectOne(esPaginaDecanos);
+      expect(pag5.request.params.get('tamano')).toBe('5');
+      pag5.flush(paginaDe(muchos, pag5.request));
       fixture.detectChanges();
       expect(component.tamano()).toBe(5);
       expect(component.totalPaginas()).toBe(3);
       expect(filas()).toHaveSize(5);
-    });
+    }));
 
     it('al recargar una lista más corta la página actual se ajusta al rango', () => {
       cargar();
       component.tamano.set(1);
       component.irAPagina(2);
-      component.cargarDecanos();
-      http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: [mockDecanos[0]] });
+      responderDecanos([mockDecanos[0]]);
       expect(component.pagina()).toBe(1);
+      const ajuste = http.expectOne(esPaginaDecanos);
+      expect(ajuste.request.params.get('pagina')).toBe('1');
+      ajuste.flush(paginaDe([mockDecanos[0]], ajuste.request));
+      expect(component.decanos()).toHaveSize(1);
     });
 
     it('un fallo de carga muestra app-error-carga con reintento que vuelve a consultar', () => {
@@ -807,7 +847,7 @@ component.guardarDecano();
       http.expectOne(`${environment.apiUrl}/tipos-identificacion`).flush(mockTiposDoc);
       http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultades });
       http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: mockInstituciones });
-      http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ message: 'caído' }, { status: 500, statusText: 'Server Error' });
+      http.expectOne(esPaginaDecanos).flush({ message: 'caído' }, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
 
       expect(component.errorCarga()).toBeTruthy();
@@ -818,7 +858,7 @@ component.guardarDecano();
 
       const reintentar = Array.from(error!.querySelectorAll('button')).find((b) => /reintentar/i.test(b.textContent ?? ''));
       (reintentar as HTMLButtonElement).click();
-      http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
+      responderDecanos(mockDecanos);
       fixture.detectChanges();
       expect(component.errorCarga()).toBeNull();
       expect(filas()).toHaveSize(2);
@@ -857,6 +897,7 @@ component.guardarDecano();
         id: 'usr-n', numeroIdentificacion: '1099887766', primerNombre: 'Esteban', primerApellido: 'López',
         nombres: 'Esteban', apellidos: 'López', nombreCompleto: 'Esteban López', correo: 'esteban.lopez@uco.edu.co', tipoIdentificacion: 'CC',
       });
+      responderDecanos(mockDecanos);
       expect(component.isPickerModalOpen()).toBeFalse();
       expect(component.vistaActual()).toBe('REGISTRO');
       expect(component.formData.numeroIdentificacion).toBe('1099887766');
@@ -878,6 +919,7 @@ component.guardarDecano();
         id: 'usr-1', numeroIdentificacion: '1017000001', nombres: 'Roberto Carlos', apellidos: 'Gómez Pérez',
         nombreCompleto: 'Roberto Carlos Gómez Pérez', correo: 'rgomez@uco.edu.co',
       });
+      responderDecanos(mockDecanos);
       expect(toastService.info).toHaveBeenCalledWith('El profesional Roberto Carlos Gómez Pérez ya está nombrado como Decano.');
       expect(component.formData.numeroIdentificacion).toBe('');
       expect(component.vistaActual()).toBe('REGISTRO');
@@ -894,7 +936,7 @@ component.guardarDecano();
 
     function responderExito(post: TestRequest) {
       post.flush({ exitoso: true, mensajeUsuario: 'Decano y facultad registrados.' });
-      http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
+      responderDecanos(mockDecanos);
       http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultades });
     }
 
@@ -1111,5 +1153,42 @@ component.guardarDecano();
         expect(component.isSubmitting()).toBeFalse();
       });
     }
+  });
+
+  describe('PAG-SERVIDOR lote 3: verificaciones contra el servidor', () => {
+    beforeEach(() => {
+      fixture.detectChanges();
+      satisfyInitRequests();
+    });
+
+    it('si falla la búsqueda en el directorio, revisa la página visible', () => {
+      component.onDecanoSeleccionadoDelDirectorio({
+        id: 'usr-1', numeroIdentificacion: '1017000001', nombres: 'Roberto Carlos', apellidos: 'Gómez Pérez',
+        nombreCompleto: 'Roberto Carlos Gómez Pérez', correo: 'rgomez@uco.edu.co',
+      });
+      http.expectOne(esPaginaDecanos).flush({}, { status: 500, statusText: 'Server Error' });
+      expect(toastService.info).toHaveBeenCalledWith('El profesional Roberto Carlos Gómez Pérez ya está nombrado como Decano.');
+    });
+
+    it('tras un alta, avisa si el servidor aún no devuelve a la persona y también si esa consulta falla', () => {
+      component.cargarDecanos({ numeroIdentificacion: '1020304050', correo: 'nuevo@uco.edu.co' });
+      responderDecanos(mockDecanos);
+      expect(toastService.warning).toHaveBeenCalledTimes(1);
+
+      component.cargarDecanos({ numeroIdentificacion: '1020304050', correo: 'nuevo@uco.edu.co' });
+      const pendientes = http.match(esPaginaDecanos);
+      pendientes[0].flush(paginaDe(mockDecanos, pendientes[0].request));
+      pendientes[1].flush({}, { status: 500, statusText: 'Server Error' });
+      expect(toastService.warning).toHaveBeenCalledTimes(2);
+    });
+
+    it('con un filtro de estado, alternar un decano recarga la página', () => {
+      component.estado.set('ACTIVO');
+      component.toggleEstado(mockDecanos[0]);
+      http.expectOne(`${environment.apiUrl}/admin/decanos/dec-1/toggle`).flush({ exitoso: true, datos: { ...mockDecanos[0], estado: 'INACTIVO', estaActivoDecano: false } });
+      const recarga = http.expectOne(esPaginaDecanos);
+      expect(recarga.request.params.get('estaActivo')).toBe('true');
+      recarga.flush(paginaDe(mockDecanos, recarga.request));
+    });
   });
 });

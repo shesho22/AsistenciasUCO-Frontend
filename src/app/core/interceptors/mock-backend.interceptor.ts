@@ -1,6 +1,6 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpEvent, HttpInterceptorFn, HttpRequest, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { of, delay, throwError } from 'rxjs';
+import { Observable, of, delay, throwError } from 'rxjs';
 import { mockStore } from '../mocks/mock-data-store';
 import { respuestaConsultasTransversales } from '../mocks/mock-consultas-transversales';
 import { mockSesionesCalendario } from '../mocks/mock-calendario-sesiones';
@@ -150,6 +150,12 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
 
   const url = req.url;
   const method = req.method;
+
+  // ================= PAG-SERVIDOR lote 3: facultades, decanos y áreas paginados en el servidor =================
+  const listadoAdmin = responderListadosAdminPaginadosMock(req);
+  if (listadoAdmin) {
+    return listadoAdmin;
+  }
 
   // ================= ADMIN: DECANOS =================
   if (url.endsWith('/admin/decanos') && method === 'GET') {
@@ -1335,4 +1341,35 @@ function isApiRequest(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** PAG-SERVIDOR lote 3: búsqueda sin tildes ni mayúsculas, estado y página como los SP `*_paginado` del administrador. */
+function responderListadosAdminPaginadosMock(req: HttpRequest<unknown>): Observable<HttpEvent<unknown>> | null {
+  if (req.method !== 'GET') return null;
+  const normalizar = (texto: unknown) => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const busqueda = normalizar(req.params.get('busqueda')).trim();
+  const coincide = (...campos: unknown[]) => !busqueda || campos.some((c) => normalizar(c).includes(busqueda));
+  const estadoPedido = (clave: string) => {
+    const valor = req.params.get(clave);
+    return valor === null ? null : valor === 'true' ? 'ACTIVO' : 'INACTIVO';
+  };
+  if (req.url.endsWith('/admin/facultades/paginadas')) {
+    const estado = estadoPedido('estaActiva');
+    const filas = mockStore.facultades.filter(
+      (f) => coincide(f.nombre, (f as { decanoNombre?: string }).decanoNombre) && (!estado || f.estado === estado),
+    );
+    return of(okPagina(filas, req)).pipe(delay(200));
+  }
+  if (req.url.endsWith('/admin/decanos/paginados')) {
+    const estado = estadoPedido('estaActivo');
+    const filas = mockStore.decanos.filter(
+      (d) => coincide(d.nombres, d.apellidos, d.numeroIdentificacion, d.facultad) && (!estado || d.estado === estado),
+    );
+    return of(okPagina(filas, req)).pipe(delay(200));
+  }
+  if (req.url.endsWith('/admin/areas/paginadas')) {
+    const filas = mockStore.areasConocimiento.filter((a) => coincide(a.codigo, a.nombre));
+    return of(okPagina(filas, req)).pipe(delay(200));
+  }
+  return null;
 }

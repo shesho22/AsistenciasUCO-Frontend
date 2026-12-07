@@ -1,5 +1,5 @@
 import { CifraConBaseComponent } from '../../../../shared/components/cifra-con-base/cifra-con-base.component';
-import { Component, ChangeDetectionStrategy, computed, input, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 import { BadgeComponent } from '../../../../shared/components/badge/badge.component';
@@ -7,7 +7,6 @@ import { ButtonComponent } from '../../../../shared/components/button/button.com
 import {
   TablaDatosComponent,
   TAMANO_PAGINA_TABLA,
-  paginarEnCliente,
 } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 import { DecanoItem } from '../../../../core/models/role-management.model';
 import { KpisInstitucion } from '../../../../core/models/admin-indicators.model';
@@ -69,11 +68,11 @@ import { EstadoIndicadores, textoCifra } from '../../../../core/utils/cifra-indi
           [vacio]="decanos().length === 0"
           mensajeVacio="No se encontraron decanos registrados en la institución."
           [paginada]="true"
-          [totalItems]="decanos().length"
+          [totalItems]="totalDecanos()"
           [pagina]="pagina()"
           [tamanoPagina]="tamanoPagina()"
-          (paginaChange)="pagina.set($event)"
-          (tamanoPaginaChange)="cambiarTamano($event)"
+          (paginaChange)="paginaChange.emit($event)"
+          (tamanoPaginaChange)="tamanoPaginaChange.emit($event)"
         >
           <thead>
             <tr>
@@ -86,7 +85,7 @@ import { EstadoIndicadores, textoCifra } from '../../../../core/utils/cifra-indi
             </tr>
           </thead>
           <tbody>
-            @for (decano of decanosPagina(); track decano.id) {
+            @for (decano of decanos(); track decano.id) {
               <tr data-testid="decano-fila">
                 <td class="font-semibold text-warm-900">{{ decano.facultad }}</td>
                 <td>{{ decano.nombres + ' ' + decano.apellidos }}</td>
@@ -113,20 +112,17 @@ import { EstadoIndicadores, textoCifra } from '../../../../core/utils/cifra-indi
   `
 })
 export class OverviewAdminComponent {
-  /** Directorio de decanos que se lista abajo (no se cuenta: las cifras salen de `kpis`). */
+  /** PAG-SERVIDOR lote 3: página visible del directorio de decanos (la entrega el servidor; las cifras salen de `kpis`). */
   decanos = input<DecanoItem[]>([]);
+  /** Total de decanos del directorio (paginación). */
+  totalDecanos = input(0);
+  pagina = input(1);
+  tamanoPagina = input(TAMANO_PAGINA_TABLA);
+  readonly paginaChange = output<number>();
+  readonly tamanoPaginaChange = output<number>();
   /** CIERRE-W3I: indicadores de la institución calculados en la base (GET /admin/indicadores). */
   kpis = input<KpisInstitucion | null>(null);
   estado = input<EstadoIndicadores>('cargando');
-
-  readonly pagina = signal(1);
-  readonly tamanoPagina = signal(TAMANO_PAGINA_TABLA);
-  readonly decanosPagina = computed(() => paginarEnCliente(this.decanos(), this.pagina(), this.tamanoPagina()));
-
-  cambiarTamano(tamano: number): void {
-    this.tamanoPagina.set(tamano);
-    this.pagina.set(1);
-  }
 
   texto(valor: number | null | undefined, sufijo = ''): string {
     return textoCifra(valor, this.estado(), sufijo);
