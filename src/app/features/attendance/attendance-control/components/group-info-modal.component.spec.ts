@@ -20,6 +20,7 @@ describe('GroupInfoModalComponent (IDENT-001 reenvio de verificacion)', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('isOpen', true);
     fixture.componentRef.setInput('students', estudiantes);
+    fixture.componentRef.setInput('totalStudents', estudiantes.length);
     fixture.detectChanges();
   });
 
@@ -37,17 +38,39 @@ describe('GroupInfoModalComponent (IDENT-001 reenvio de verificacion)', () => {
     expect(filas[0].querySelector('[data-testid="resend-verification-est-1"]')).not.toBeNull();
   });
 
-  it('bloque E: pagina de 15 en 15 y numera las filas de forma continua', () => {
-    const muchos = Array.from({ length: 17 }, (_, i) => ({ id: `m-${i}`, nombreCompleto: `Estudiante ${i}`, documento: `${i}` }));
-    fixture.componentRef.setInput('students', muchos);
+  it('PAG-SERVIDOR lote 2: pinta la página que recibe, numera con la página del servidor y muestra el total real', () => {
+    const pagina2 = Array.from({ length: 2 }, (_, i) => ({ id: `m-${i}`, nombreCompleto: `Estudiante ${i}`, documento: `${i}` }));
+    fixture.componentRef.setInput('students', pagina2);
+    fixture.componentRef.setInput('totalStudents', 17);
+    fixture.componentRef.setInput('pagina', 2);
     fixture.detectChanges();
-    const filas = () => host().querySelectorAll('tr[data-testid="grupo-info-estudiante"]');
-    expect(filas()).toHaveSize(15);
+    const filas = host().querySelectorAll('tr[data-testid="grupo-info-estudiante"]');
+    expect(filas).toHaveSize(2);
+    expect(filas[0].querySelector('td')?.textContent?.trim()).toBe('16');
+    expect(host().textContent).toContain('Estudiantes Matriculados (17)');
+  });
 
-    component.pagina.set(2);
+  it('PAG-SERVIDOR lote 2: el cambio de página o de tamaño se emite al padre', () => {
+    const paginas: number[] = [];
+    const tamanos: number[] = [];
+    component.paginaChange.subscribe((p) => paginas.push(p));
+    component.tamanoPaginaChange.subscribe((t) => tamanos.push(t));
+    fixture.componentRef.setInput('totalStudents', 40);
     fixture.detectChanges();
-    expect(filas()).toHaveSize(2);
-    expect(filas()[0].querySelector('td')?.textContent?.trim()).toBe('16');
+
+    const tabla = fixture.debugElement.query((d) => d.name === 'app-tabla-datos');
+    tabla.triggerEventHandler('paginaChange', 3);
+    tabla.triggerEventHandler('tamanoPaginaChange', 30);
+
+    expect(paginas).toEqual([3]);
+    expect(tamanos).toEqual([30]);
+  });
+
+  it('PAG-SERVIDOR lote 2: sin estudiantes en el grupo muestra el vacío', () => {
+    fixture.componentRef.setInput('students', []);
+    fixture.componentRef.setInput('totalStudents', 0);
+    fixture.detectChanges();
+    expect(host().textContent).toContain('No hay estudiantes matriculados en este grupo todavía.');
   });
 
   it('bloque E: mientras carga no pinta filas', () => {

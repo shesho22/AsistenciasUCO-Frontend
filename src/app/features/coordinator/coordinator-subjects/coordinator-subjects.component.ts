@@ -19,7 +19,7 @@ import { AvatarComponent } from '../../../shared/components/avatar/avatar.compon
 import { ErrorCargaComponent } from '../../../shared/components/error-carga/error-carga.component';
 import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { TAMANO_PAGINA_TABLA, TablaDatosComponent, paginarEnCliente } from '../../../shared/components/tabla-datos/tabla-datos.component';
+import { TAMANO_PAGINA_TABLA, TablaDatosComponent } from '../../../shared/components/tabla-datos/tabla-datos.component';
 import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
 import { periodoVigenteId } from '../../../shared/utils/periodo-vigente';
 import { ToastService } from '../../../shared/components/toast/toast.component';
@@ -347,7 +347,7 @@ function cifra(valor: unknown): string {
                 </div>
                 @if (!cargandoInscritos() && !errorInscritos()) {
                   <span class="text-xs font-bold px-3 py-1 rounded-full bg-primary-50 text-primary-800 border border-primary-200 shrink-0">
-                    {{ enrolledStudents().length }} / {{ cupoTexto(cursoActual) }} {{ enrolledStudents().length === 1 ? 'estudiante' : 'estudiantes' }}
+                    {{ totalInscritos() }} / {{ cupoTexto(cursoActual) }} {{ totalInscritos() === 1 ? 'estudiante' : 'estudiantes' }}
                   </span>
                 }
               </div>
@@ -355,8 +355,8 @@ function cifra(valor: unknown): string {
               @if (cargandoInscritos()) {
                 <p role="status" class="text-sm text-warm-500 text-center py-6" data-testid="inscritos-cargando">Cargando estudiantes inscritos…</p>
               } @else if (errorInscritos(); as error) {
-                <app-error-carga [error]="error" (reintentar)="cargarInscritos(cursoActual.id)" />
-              } @else if (enrolledStudents().length === 0) {
+                <app-error-carga [error]="error" (reintentar)="cargarInscritos(cursoActual.id, paginaInscritos())" />
+              } @else if (totalInscritos() === 0) {
                 <div class="p-10 text-center text-warm-500" data-testid="inscritos-vacio">
                   <p class="text-sm">No hay estudiantes registrados en este grupo actualmente.</p>
                 </div>
@@ -368,10 +368,10 @@ function cifra(valor: unknown): string {
                   anchoMinimo="40rem"
                   alturaMaxima="60vh"
                   [paginada]="true"
-                  [totalItems]="enrolledStudents().length"
+                  [totalItems]="totalInscritos()"
                   [pagina]="paginaInscritos()"
                   [tamanoPagina]="tamanoInscritos()"
-                  (paginaChange)="paginaInscritos.set($event)"
+                  (paginaChange)="cargarInscritos(cursoActual.id, $event)"
                   (tamanoPaginaChange)="cambiarTamanoInscritos($event)"
                 >
                   <thead>
@@ -383,7 +383,7 @@ function cifra(valor: unknown): string {
                     </tr>
                   </thead>
                   <tbody>
-                    @for (est of inscritosPagina(); track est.id) {
+                    @for (est of enrolledStudents(); track est.id) {
                       <tr data-testid="inscrito-fila">
                         <td>
                           <span class="flex min-w-0 items-center gap-2">
@@ -453,16 +453,18 @@ export class CoordinatorSubjectsComponent implements OnInit {
   readonly errorInscritos = signal<LoadErrorState | null>(null);
   /** Consulta de nómina en curso: se cancela al abrir otro grupo o cerrar la ventana (una respuesta tardía no pisa otra). */
   private inscritosSub: Subscription | null = null;
-  /** Bloque E: la nómina llega completa; se pagina en el cliente (15 por defecto, 15/30/50). */
+  /**
+   * PAG-SERVIDOR lote 2: la nómina es una página del servidor (GET /coordinador/grupos/{id}/estudiantes, 15 por defecto,
+   * 15/30/50); `enrolledStudents` son las filas de la página y `totalInscritos` el total real del grupo.
+   */
   readonly paginaInscritos = signal(1);
   readonly tamanoInscritos = signal(TAMANO_PAGINA_TABLA);
-  readonly inscritosPagina = computed(() =>
-    paginarEnCliente(this.enrolledStudents(), this.paginaInscritos(), this.tamanoInscritos()),
-  );
+  readonly totalInscritos = signal(0);
 
   cambiarTamanoInscritos(tamano: number): void {
     this.tamanoInscritos.set(tamano);
-    this.paginaInscritos.set(1);
+    const curso = this.selectedCourse();
+    if (curso) this.cargarInscritos(curso.id);
   }
 
   /** Total de planes de estudio del programa (`total` del servidor). */
@@ -620,6 +622,7 @@ export class CoordinatorSubjectsComponent implements OnInit {
     this.cancelarInscritos();
     this.selectedCourse.set(null);
     this.enrolledStudents.set([]);
+    this.totalInscritos.set(0);
     this.cargandoInscritos.set(false);
     this.errorInscritos.set(null);
   }
@@ -632,19 +635,25 @@ export class CoordinatorSubjectsComponent implements OnInit {
     this.cargarInscritos(cursoId);
   }
 
-  /** Pide la nómina del grupo; cancela la consulta anterior para que solo cuente la del grupo abierto. */
-  cargarInscritos(cursoId: string): void {
+  /** Pide una página de la nómina del grupo; cancela la consulta anterior para que solo cuente la del grupo y página abiertos. */
+  cargarInscritos(cursoId: string, pagina = 1): void {
     this.cancelarInscritos();
     this.enrolledStudents.set([]);
-    this.paginaInscritos.set(1);
+    this.paginaInscritos.set(pagina);
     this.errorInscritos.set(null);
     this.cargandoInscritos.set(true);
     this.inscritosSub = this.coordinatorService
-      .getEstudiantesPorGrupo(cursoId)
+      .getInscritosGrupoPagina(cursoId, { pagina, tamano: this.tamanoInscritos() })
       .pipe(finalize(() => this.cargandoInscritos.set(false)))
       .subscribe({
-        next: (res) => this.enrolledStudents.set(res.datos ?? []),
-        error: (error: unknown) => this.errorInscritos.set(classifyLoadError(error)),
+        next: (res) => {
+          this.enrolledStudents.set(res.elementos ?? []);
+          this.totalInscritos.set(Number(res.totalElementos ?? 0));
+        },
+        error: (error: unknown) => {
+          this.totalInscritos.set(0);
+          this.errorInscritos.set(classifyLoadError(error));
+        },
       });
   }
 

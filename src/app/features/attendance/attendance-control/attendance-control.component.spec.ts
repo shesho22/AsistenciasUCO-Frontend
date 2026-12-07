@@ -103,6 +103,7 @@ describe('AttendanceControlComponent contract corrections', () => {
     studentService = jasmine.createSpyObj<StudentService>('StudentService', [
       'enrollStudentInGroup',
       'getStudentsByGroup',
+      'getPadronGrupoPagina',
     ]);
     attendanceService = jasmine.createSpyObj<AttendanceService>(
       'AttendanceService',
@@ -208,6 +209,9 @@ describe('AttendanceControlComponent contract corrections', () => {
   ): AttendanceControlComponent {
     studentService.getStudentsByGroup.and.returnValue(
       of({ exitoso: true, datos: students, total: students.length })
+    );
+    studentService.getPadronGrupoPagina.and.returnValue(
+      of({ exitoso: true, elementos: students, numeroPagina: 1, tamanoPagina: 15, totalElementos: students.length, totalPaginas: 1 })
     );
     attendanceService.getAttendancesByGroup.and.returnValue(
       of({ exitoso: true, datos: attendances, total: attendances.length })
@@ -645,7 +649,9 @@ describe('AttendanceControlComponent contract corrections', () => {
 
     component.abrirInfoGrupo();
     expect(component.isGroupInfoModalOpen()).toBeTrue();
-    expect(studentService.getStudentsByGroup).toHaveBeenCalledWith('group-1');
+    // PAG-SERVIDOR lote 2: el modal pide la primera página del padrón al servidor (15 por página).
+    expect(studentService.getPadronGrupoPagina).toHaveBeenCalledWith('group-1', { pagina: 1, tamano: 15 });
+    expect(component.listadoInfoGrupo.total()).toBe(1);
 
     component.abrirReclamosGrupo();
     expect(component.isGroupClaimsModalOpen()).toBeTrue();
@@ -837,22 +843,34 @@ describe('AttendanceControlComponent contract corrections', () => {
 
   it('HU176B: al matricularse un estudiante por QR refresca el listado solo si el listado del grupo está abierto', () => {
     const component = createComponent([activeStudent], []);
-    studentService.getStudentsByGroup.calls.reset();
+    studentService.getPadronGrupoPagina.calls.reset();
 
     // Listado cerrado: no hay nada que refrescar.
     component.onEstudianteMatriculado('group-1');
-    expect(studentService.getStudentsByGroup).not.toHaveBeenCalled();
+    expect(studentService.getPadronGrupoPagina).not.toHaveBeenCalled();
 
     component.abrirInfoGrupo();
-    studentService.getStudentsByGroup.calls.reset();
+    component.listadoInfoGrupo.irAPagina(2);
+    studentService.getPadronGrupoPagina.calls.reset();
 
     // Evento de otro grupo: se ignora.
     component.onEstudianteMatriculado('otro-grupo');
-    expect(studentService.getStudentsByGroup).not.toHaveBeenCalled();
+    expect(studentService.getPadronGrupoPagina).not.toHaveBeenCalled();
 
-    // Evento del grupo con el listado abierto: vuelve a pedir el roster.
+    // Evento del grupo con el listado abierto: vuelve a pedir la página que se está viendo.
     component.onEstudianteMatriculado('group-1');
-    expect(studentService.getStudentsByGroup).toHaveBeenCalledOnceWith('group-1');
+    expect(studentService.getPadronGrupoPagina).toHaveBeenCalledOnceWith('group-1', { pagina: 2, tamano: 15 });
+  });
+
+  it('PAG-SERVIDOR lote 2: si falla el padrón del modal avisa con el mensaje del servidor o uno de respaldo', () => {
+    const component = createComponent([activeStudent], []);
+    studentService.getPadronGrupoPagina.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    component.abrirInfoGrupo();
+
+    expect(component.showToast()).toBeTrue();
+    expect(component.toastMessage()).toBeTruthy();
+    expect(component.listadoInfoGrupo.filas()).toEqual([]);
   });
 
   // CIERRE-W1A: el servidor filtra por grupo y pagina; el componente solo pide lo que muestra.
