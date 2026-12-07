@@ -365,6 +365,15 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
   if (url.endsWith('/estudiante/horarios') && method === 'GET') {
     return of(okResponse(mockHorariosToDto(mockStore.horariosEstudiante))).pipe(delay(250));
   }
+  // PAG-SERVIDOR lote 1: «Mis materias» pagina y busca en el servidor (asignatura o grupo, sin tildes ni mayúsculas).
+  if (url.endsWith('/estudiante/materias/paginadas') && method === 'GET') {
+    const normalizar = (texto: string | null | undefined) => (texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    const busqueda = normalizar(req.params.get('busqueda')).trim();
+    const materias = mockMateriasToDto(mockStore.materiasEstudiante).filter(
+      (m) => !busqueda || normalizar(m.nombreAsignatura).includes(busqueda) || normalizar(m.nombreGrupo).includes(busqueda),
+    );
+    return of(okPagina(materias, req)).pipe(delay(250));
+  }
   if (url.endsWith('/estudiante/materias') && method === 'GET') {
     return of(okResponse(mockMateriasToDto(mockStore.materiasEstudiante))).pipe(delay(250));
   }

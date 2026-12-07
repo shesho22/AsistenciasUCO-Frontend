@@ -1,5 +1,5 @@
 import { CursoMatriculaQr } from '../../../core/models/matricula-qr.model';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { HttpErrorResponse, HttpRequest, withXhr } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
@@ -510,6 +510,20 @@ describe('StudentCoursesComponent', () => {
     expect(component).toBeTruthy();
     expect(component.materias()).toHaveSize(1);
   });
+
+  it('PAG-SERVIDOR lote 1: la búsqueda espera 300 ms y pide la primera página al servidor con el texto recortado', fakeAsync(() => {
+    studentServiceSpy.getMateriasPagina.calls.reset();
+    component.buscarMaterias('  arq ');
+    tick(299);
+    expect(studentServiceSpy.getMateriasPagina).not.toHaveBeenCalled();
+    tick(1);
+    expect(studentServiceSpy.getMateriasPagina).toHaveBeenCalledOnceWith(jasmine.objectContaining({ busqueda: 'arq', pagina: 1 }));
+
+    studentServiceSpy.getMateriasPagina.calls.reset();
+    component.buscarMaterias('   ');
+    tick(300);
+    expect(studentServiceSpy.getMateriasPagina).toHaveBeenCalledOnceWith(jasmine.objectContaining({ busqueda: null }));
+  }));
 
   describe('resumen del tablero calculado por el backend (CIERRE-W2B)', () => {
     it('lo carga junto con las materias y lo expone tal cual, sin sumar ni contar en el cliente', () => {
