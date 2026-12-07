@@ -66,6 +66,54 @@ export class CourseService {
   }
 
   /**
+   * PAG-SERVIDOR lote 1: una página de "Mis grupos" del docente (GET /docente/grupos). La búsqueda (sin tildes), el nivel formativo,
+   * el grupo y la paginación los resuelve el servidor; `totalElementos` es el total real. /docente/horarios solo aporta el horario.
+   */
+  getTeacherCoursesPage(filtro: {
+    busqueda?: string | null;
+    idTipoPrograma?: string | null;
+    grupoId?: string | null;
+    pagina: number;
+    tamano: number;
+  }): Observable<ApiPageResponse<Course>> {
+    if (environment.useMocks) {
+      const q = (filtro.busqueda ?? '').trim().toLowerCase();
+      const todos = this.coursesSignal().filter(
+        (c) =>
+          (!filtro.grupoId || c.id === filtro.grupoId) &&
+          (!filtro.idTipoPrograma || c.idTipoPrograma === filtro.idTipoPrograma) &&
+          (!q || c.name.toLowerCase().includes(q) || (c.code ?? '').toLowerCase().includes(q) || c.section.toLowerCase().includes(q))
+      );
+      const inicio = (filtro.pagina - 1) * filtro.tamano;
+      return of({
+        exitoso: true,
+        elementos: todos.slice(inicio, inicio + filtro.tamano),
+        numeroPagina: filtro.pagina,
+        tamanoPagina: filtro.tamano,
+        totalElementos: todos.length,
+        totalPaginas: Math.max(1, Math.ceil(todos.length / filtro.tamano)),
+      }).pipe(delay(250));
+    }
+    return forkJoin([
+      this.http.get<ApiPageResponse<AsignaturaDocenteApiDto>>(`${environment.apiUrl}/docente/grupos`, {
+        params: paramsSinVacios({
+          busqueda: filtro.busqueda,
+          idTipoPrograma: filtro.idTipoPrograma,
+          grupoId: filtro.grupoId,
+          pagina: filtro.pagina,
+          tamano: filtro.tamano,
+        }),
+      }),
+      this.claimService.getHorarioDocente<HorarioDocenteApiDto>().pipe(catchError(() => of(null))),
+    ]).pipe(map(([pagina, horarios]) => ({ ...pagina, elementos: this.buildCourses(pagina.elementos ?? [], horarios?.datos ?? []) })));
+  }
+
+  /** Un grupo propio del docente por id (GET /docente/grupos?grupoId=…), sin traer la lista; `null` si no es suyo o no existe. */
+  getTeacherCourseById(grupoId: string): Observable<Course | null> {
+    return this.getTeacherCoursesPage({ grupoId, pagina: 1, tamano: 1 }).pipe(map((res) => res.elementos?.[0] ?? null));
+  }
+
+  /**
    * Una página de los grupos de la facultad del decano (GET /decano/grupos): la búsqueda, el programa, el periodo y la
    * paginación los resuelve el servidor; `totalElementos` es el total real, no el tamaño de la página.
    */
@@ -225,8 +273,11 @@ export class CourseService {
       // E2E H-32: el período distingue dos grupos del mismo nombre (el servidor ya no repite el grupo).
       course.idPeriodoAcademico = asignacion.idPeriodoAcademico ?? null;
       course.nombrePeriodoAcademico = asignacion.nombrePeriodoAcademico ?? null;
+      if (asignacion.codigoAsignatura) {
+        course.code = asignacion.codigoAsignatura;
+      }
       if (primero) {
-        course.code = primero.codigoMateria;
+        course.code = course.code ?? primero.codigoMateria;
         course.enrolledStudentsCount = primero.totalEstudiantes;
         course.docenteId = primero.idDocente;
       }

@@ -23,6 +23,12 @@ describe('TeacherGruposListComponent', () => {
     colorCategory: 'emerald',
   };
 
+  /** PAG-SERVIDOR lote 1: la lista recibe la página y el total del servidor (aquí, todos los cursos en una página). */
+  const ponerCursos = (cursos: Course[], total = cursos.length): void => {
+    fixture.componentRef.setInput('courses', cursos);
+    fixture.componentRef.setInput('totalGrupos', total);
+  };
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TeacherGruposListComponent],
@@ -31,7 +37,7 @@ describe('TeacherGruposListComponent', () => {
   });
 
   it('no renderiza docenteName en la tarjeta del grupo', () => {
-    fixture.componentRef.setInput('courses', [course]);
+    ponerCursos([course]);
     fixture.componentRef.setInput('isLoading', false);
     fixture.detectChanges();
 
@@ -41,7 +47,7 @@ describe('TeacherGruposListComponent', () => {
 
   describe('E2E H-32: columna de período', () => {
     it('dos grupos del mismo nombre se distinguen por su período; sin período muestra un guion', () => {
-      fixture.componentRef.setInput('courses', [
+      ponerCursos([
         { ...course, id: 'crs-1', nombrePeriodoAcademico: '2026-2' },
         { ...course, id: 'crs-2', nombrePeriodoAcademico: '2026-1' },
         { ...course, id: 'crs-3', nombrePeriodoAcademico: null },
@@ -60,7 +66,7 @@ describe('TeacherGruposListComponent', () => {
       ((fixture.nativeElement as HTMLElement).querySelector('[data-testid="total-estudiantes"]')?.textContent ?? '').trim();
 
     it('muestra el total que entrega el servidor, no la suma de enrolledStudentsCount de la lista', () => {
-      fixture.componentRef.setInput('courses', [course, { ...course, id: 'crs-2', enrolledStudentsCount: 10 }]);
+      ponerCursos([course, { ...course, id: 'crs-2', enrolledStudentsCount: 10 }]);
       fixture.componentRef.setInput('totalEstudiantes', 77);
       fixture.componentRef.setInput('isLoading', false);
       fixture.detectChanges();
@@ -68,27 +74,30 @@ describe('TeacherGruposListComponent', () => {
     });
 
     it('un cero del servidor es un cero legitimo', () => {
-      fixture.componentRef.setInput('courses', [course]);
+      ponerCursos([course]);
       fixture.componentRef.setInput('totalEstudiantes', 0);
       fixture.componentRef.setInput('isLoading', false);
       fixture.detectChanges();
       expect(total()).toBe('0');
     });
 
-    it('H-76: mientras carga, "Grupos Habilitados" muestra «—» y no un 0 inventado', () => {
+    it('H-76: "Grupos Habilitados" muestra «—» mientras no llega el resumen y el total del servidor después', () => {
       const grupos = (): string =>
         ((fixture.nativeElement as HTMLElement).querySelector('[data-testid="total-grupos"]')?.textContent ?? '').trim();
-      fixture.componentRef.setInput('courses', []);
-      fixture.componentRef.setInput('isLoading', true);
+      ponerCursos([]);
+      fixture.componentRef.setInput('gruposHabilitados', null);
       fixture.detectChanges();
       expect(grupos()).toBe('—');
-      fixture.componentRef.setInput('isLoading', false);
+      fixture.componentRef.setInput('gruposHabilitados', 0);
       fixture.detectChanges();
       expect(grupos()).toBe('0');
+      fixture.componentRef.setInput('gruposHabilitados', 42);
+      fixture.detectChanges();
+      expect(grupos()).toBe('42');
     });
 
     it('mientras no llega o si falla muestra «—» y no una suma local', () => {
-      fixture.componentRef.setInput('courses', [course]);
+      ponerCursos([course]);
       fixture.componentRef.setInput('totalEstudiantes', null);
       fixture.componentRef.setInput('isLoading', false);
       fixture.detectChanges();
@@ -97,7 +106,7 @@ describe('TeacherGruposListComponent', () => {
   });
 
   it('DEC-065 (4): el docente no ve la acción "Nuevo grupo"', () => {
-    fixture.componentRef.setInput('courses', [course]);
+    ponerCursos([course]);
     fixture.componentRef.setInput('isLoading', false);
     fixture.detectChanges();
 
@@ -109,31 +118,27 @@ describe('TeacherGruposListComponent', () => {
 
   // LB-001B.5A: sin aula (HorarioDocente no la entrega) y sin QR de sesión (sin contrato).
   it('no presenta aula ni permite buscar por aula', () => {
-    fixture.componentRef.setInput('courses', [course]);
+    ponerCursos([course]);
     fixture.componentRef.setInput('isLoading', false);
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent || '';
     expect(text).not.toContain('A-204');
     expect(text).not.toContain('Aula');
-    expect(fixture.componentInstance.filteredCourses()).toHaveSize(1);
-    fixture.componentInstance.searchQuery.set('a-204');
-    expect(fixture.componentInstance.filteredCourses()).toEqual([]);
   });
 
   it('tolera cursos sin room (Course.room opcional) sin lanzar', () => {
     const { room, ...sinAula } = course;
-    fixture.componentRef.setInput('courses', [sinAula]);
+    ponerCursos([sinAula]);
     fixture.componentRef.setInput('isLoading', false);
-    fixture.componentInstance.searchQuery.set('mat');
 
     expect(() => fixture.detectChanges()).not.toThrow();
-    expect(fixture.componentInstance.filteredCourses()).toHaveSize(1);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('tr[data-testid="grupo-fila"]')).toHaveSize(1);
   });
 
   it('emite seleccionarGrupo al pulsar el nombre del grupo o «Ver Grupo» en su fila', () => {
     spyOn(fixture.componentInstance.seleccionarGrupo, 'emit');
-    fixture.componentRef.setInput('courses', [course]);
+    ponerCursos([course]);
     fixture.componentRef.setInput('isLoading', false);
     fixture.detectChanges();
 
@@ -150,7 +155,7 @@ describe('TeacherGruposListComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('tr[data-testid="grupo-fila"]');
 
     it('renderiza una tabla con una fila por grupo y sin tarjetas', () => {
-      fixture.componentRef.setInput('courses', [course, { ...course, id: 'crs-2', name: 'Bases de Datos' }]);
+      ponerCursos([course, { ...course, id: 'crs-2', name: 'Bases de Datos' }]);
       fixture.componentRef.setInput('isLoading', false);
       fixture.detectChanges();
 
@@ -163,24 +168,37 @@ describe('TeacherGruposListComponent', () => {
       expect(filas()[0].textContent).toContain('Lun, Mié 08:00 - 10:00 AM');
     });
 
-    it('pagina de 15 en 15 y vuelve a la página 1 al buscar', () => {
-      const muchos = Array.from({ length: 17 }, (_, i) => ({ ...course, id: `crs-${i}`, name: `Grupo ${i}` }));
-      fixture.componentRef.setInput('courses', muchos);
+    it('PAG-SERVIDOR: pinta la página del servidor, usa su total y avisa los cambios de página, tamaño y búsqueda', () => {
+      const pagina = Array.from({ length: 15 }, (_, i) => ({ ...course, id: `crs-${i}`, name: `Grupo ${i}` }));
+      const paginas: number[] = [];
+      const tamanos: number[] = [];
+      const busquedas: string[] = [];
+      fixture.componentInstance.paginaChange.subscribe((n) => paginas.push(n));
+      fixture.componentInstance.tamanoPaginaChange.subscribe((n) => tamanos.push(n));
+      fixture.componentInstance.searchQuery.subscribe((q: string) => busquedas.push(q));
+      ponerCursos(pagina, 17);
       fixture.componentRef.setInput('isLoading', false);
       fixture.detectChanges();
       expect(filas().length).toBe(15);
+      const tabla = fixture.debugElement.query((de) => de.name === 'app-tabla-datos');
+      expect(tabla.componentInstance.totalItems()).toBe(17);
 
-      fixture.componentInstance.pagina.set(2);
+      tabla.triggerEventHandler('paginaChange', 2);
+      tabla.triggerEventHandler('tamanoPaginaChange', 30);
+      const input = (fixture.nativeElement as HTMLElement).querySelector('input[type="text"]') as HTMLInputElement;
+      input.value = 'grupo 1';
+      input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
-      expect(filas().length).toBe(2);
 
-      fixture.componentInstance.searchQuery.set('grupo 1');
-      fixture.detectChanges();
-      expect(fixture.componentInstance.pagina()).toBe(1);
+      expect(paginas).toEqual([2]);
+      expect(tamanos).toEqual([30]);
+      expect(busquedas).toEqual(['grupo 1']);
+      // La lista no filtra en el navegador: sigue mostrando la página que entregó el servidor.
+      expect(filas().length).toBe(15);
     });
 
     it('mientras carga no pinta filas de grupos', () => {
-      fixture.componentRef.setInput('courses', [course]);
+      ponerCursos([course]);
       fixture.componentRef.setInput('isLoading', true);
       fixture.detectChanges();
       expect(filas().length).toBe(0);
@@ -188,14 +206,16 @@ describe('TeacherGruposListComponent', () => {
     });
   });
 
-  it('HU058: filtra por nivel formativo con el catálogo real y muestra el tipo en la tarjeta', () => {
+  it('HU058: el nivel formativo usa el catálogo real, se avisa al padre y el tipo se muestra en la fila', () => {
     const pregrado: Course = { ...course, id: 'crs-pre', name: 'Cálculo', idTipoPrograma: 'TP-PRE', nombreTipoPrograma: 'pregrado' };
     const postgrado: Course = { ...course, id: 'crs-pos', name: 'Analítica', idTipoPrograma: 'TP-POS', nombreTipoPrograma: 'postgrado' };
-    fixture.componentRef.setInput('courses', [pregrado, postgrado]);
+    ponerCursos([pregrado, postgrado]);
     fixture.componentRef.setInput('tiposPrograma', [
       { id: 'TP-PRE', codigo: 'PRE', nombre: 'pregrado' },
       { id: 'TP-POS', codigo: 'POS', nombre: 'postgrado' },
     ]);
+    const niveles: string[] = [];
+    fixture.componentInstance.nivelFormativo.subscribe((n: string) => niveles.push(n));
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -203,23 +223,21 @@ describe('TeacherGruposListComponent', () => {
     expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual(['Todos los niveles', 'pregrado', 'postgrado']);
     expect(host.textContent).toContain('postgrado');
 
-    fixture.componentInstance.nivelFormativo.set('TP-POS');
-    expect(fixture.componentInstance.filteredCourses().map((c) => c.id)).toEqual(['crs-pos']);
-    fixture.componentInstance.nivelFormativo.set('');
-    expect(fixture.componentInstance.filteredCourses()).toHaveSize(2);
+    select.value = select.options[2].value;
+    select.dispatchEvent(new Event('change'));
+    expect(niveles).toEqual(['TP-POS']);
   });
 
   it('HU058: sin catálogo de tipos de programa no muestra el filtro', () => {
-    fixture.componentRef.setInput('courses', [course]);
+    ponerCursos([course]);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('select[aria-label="Nivel formativo"]')).toBeNull();
   });
 
   it('F-DOC-S01: una busqueda sin resultados muestra el mensaje de estado vacio, no una lista en blanco', () => {
-    fixture.componentRef.setInput('courses', [course]);
+    ponerCursos([]);
+    fixture.componentRef.setInput('searchQuery', 'zzqinexistente');
     fixture.componentRef.setInput('isLoading', false);
-    fixture.detectChanges();
-    fixture.componentInstance.searchQuery.set('zzqinexistente');
     fixture.detectChanges();
 
     const vacio = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="grupos-vacio"]');
@@ -228,7 +246,7 @@ describe('TeacherGruposListComponent', () => {
   });
 
   it('F-DOC-S01: sin grupos asignados indica que aun no hay grupos', () => {
-    fixture.componentRef.setInput('courses', []);
+    ponerCursos([]);
     fixture.componentRef.setInput('isLoading', false);
     fixture.detectChanges();
 
@@ -237,10 +255,11 @@ describe('TeacherGruposListComponent', () => {
   describe('decisiones por inasistencia pendientes', () => {
     const otro: Course = { ...course, id: 'crs-2', name: 'Bases de Datos', section: 'Grupo 02' };
     const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
-    const montar = (decisiones: Map<string, number>) => {
-      fixture.componentRef.setInput('courses', [course, otro]);
+    const montar = (decisiones: Map<string, number>, grupos: { idGrupo: string; etiqueta: string; total: number }[] = []) => {
+      ponerCursos([course, otro]);
       fixture.componentRef.setInput('isLoading', false);
       fixture.componentRef.setInput('decisionesPorGrupo', decisiones);
+      fixture.componentRef.setInput('gruposConDecisiones', grupos);
       fixture.detectChanges();
     };
 
@@ -250,29 +269,34 @@ describe('TeacherGruposListComponent', () => {
       expect(el().querySelector('[data-testid^="decisiones-grupo-"]')).toBeNull();
     });
 
-    it('el aviso nombra cada grupo con su total, en el orden de la lista, y la fila del grupo lleva la marca', () => {
-      montar(new Map([['crs-2', 1], ['crs-1', 3], ['ajeno', 5]]));
+    it('el aviso nombra cada grupo con su total (aunque no esté en la página) y la fila del grupo lleva la marca', () => {
+      montar(new Map([['crs-2', 1], ['crs-1', 3], ['otra-pagina', 5]]), [
+        { idGrupo: 'crs-1', etiqueta: 'Matemática Avanzada III · Sección A', total: 3 },
+        { idGrupo: 'otra-pagina', etiqueta: 'Física · Grupo 09', total: 5 },
+      ]);
       const filasAviso = Array.from(el().querySelectorAll('tr[data-testid="aviso-decisiones-fila"]')).map((f) =>
         Array.from(f.querySelectorAll('td')).slice(0, 2).map((td) => td.textContent?.replace(/\s+/g, ' ').trim())
       );
-      expect(filasAviso).toEqual([['Matemática Avanzada III · Sección A', '3'], ['Bases de Datos · Grupo 02', '1']]);
-      expect(el().querySelectorAll('[data-testid^="ir-decisiones-"]').length).toBe(2);
+      expect(filasAviso).toEqual([['Matemática Avanzada III · Sección A', '3'], ['Física · Grupo 09', '5']]);
       expect(el().querySelector('[data-testid="ir-decisiones-crs-1"]')?.getAttribute('aria-label')).toBe('Decidir en Matemática Avanzada III · Sección A');
       expect(el().querySelector('[data-testid="decisiones-grupo-crs-1"]')?.textContent?.trim()).toBe('3 decisiones pendientes');
       expect(el().querySelector('[data-testid="decisiones-grupo-crs-2"]')?.textContent?.trim()).toBe('1 decisión pendiente');
     });
 
-    it('el aviso y la marca de la tarjeta emiten verDecisiones sin abrir la toma de asistencia', () => {
-      montar(new Map([['crs-1', 2]]));
+    it('el aviso emite el id del grupo y la marca de la fila emite el curso, sin abrir la toma de asistencia', () => {
+      montar(new Map([['crs-1', 2]]), [{ idGrupo: 'crs-1', etiqueta: 'Matemática Avanzada III · Sección A', total: 2 }]);
+      const ids: string[] = [];
       const vistos: Course[] = [];
       const seleccionados: Course[] = [];
+      fixture.componentInstance.verDecisionesDeGrupo.subscribe((id) => ids.push(id));
       fixture.componentInstance.verDecisiones.subscribe((c) => vistos.push(c));
       fixture.componentInstance.seleccionarGrupo.subscribe((c) => seleccionados.push(c));
 
       (el().querySelector('[data-testid="ir-decisiones-crs-1"]') as HTMLButtonElement).click();
       (el().querySelector('[data-testid="decisiones-grupo-crs-1"]') as HTMLButtonElement).click();
 
-      expect(vistos.map((c) => c.id)).toEqual(['crs-1', 'crs-1']);
+      expect(ids).toEqual(['crs-1']);
+      expect(vistos.map((c) => c.id)).toEqual(['crs-1']);
       expect(seleccionados).toEqual([]);
     });
   });

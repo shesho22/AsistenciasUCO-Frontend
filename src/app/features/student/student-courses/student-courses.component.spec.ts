@@ -1,5 +1,5 @@
 import { CursoMatriculaQr } from '../../../core/models/matricula-qr.model';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { HttpErrorResponse, HttpRequest, withXhr } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
@@ -52,6 +52,12 @@ function evento(file: File | null): { event: Event; input: HTMLInputElement } {
   return { event: { target: input } as unknown as Event, input };
 }
 
+/** PAG-SERVIDOR lote 1: cuerpo de GET /estudiante/materias/paginadas (una sola página). */
+const paginaApi = <T>(elementos: T[]) => ({
+  exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 12, totalElementos: elementos.length, totalPaginas: 1,
+});
+const esPaginaMaterias = (r: { url: string }) => r.url.endsWith('/estudiante/materias/paginadas');
+
 describe('StudentCoursesComponent — soporte y radicación (LB-004D FE-01..FE-05)', () => {
   let component: StudentCoursesComponent;
   let claims: jasmine.SpyObj<AttendanceClaimService>;
@@ -81,7 +87,7 @@ describe('StudentCoursesComponent — soporte y radicación (LB-004D FE-01..FE-0
         provideHttpClientTesting(),
         { provide: AttendanceClaimService, useValue: claims },
         { provide: ToastService, useValue: toast },
-        { provide: StudentManagementService, useValue: { getMaterias: () => of({ exitoso: true, datos: [] }), getResumenMaterias: () => of({ exitoso: true, datos: null }) } },
+        { provide: StudentManagementService, useValue: { getMaterias: () => of({ exitoso: true, datos: [] }), getMateriasPagina: () => of(paginaApi([])), getResumenMaterias: () => of({ exitoso: true, datos: null }) } },
         { provide: AuthService, useValue: { currentUser: () => ({ id: 'u-1', name: 'Ana', email: 'ana@uco.edu.co' }) } },
         { provide: CourseService, useValue: {} },
         { provide: SessionService, useValue: {} },
@@ -459,7 +465,7 @@ describe('StudentCoursesComponent', () => {
   ];
 
   beforeEach(async () => {
-    studentServiceSpy = jasmine.createSpyObj('StudentManagementService', ['getMaterias', 'getResumenMaterias', 'invalidarCacheMaterias']);
+    studentServiceSpy = jasmine.createSpyObj('StudentManagementService', ['getMaterias', 'getMateriasPagina', 'getResumenMaterias', 'invalidarCacheMaterias']);
     claimServiceSpy = jasmine.createSpyObj('AttendanceClaimService', ['getSesionesPorMateria', 'invalidarSesionesMateria', 'crearReclamo', 'eliminarReclamo', 'subirSoporte', 'getConfiguracionReclamos']);
     claimServiceSpy.getConfiguracionReclamos.and.returnValue(of({
       exitoso: true,
@@ -477,6 +483,7 @@ describe('StudentCoursesComponent', () => {
     toastSpy = jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'warning']);
     matriculaQrSpy = jasmine.createSpyObj('MatriculaQrService', ['matricularAutenticado', 'validarComoEstudiante']);
     studentServiceSpy.getMaterias.and.returnValue(of({ exitoso: true, datos: mockMaterias }));
+    studentServiceSpy.getMateriasPagina.and.returnValue(of(paginaApi(mockMaterias)));
     studentServiceSpy.getResumenMaterias.and.returnValue(of({ exitoso: true, datos: RESUMEN }));
     claimServiceSpy.getSesionesPorMateria.and.returnValue(of({ exitoso: true, datos: mockSesiones, total: mockSesiones.length }));
 
@@ -503,6 +510,20 @@ describe('StudentCoursesComponent', () => {
     expect(component).toBeTruthy();
     expect(component.materias()).toHaveSize(1);
   });
+
+  it('PAG-SERVIDOR lote 1: la búsqueda espera 300 ms y pide la primera página al servidor con el texto recortado', fakeAsync(() => {
+    studentServiceSpy.getMateriasPagina.calls.reset();
+    component.buscarMaterias('  arq ');
+    tick(299);
+    expect(studentServiceSpy.getMateriasPagina).not.toHaveBeenCalled();
+    tick(1);
+    expect(studentServiceSpy.getMateriasPagina).toHaveBeenCalledOnceWith(jasmine.objectContaining({ busqueda: 'arq', pagina: 1 }));
+
+    studentServiceSpy.getMateriasPagina.calls.reset();
+    component.buscarMaterias('   ');
+    tick(300);
+    expect(studentServiceSpy.getMateriasPagina).toHaveBeenCalledOnceWith(jasmine.objectContaining({ busqueda: null }));
+  }));
 
   describe('resumen del tablero calculado por el backend (CIERRE-W2B)', () => {
     it('lo carga junto con las materias y lo expone tal cual, sin sumar ni contar en el cliente', () => {
@@ -875,7 +896,7 @@ describe('StudentCoursesComponent — contrato real y estados de carga (HTTP)', 
     } else {
       reqResumen.flush({ exitoso: true, datos: resumen });
     }
-    http.expectOne(MATERIAS_URL).flush({ exitoso: true, datos: materias, total: materias.length });
+    http.expectOne(esPaginaMaterias).flush(paginaApi(materias));
     http.expectOne(`${environment.apiUrl}/estudiante/horarios`).flush({ exitoso: true, datos: [], total: 0 });
     http.match((r) => r.url.includes('/configuracion/reclamos')).forEach((req) =>
       req.flush({
@@ -1072,7 +1093,7 @@ describe('StudentCoursesComponent — contrato real y estados de carga (HTTP)', 
     fixture.detectChanges();
     http.expectOne(`${MATERIAS_URL}/resumen`).flush(null, { status: 500, statusText: 'err' });
     http.expectOne(`${environment.apiUrl}/estudiante/horarios`).flush({ exitoso: true, datos: [], total: 0 });
-    http.expectOne(MATERIAS_URL).flush(null, { status: 500, statusText: 'err' });
+    http.expectOne(esPaginaMaterias).flush(null, { status: 500, statusText: 'err' });
     http.match((r) => r.url.includes('/configuracion/reclamos')).forEach((req) =>
       req.flush({
         exitoso: true,
@@ -1210,8 +1231,10 @@ describe('StudentCoursesComponent — enlace desde Mis Alertas (CERT-CULM001)', 
     component = fixture.componentInstance;
     fixture.detectChanges();
     http.expectOne(`${MATERIAS_URL}/resumen`).flush({ exitoso: true, datos: { totalMaterias: materias.length, materiasEnRiesgo: 0, totalHorasFalta: 0, totalCreditos: 0 } });
-    http.expectOne(MATERIAS_URL).flush({ exitoso: true, datos: materias, total: materias.length });
-    http.expectOne(`${environment.apiUrl}/estudiante/horarios`).flush({ exitoso: true, datos: [], total: 0 });
+    http.expectOne(esPaginaMaterias).flush(paginaApi(materias));
+    // El enlace a una materia la busca en la lista completa (puede no estar en la página visible).
+    http.match(MATERIAS_URL).forEach((req) => req.flush({ exitoso: true, datos: materias, total: materias.length }));
+    http.match(`${environment.apiUrl}/estudiante/horarios`).forEach((req) => req.flush({ exitoso: true, datos: [], total: 0 }));
     http.match((r) => r.url.includes('/configuracion/reclamos')).forEach((req) => req.flush({ exitoso: true, datos: null }));
     fixture.detectChanges();
   }
@@ -1375,7 +1398,7 @@ describe('StudentCoursesComponent — enlace desde Mis Alertas (CERT-CULM001)', 
 
     component.cargarMaterias();
     http.expectOne(`${MATERIAS_URL}/resumen`).flush({ exitoso: true, datos: { totalMaterias: 1, materiasEnRiesgo: 0, totalHorasFalta: 0, totalCreditos: 0 } });
-    http.expectOne(MATERIAS_URL).flush({ exitoso: true, datos: [materiaApi()], total: 1 });
+    http.expectOne(esPaginaMaterias).flush(paginaApi([materiaApi()]));
     http.match(`${environment.apiUrl}/estudiante/horarios`).forEach((req) => req.flush({ exitoso: true, datos: [], total: 0 }));
 
     expect(component.selectedMateria()).toBeNull();

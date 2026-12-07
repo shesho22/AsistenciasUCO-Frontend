@@ -1019,5 +1019,27 @@ describe('mockBackendInterceptor', () => {
     httpClient.get(`${environment.apiUrl}/admin/tipos-programa`).subscribe({ error: (value) => (error = value) });
     expect(error?.status).toBe(501);
   });
-});
+  it('PAG-SERVIDOR lote 1: simula «Mis materias» paginado con búsqueda sin tildes', fakeAsync(() => {
+    auth.setMockMode(true);
+    const primera = mockStore.materiasEstudiante[0];
+    let todas: SobrePagina<{ nombreAsignatura: string }> | undefined;
+    httpClient.get<SobrePagina<{ nombreAsignatura: string }>>(`${environment.apiUrl}/estudiante/materias/paginadas`, { params: { pagina: 1, tamano: 1 } })
+      .subscribe((r) => (todas = r));
+    tick(300);
+    expect(todas?.elementos).toHaveSize(1);
+    expect(todas?.totalElementos).toBe(mockStore.materiasEstudiante.length);
 
+    let filtradas: SobrePagina<{ nombreAsignatura: string }> | undefined;
+    const busqueda = primera.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    httpClient.get<SobrePagina<{ nombreAsignatura: string }>>(`${environment.apiUrl}/estudiante/materias/paginadas`, { params: { busqueda, pagina: 1, tamano: 50 } })
+      .subscribe((r) => (filtradas = r));
+    tick(300);
+    expect(filtradas?.elementos.map((m) => m.nombreAsignatura)).toContain(primera.nombre);
+
+    let ninguna: SobrePagina<unknown> | undefined;
+    httpClient.get<SobrePagina<unknown>>(`${environment.apiUrl}/estudiante/materias/paginadas`, { params: { busqueda: 'zzz-no-existe' } })
+      .subscribe((r) => (ninguna = r));
+    tick(300);
+    expect(ninguna?.totalElementos).toBe(0);
+  }));
+});

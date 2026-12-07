@@ -32,6 +32,8 @@ import { KpisDecano } from '../../../core/models/dean-indicators.model';
 import { KpisCoordinador } from '../../../core/models/coordinator-indicators.model';
 import { EstadoIndicadores } from '../../../core/utils/cifra-indicador';
 import { Course } from '../../../core/models/course.model';
+import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
+import { TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabla-datos.component';
 import { UserRole, sinEntidadAsignada } from '../../../core/models/user.model';
 import { SinEntidadAsignadaComponent } from '../../../shared/components/sin-entidad-asignada/sin-entidad-asignada.component';
 import {
@@ -123,12 +125,17 @@ import { SessionTimeZoneService } from '../../../core/services/session-timezone.
         @case ('DOCENTE') {
           @defer (on immediate) {
             <app-overview-teacher
-              [courses]="courses"
+              [courses]="cursosDocente.filas()"
+              [totalCourses]="cursosDocente.total()"
+              [pagina]="cursosDocente.pagina()"
+              [tamanoPagina]="cursosDocente.tamano()"
+              (paginaChange)="cursosDocente.irAPagina($event)"
+              (tamanoPaginaChange)="cursosDocente.cambiarTamano($event)"
               [totalStudentsCount]="totalStudentsCount()"
               [pendingClaimsCount]="pendingClaimsCount()"
               [proximaClase]="proximaClase()"
               [proximaClaseCargando]="proximaClaseCargando()"
-              [isLoading]="isLoading()"
+              [isLoading]="cursosDocente.cargando()"
             />
           } @placeholder {
             <div class="min-h-56 rounded-2xl bg-white animate-pulse" aria-hidden="true"></div>
@@ -198,7 +205,11 @@ export class OverviewComponent implements OnInit {
   sesionesExtraordinarias = signal<SesionCalendario[]>([]);
 
   // Datos Docente
-  courses: Course[] = [];
+  /** PAG-SERVIDOR lote 1: "Mis asignaturas habilitadas" es una página del servidor (GET /docente/grupos) con su total real. */
+  readonly cursosDocente = new ListadoPaginado<Course>(
+    (pagina, tamano) => this.courseService.getTeacherCoursesPage({ pagina, tamano }),
+    () => undefined
+  );
   /** Total de reclamos pendientes del servidor; `null` mientras no responde o si falló (H-76: la vista no muestra una cifra provisional). */
   pendingClaimsCount = signal<number | null>(null);
   /** CIERRE-W3I: estudiantes activos de sus grupos habilitados, calculados en la base; `null` mientras no llega o si falla. */
@@ -354,16 +365,9 @@ export class OverviewComponent implements OnInit {
           },
           error: () => this.proximaClaseCargando.set(false),
         });
-        this.courseService.getTeacherCourses(this.user()?.id || '').subscribe({
-          next: (res) => {
-            if (res.exitoso && res.datos) {
-              this.courses = res.datos;
-              this.recalcularProximaClase();
-            }
-            this.isLoading.set(false);
-          },
-          error: () => this.isLoading.set(false),
-        });
+        this.cursosDocente.tamano.set(TAMANO_PAGINA_TABLA);
+        this.cursosDocente.cargar();
+        this.isLoading.set(false);
         // CIERRE-W3I: el total de estudiantes de sus grupos lo calcula la base; el cliente no suma `enrolledStudentsCount`.
         this.teacherResumen.consultar().subscribe({
           next: (res) => this.totalStudentsCount.set(res.datos?.estudiantesActivos ?? null),
@@ -487,21 +491,6 @@ export class OverviewComponent implements OnInit {
             horaFin: h.horaFin,
             subtitulo: h.seccion || 'Grupo Docente',
           });
-        }
-      } else if (this.courses && this.courses.length > 0) {
-        for (const c of this.courses) {
-          const parsed = parseScheduleString(c.schedule);
-          for (const p of parsed) {
-            items.push({
-              idGrupo: c.id,
-              codigoMateria: c.code ?? '',
-              nombreMateria: c.name,
-              dia: p.dia,
-              horaInicio: p.horaInicio,
-              horaFin: p.horaFin,
-              subtitulo: c.section || 'Sección',
-            });
-          }
         }
       }
     } else if (role === 'ESTUDIANTE') {

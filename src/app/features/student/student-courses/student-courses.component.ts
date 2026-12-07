@@ -1,5 +1,7 @@
 import { Component, DestroyRef, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
-import { Subscription, finalize } from 'rxjs';
+import { Subject, Subscription, debounceTime, finalize, take } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
 
 import { ActivatedRoute, Router } from '@angular/router';
 import { esMatriculaOperable, soloMatriculasActivas } from '../../../core/utils/matricula-activa.util';
@@ -50,6 +52,8 @@ import { TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabl
 
 /** DEC-078: codigo canonico del backend cuando el estudiante debe elegir su programa en un grupo compartido. */
 const CODIGO_ELEGIR_PROGRAMA = 'MQR_008';
+/** Tamaño inicial de la página de "Mis materias" (opciones 6, 12 y 24 de la lista). */
+const TAMANO_PAGINA_MATERIAS = 12;
 
 type VistaEstudiante = 'LISTA' | 'DETALLE' | 'RECLAMO';
 
@@ -69,6 +73,13 @@ type VistaEstudiante = 'LISTA' | 'DETALLE' | 'RECLAMO';
       @if (vistaActual() === 'LISTA') {
         <app-student-courses-list
           [materias]="materias()"
+          [totalMaterias]="listadoMaterias.total()"
+          [pagina]="listadoMaterias.pagina()"
+          [tamano]="listadoMaterias.tamano()"
+          [busqueda]="busquedaMaterias()"
+          (busquedaChange)="buscarMaterias($event)"
+          (paginaChange)="listadoMaterias.irAPagina($event)"
+          (tamanoChange)="listadoMaterias.cambiarTamano($event)"
           [isLoading]="isLoading()"
           [error]="materiasError()"
           [resumen]="resumen()"
@@ -176,9 +187,20 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
   private realtimeSub: Subscription | null = null;
 
   vistaActual = signal<VistaEstudiante>('LISTA');
-  materias = signal<MateriaEstudianteItem[]>([]);
-  isLoading = signal<boolean>(true);
-  materiasError = signal<LoadErrorState | null>(null);
+  /**
+   * PAG-SERVIDOR lote 1: "Mis materias" es una página del servidor (GET /estudiante/materias/paginadas); la búsqueda sin tildes se
+   * aplica en la base y `total` es el total real. El error se muestra en la propia lista (con reintento), no como aviso.
+   */
+  readonly listadoMaterias = new ListadoPaginado<MateriaEstudianteItem>(
+    (pagina, tamano) => this.studentService.getMateriasPagina({ busqueda: this.busquedaMaterias().trim() || null, pagina, tamano }),
+    () => undefined
+  );
+  readonly busquedaMaterias = signal('');
+  private readonly busquedaMaterias$ = new Subject<void>();
+  /** Página vigente de materias, su fallo y su carga (atajos de `listadoMaterias`). */
+  readonly materias = this.listadoMaterias.filas.asReadonly();
+  readonly materiasError = this.listadoMaterias.error.asReadonly();
+  readonly isLoading = this.listadoMaterias.cargando.asReadonly();
   /** Indicadores del tablero que calcula el backend; `null` = aun no llegan o no se pudieron consultar (no se muestra un cero). */
   resumen = signal<ResumenMateriasEstudiante | null>(null);
 
@@ -252,6 +274,10 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.busquedaMaterias$
+      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.listadoMaterias.buscar());
+    this.listadoMaterias.tamano.set(TAMANO_PAGINA_MATERIAS);
     this.cargarMaterias();
     this.cargarCategoriasJustificacion();
     this.cargarConfiguracionReclamos();
@@ -292,6 +318,7 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
       if (paramSesion && isUuid(paramSesion) && paramToma && isUuid(paramToma)) {
         this.enlaceReclamo = { sesion: paramSesion, toma: paramToma };
       }
+      this.abrirMateriaDelEnlace();
     }
   }
 
@@ -303,10 +330,20 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
     const enlace = this.enlaceMateria;
     this.enlaceMateria = null;
     if (!enlace) return;
-    const candidatas = soloMatriculasActivas(this.materias()).filter((materia) => materia.id === enlace.materia);
-    const materia = candidatas.find((candidata) => candidata.idGrupo === enlace.grupo) ?? candidatas[0];
-    if (materia) this.verDetalleCompleto(materia);
+    // La materia del enlace puede no estar en la página visible: se busca en la lista completa del estudiante (en caché).
+    this.studentService
+      .getMaterias()
+      .pipe(take(1))
+      .subscribe({
+        next: (res) => {
+          const candidatas = soloMatriculasActivas(res.datos ?? []).filter((materia) => materia.id === enlace.materia);
+          const materia = candidatas.find((candidata) => candidata.idGrupo === enlace.grupo) ?? candidatas[0];
+          if (materia) this.verDetalleCompleto(materia);
+        },
+        error: () => undefined,
+      });
   }
+
 
   cargarConfiguracionReclamos(): void {
     this.claimService.getConfiguracionReclamos().subscribe({
@@ -347,21 +384,14 @@ export class StudentCoursesComponent implements OnInit, OnDestroy {
 
   cargarMaterias(): void {
     this.cargarResumen();
-    this.isLoading.set(true);
-    this.materiasError.set(null);
-    this.studentService.getMaterias().subscribe({
-      next: (res) => {
-        this.materias.set(res.datos || []);
-        this.isLoading.set(false);
-        this.abrirMateriaDelEnlace();
-      },
-      error: (err) => {
-        this.materias.set([]);
-        this.materiasError.set(classifyLoadError(err));
-        this.isLoading.set(false);
-      },
-    });
+    this.listadoMaterias.cargar();
   }
+
+  buscarMaterias(texto: string): void {
+    this.busquedaMaterias.set(texto);
+    this.busquedaMaterias$.next();
+  }
+
 
   verDetalleCompleto(materia: MateriaEstudianteItem): void {
     // H-18: una matrícula cancelada o retirada es de solo lectura: no abre el detalle operativo.

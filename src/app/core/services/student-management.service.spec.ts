@@ -177,4 +177,44 @@ describe('StudentManagementService', () => {
       expect(status).toBe(500);
     });
   });
+  describe('getMateriasPagina (PAG-SERVIDOR lote 1)', () => {
+    const URL = `${environment.apiUrl}/estudiante/materias/paginadas`;
+    const idGrupo = 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d';
+    const pagina = {
+      exitoso: true, numeroPagina: 2, tamanoPagina: 12, totalElementos: 13, totalPaginas: 2,
+      elementos: [{ idAsignatura: 'e2f3a4b5-0000-0000-0000-000000000001', nombreAsignatura: 'Arquitectura', idGrupo, nombreGrupo: 'G1', codigoAsignatura: 'ARQ-1', nombreDocente: 'Ana Gómez' }],
+    };
+
+    it('envía búsqueda y página, cruza el horario y conserva el total', () => {
+      let res: { elementos: MateriaEstudianteItem[]; totalElementos: number } | null = null;
+      service.getMateriasPagina({ busqueda: 'arq', pagina: 2, tamano: 12 }).subscribe((r) => (res = r));
+      const req = http.expectOne((r) => r.url === URL);
+      expect(req.request.params.get('busqueda')).toBe('arq');
+      expect(req.request.params.get('pagina')).toBe('2');
+      expect(req.request.params.get('tamano')).toBe('12');
+      req.flush(pagina);
+      http.expectOne(`${environment.apiUrl}/estudiante/horarios`).flush({
+        exitoso: true,
+        datos: [{
+          id: 'f0000000-0000-0000-0000-000000000001', idEstudiante: 'f0000000-0000-0000-0000-000000000009', idGrupo,
+          codigoMateria: 'ARQ-1', nombreMateria: 'Arquitectura', grupo: 'G1', dia: 'Lunes', horaInicio: '08:00:00', horaFin: '10:00:00', docente: 'Ana Gómez',
+        }],
+      });
+      expect(res!.totalElementos).toBe(13);
+      expect(res!.elementos[0].codigo).toBe('ARQ-1');
+      expect(res!.elementos[0].horario).toContain('08:00-10:00');
+    });
+
+    it('sin búsqueda no envía el parámetro y si fallan los horarios entrega la página sin ellos', () => {
+      let res: { elementos: MateriaEstudianteItem[] } | null = null;
+      service.getMateriasPagina({ busqueda: null, pagina: 1, tamano: 12 }).subscribe((r) => (res = r));
+      const req = http.expectOne((r) => r.url === URL);
+      expect(req.request.params.has('busqueda')).toBeFalse();
+      req.flush(pagina);
+      http.expectOne(`${environment.apiUrl}/estudiante/horarios`).flush({}, { status: 500, statusText: 'err' });
+      expect(res!.elementos).toHaveSize(1);
+      expect(res!.elementos[0].horario).toBeNull();
+      expect(res!.elementos[0].docente).toBe('Ana Gómez');
+    });
+  });
 });

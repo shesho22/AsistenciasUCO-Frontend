@@ -92,8 +92,8 @@ describe('StudentCoursesListComponent — indicadores por horas (CULM-001 B.2)',
   });
 });
 
-describe('StudentCoursesListComponent: paginacion y vacio (F-EST-013, F-EST-015)', () => {
-  it('pagina las materias de a 12 y el estado vacio es compacto, de ancho completo y sin columnas', () => {
+describe('StudentCoursesListComponent: paginacion y vacio (F-EST-013, F-EST-015, PAG-SERVIDOR lote 1)', () => {
+  it('pinta la página del servidor con su total y el estado vacío es compacto, de ancho completo y sin columnas', () => {
     const fixture = TestBed.createComponent(StudentCoursesListComponent);
     fixture.componentRef.setInput('isLoading', false);
     fixture.componentRef.setInput('materias', []);
@@ -102,68 +102,63 @@ describe('StudentCoursesListComponent: paginacion y vacio (F-EST-013, F-EST-015)
     expect(vacio.className).toContain('py-6');
     expect(vacio.className).not.toContain('col-span');
 
-    fixture.componentRef.setInput(
-      'materias',
-      Array.from({ length: 15 }, (_, i) => crearMateria({ claveGrupo: `g-${i}`, nombre: `Materia ${i}` }))
-    );
+    const paginas: number[] = [];
+    const tamanos: number[] = [];
+    fixture.componentInstance.paginaChange.subscribe((n) => paginas.push(n));
+    fixture.componentInstance.tamanoChange.subscribe((n) => tamanos.push(n));
+    fixture.componentRef.setInput('materias', Array.from({ length: 12 }, (_, i) => crearMateria({ claveGrupo: `g-${i}`, nombre: `Materia ${i}` })));
+    fixture.componentRef.setInput('totalMaterias', 15);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('[data-testid="materia-fila"]')).toHaveSize(12);
-    expect(fixture.nativeElement.querySelector('app-pagination')).not.toBeNull();
+    const paginacion = fixture.debugElement.query((de) => de.name === 'app-pagination');
+    expect(paginacion).not.toBeNull();
+    paginacion.triggerEventHandler('pageChange', 2);
+    paginacion.triggerEventHandler('pageSizeChange', 24);
+    expect(paginas).toEqual([2]);
+    expect(tamanos).toEqual([24]);
   });
 });
 
-describe('StudentCoursesListComponent: busqueda de materias (HU007, CERT-CULM001)', () => {
-  function render() {
+describe('StudentCoursesListComponent: busqueda de materias (HU007, CERT-CULM001, PAG-SERVIDOR lote 1)', () => {
+  function render(busqueda = '', materias = [crearMateria({ claveGrupo: 'g-1', nombre: 'Cálculo Diferencial', codigo: 'MAT-101' })]) {
     const fixture = TestBed.createComponent(StudentCoursesListComponent);
     fixture.componentRef.setInput('isLoading', false);
-    fixture.componentRef.setInput('materias', [
-      crearMateria({ claveGrupo: 'g-1', nombre: 'Cálculo Diferencial', codigo: 'MAT-101', grupo: 'G01', docente: 'Ana Pérez' }),
-      crearMateria({ claveGrupo: 'g-2', nombre: 'Arquitectura de Software', codigo: 'ARQ-402', grupo: 'G02', docente: 'María Rostagno' }),
-      crearMateria({ claveGrupo: 'g-3', nombre: 'Bases de Datos', codigo: 'BD-201', grupo: 'G03', docente: null }),
-    ]);
+    fixture.componentRef.setInput('materias', materias);
+    fixture.componentRef.setInput('totalMaterias', materias.length);
+    fixture.componentRef.setInput('busqueda', busqueda);
     fixture.detectChanges();
     return fixture;
   }
-  const buscar = (fixture: ReturnType<typeof render>, texto: string) => {
-    const input = fixture.nativeElement.querySelector('[data-testid="buscar-materia"]') as HTMLInputElement;
-    input.value = texto;
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-  };
-  const tarjetas = (fixture: ReturnType<typeof render>) => fixture.nativeElement.querySelectorAll('[data-testid="materia-fila"]').length;
 
-  it('muestra el campo de busqueda con su etiqueta accesible', () => {
+  it('muestra el campo de busqueda con su etiqueta accesible y un tope de 100 caracteres', () => {
     const fixture = render();
     const input = fixture.nativeElement.querySelector('[data-testid="buscar-materia"]') as HTMLInputElement;
     expect(input).not.toBeNull();
     expect(input.getAttribute('aria-label')).toContain('Buscar materia');
-    expect(tarjetas(fixture)).toBe(3);
+    expect(input.getAttribute('maxlength')).toBe('100');
   });
 
-  it('filtra por nombre sin distinguir tildes ni mayusculas, por codigo, grupo y docente', () => {
+  it('el texto se avisa al padre (el servidor busca sin tildes) y la lista no filtra en el navegador', () => {
     const fixture = render();
-    buscar(fixture, 'calculo');
-    expect(tarjetas(fixture)).toBe(1);
-    buscar(fixture, 'arq-402');
-    expect(tarjetas(fixture)).toBe(1);
-    buscar(fixture, 'g03');
-    expect(tarjetas(fixture)).toBe(1);
-    buscar(fixture, 'rostagno');
-    expect(tarjetas(fixture)).toBe(1);
-    expect(fixture.nativeElement.querySelector('[data-testid="resultado-busqueda"]').textContent).toContain('1 de 3');
+    const textos: string[] = [];
+    fixture.componentInstance.busquedaChange.subscribe((q) => textos.push(q));
+    const input = fixture.nativeElement.querySelector('[data-testid="buscar-materia"]') as HTMLInputElement;
+    input.value = 'quimica';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(textos).toEqual(['quimica']);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="materia-fila"]')).toHaveSize(1);
   });
 
-  it('sin coincidencias muestra un aviso y al borrar vuelve a la lista completa en la pagina 1', () => {
-    const fixture = render();
-    fixture.componentInstance.pagina.set(2);
-    buscar(fixture, 'quimica');
-    expect(tarjetas(fixture)).toBe(0);
-    expect(fixture.nativeElement.querySelector('[data-testid="sin-coincidencias"]').textContent).toContain('quimica');
-    expect(fixture.nativeElement.querySelector('[data-testid="materias-vacio"]')).toBeNull();
-    expect(fixture.componentInstance.pagina()).toBe(1);
-    buscar(fixture, '');
-    expect(tarjetas(fixture)).toBe(3);
-    expect(fixture.nativeElement.querySelector('[data-testid="sin-coincidencias"]')).toBeNull();
+  it('con búsqueda muestra el total del servidor y, sin coincidencias, un aviso en lugar de "sin asignaturas"', () => {
+    const conResultado = render('calculo');
+    expect(conResultado.nativeElement.querySelector('[data-testid="resultado-busqueda"]').textContent).toContain('1 materia encontrada');
+
+    const sinResultado = render('quimica', []);
+    expect(sinResultado.nativeElement.querySelector('[data-testid="sin-coincidencias"]').textContent).toContain('quimica');
+    expect(sinResultado.nativeElement.querySelector('[data-testid="materias-vacio"]')).toBeNull();
+    // El campo sigue visible para poder corregir la búsqueda.
+    expect(sinResultado.nativeElement.querySelector('[data-testid="buscar-materia"]')).not.toBeNull();
   });
 });
 

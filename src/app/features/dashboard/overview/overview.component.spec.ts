@@ -183,8 +183,10 @@ describe('OverviewComponent', () => {
       currentUser: jasmine.createSpy('currentUser').and.callFake(() => currentUserSignal()),
     };
 
-    courseServiceSpy = jasmine.createSpyObj('CourseService', ['getTeacherCourses']);
-    courseServiceSpy.getTeacherCourses.and.returnValue(of({ exitoso: true, datos: mockCourses }));
+    courseServiceSpy = jasmine.createSpyObj('CourseService', ['getTeacherCoursesPage']);
+    courseServiceSpy.getTeacherCoursesPage.and.returnValue(
+      of({ exitoso: true, elementos: mockCourses, numeroPagina: 1, tamanoPagina: 15, totalElementos: mockCourses.length, totalPaginas: 1 })
+    );
 
     adminServiceSpy = jasmine.createSpyObj('AdminManagementService', ['getDecanos']);
     adminServiceSpy.getDecanos.and.returnValue(of({ exitoso: true, datos: mockDecanos }));
@@ -290,7 +292,8 @@ describe('OverviewComponent', () => {
     await createComponentWithRole('DOCENTE');
     expect(component).toBeTruthy();
     expect(claimServiceSpy.getHorarioDocente).toHaveBeenCalled();
-    expect(courseServiceSpy.getTeacherCourses).toHaveBeenCalled();
+    // PAG-SERVIDOR lote 1: la tabla del inicio pide la página 1 de 15 al servidor.
+    expect(courseServiceSpy.getTeacherCoursesPage).toHaveBeenCalledWith({ pagina: 1, tamano: 15 });
     expect(claimServiceSpy.getReclamosDocente.calls.mostRecent().args as unknown[]).toEqual([{ estado: 'P', pagina: 1, tamano: 1 }]);
     expect(component.pendingClaimsCount()).toBe(7);
     // CIERRE-W3I: el total sale del servidor (31), no de sumar enrolledStudentsCount de los cursos cargados (25).
@@ -303,7 +306,7 @@ describe('OverviewComponent', () => {
     gruposResumenSpy.consultar.and.returnValue(throwError(() => ({ status: 403 })));
     await createComponentWithRole('DOCENTE');
     expect(component.totalStudentsCount()).toBeNull();
-    expect(component.courses).toHaveSize(1);
+    expect(component.cursosDocente.filas()).toHaveSize(1);
   });
 
   it('DOCENTE: una respuesta sin datos deja el total en blanco', async () => {
@@ -361,9 +364,11 @@ describe('OverviewComponent', () => {
   });
 
   it('debe manejar error al cargar cursos del docente', async () => {
-    courseServiceSpy.getTeacherCourses.and.returnValue(throwError(() => new Error('Error')));
+    courseServiceSpy.getTeacherCoursesPage.and.returnValue(throwError(() => new Error('Error')));
     await createComponentWithRole('DOCENTE');
     expect(component.isLoading()).toBeFalse();
+    expect(component.cursosDocente.filas()).toEqual([]);
+    expect(component.cursosDocente.error()).not.toBeNull();
   });
 
   const texto = (testid: string): string =>
@@ -851,12 +856,11 @@ describe('OverviewComponent', () => {
     });
   });
 
-  it('debe manejar fallback de cálculo de próxima clase con courses si no hay horariosDocente', async () => {
+  it('DOCENTE: sin horario no hay próxima clase (la página de grupos no se usa para calcularla)', async () => {
     await createComponentWithRole('DOCENTE');
     component.horariosDocente.set([]);
-    component.courses = mockCourses;
     component.recalcularProximaClase();
-    expect(component).toBeTruthy();
+    expect(component.proximaClase()).toBeNull();
   });
 
   it('debe manejar fallback de cálculo de próxima clase con materias si no hay horariosEstudiante', async () => {
@@ -929,12 +933,11 @@ describe('OverviewComponent', () => {
       expect(href('app-overview-hero a[href^="/app/asistencia"]')).toBe('/app/asistencia');
     });
 
-    it('DOCENTE: sin horario del servidor la clase sale de los cursos y lleva el id del grupo del curso', async () => {
+    it('DOCENTE: sin horario del servidor no hay próxima clase (la página de cursos no trae horarios)', async () => {
       claimServiceSpy.getHorarioDocente.and.returnValue(of({ exitoso: true, datos: [] }));
       await createComponentWithRole('DOCENTE');
 
-      expect(component.proximaClase()?.idGrupo).toBe('c1');
-      expect(href('app-overview-hero a[href^="/app/asistencia"]')).toBe('/app/asistencia?courseId=c1');
+      expect(component.proximaClase()).toBeNull();
     });
 
     it('DOCENTE: «Revisar Reclamos» abre la bandeja filtrada por pendientes cuando hay pendientes', async () => {

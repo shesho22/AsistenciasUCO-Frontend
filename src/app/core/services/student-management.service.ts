@@ -5,6 +5,8 @@ import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api-response.model';
 import { ApiListResponse } from '../api/models/api-list-response.model';
 import { ApiDataResponse } from '../api/models/api-data-response.model';
+import { ApiPageResponse } from '../api/models/api-page-response.model';
+import { paramsSinVacios } from '../api/pagination.util';
 import {
   HorarioEstudianteApiDto,
   MateriaEstudianteApiDto,
@@ -57,6 +59,27 @@ export class StudentManagementService {
    */
   getMaterias(): Observable<ApiResponse<MateriaEstudianteItem[]>> {
     return this.cache.obtener(EstudiantePortalCacheService.CLAVE_MATERIAS, this.consultarMaterias());
+  }
+
+  /**
+   * PAG-SERVIDOR lote 1: una página de "Mis materias" (GET /estudiante/materias/paginadas). La búsqueda sin tildes (asignatura,
+   * código, grupo o docente) y la paginación las resuelve el servidor; `totalElementos` es el total real. El horario y el aula se
+   * cruzan por `idGrupo` con GET /estudiante/horarios (si falla, la página se muestra sin ellos). Sin caché: cada filtro es distinto.
+   */
+  getMateriasPagina(filtro: { busqueda?: string | null; pagina: number; tamano: number }): Observable<ApiPageResponse<MateriaEstudianteItem>> {
+    const pagina$ = this.http.get<ApiPageResponse<MateriaEstudianteApiDto>>(`${environment.apiUrl}/estudiante/materias/paginadas`, {
+      params: paramsSinVacios({ busqueda: filtro.busqueda, pagina: filtro.pagina, tamano: filtro.tamano }),
+    });
+    const horarios$ = this.http
+      .get<ApiListResponse<HorarioEstudianteApiDto>>(`${environment.apiUrl}/estudiante/horarios`)
+      .pipe(catchError(() => of(null)));
+    return forkJoin([pagina$, horarios$]).pipe(
+      map(([res, horarios]) => {
+        const base = StudentPortalMapper.toMaterias(res.elementos);
+        const elementos = horarios ? StudentPortalMapper.conHorarios(base, StudentPortalMapper.toHorarios(horarios.datos)) : base;
+        return { ...res, elementos };
+      })
+    );
   }
 
   /** Descarta materias y resumen guardados (p. ej. tras matricularse en un grupo). */

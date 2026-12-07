@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -9,6 +9,7 @@ import { environment } from '../../../environments/environment';
 import { Course } from '../models/course.model';
 import { grupoFacultadApi, paginaApi, porUrl } from '../testing/pagina-api';
 import { AsignaturaDocenteApiDto } from '../api/models/asignatura-docente-api-dto.model';
+import { MOCK_COURSES } from '../mocks/course.mock';
 
 const GRUPO_ARQ = 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d';
 const ASIG_ARQ = 'e2f3a4b5-0000-0000-0000-000000000001';
@@ -566,5 +567,82 @@ describe('CourseService', () => {
 
     expect(status).toBe(403);
     http.expectNone(`${environment.apiUrl}/docente/asignaturas`);
+  });
+  describe('getTeacherCoursesPage (PAG-SERVIDOR lote 1)', () => {
+    const URL_GRUPOS = `${environment.apiUrl}/docente/grupos`;
+    const esHorarios = (r: { url: string }) => r.url.endsWith('/docente/horarios');
+
+    it('envía búsqueda, nivel, grupo, página y tamaño; arma los cursos con el código de la asignatura y conserva el total', () => {
+      let resultado: { elementos: Course[]; totalElementos: number } | null = null;
+      service
+        .getTeacherCoursesPage({ busqueda: ' arq ', idTipoPrograma: 'tp-1', grupoId: GRUPO_ARQ, pagina: 2, tamano: 5 })
+        .subscribe((res) => (resultado = res));
+
+      const req = http.expectOne(porUrl(URL_GRUPOS));
+      expect(req.request.params.get('busqueda')).toBe('arq');
+      expect(req.request.params.get('idTipoPrograma')).toBe('tp-1');
+      expect(req.request.params.get('grupoId')).toBe(GRUPO_ARQ);
+      expect(req.request.params.get('pagina')).toBe('2');
+      expect(req.request.params.get('tamano')).toBe('5');
+      req.flush(paginaApi([asignacion({ codigoAsignatura: 'ARQ-999' })], 2, 5, 6));
+      http.expectOne(esHorarios).flush({ exitoso: true, datos: [horario()], total: 1 });
+
+      expect(resultado!.elementos).toHaveSize(1);
+      expect(resultado!.elementos[0].code).toBe('ARQ-999');
+      expect(resultado!.totalElementos).toBe(6);
+    });
+
+    it('omite filtros vacíos y muestra la página aunque fallen los horarios', () => {
+      let resultado: { elementos: Course[] } | null = null;
+      service.getTeacherCoursesPage({ busqueda: '', pagina: 1, tamano: 10 }).subscribe((res) => (resultado = res));
+      const req = http.expectOne(porUrl(URL_GRUPOS));
+      expect(req.request.params.has('busqueda')).toBeFalse();
+      expect(req.request.params.has('idTipoPrograma')).toBeFalse();
+      expect(req.request.params.has('grupoId')).toBeFalse();
+      req.flush({ exitoso: true, numeroPagina: 1, tamanoPagina: 10, totalElementos: 0, totalPaginas: 1 });
+      http.expectOne(esHorarios).flush({}, { status: 500, statusText: 'err' });
+      expect(resultado!.elementos).toEqual([]);
+    });
+
+    it('getTeacherCourseById pide una fila con grupoId y devuelve el curso o null', () => {
+      let curso: Course | null | undefined;
+      service.getTeacherCourseById(GRUPO_ARQ).subscribe((c) => (curso = c));
+      const req = http.expectOne(porUrl(URL_GRUPOS));
+      expect(req.request.params.get('grupoId')).toBe(GRUPO_ARQ);
+      expect(req.request.params.get('tamano')).toBe('1');
+      req.flush(paginaApi([asignacion()], 1, 1, 1));
+      http.expectOne(esHorarios).flush({ exitoso: true, datos: [], total: 0 });
+      expect(curso?.id).toBe(GRUPO_ARQ);
+
+      let ninguno: Course | null | undefined;
+      service.getTeacherCourseById('otro').subscribe((c) => (ninguno = c));
+      http.expectOne(porUrl(URL_GRUPOS)).flush(paginaApi([], 1, 1, 0));
+      http.expectOne(esHorarios).flush({ exitoso: true, datos: [], total: 0 });
+      expect(ninguno).toBeNull();
+    });
+
+    it('en modo mock filtra y pagina los cursos simulados sin ir a la red', fakeAsync(() => {
+      const prevEnv = (window as never)['env'];
+      window.env = { USE_MOCKS: 'true' };
+      try {
+        const primero = MOCK_COURSES[0];
+        let pagina: { elementos: Course[]; totalElementos: number } | null = null;
+        service
+          .getTeacherCoursesPage({ busqueda: primero.name.slice(0, 4), grupoId: primero.id, pagina: 1, tamano: 5 })
+          .subscribe((res) => (pagina = res));
+        tick(300);
+        expect(pagina!.elementos.map((c) => c.id)).toEqual([primero.id]);
+        expect(pagina!.totalElementos).toBe(1);
+
+        let todos: { totalElementos: number; totalPaginas: number } | null = null;
+        service.getTeacherCoursesPage({ idTipoPrograma: 'no-existe', pagina: 1, tamano: 5 }).subscribe((res) => (todos = res));
+        tick(300);
+        expect(todos!.totalElementos).toBe(0);
+        expect(todos!.totalPaginas).toBe(1);
+        http.expectNone(porUrl(URL_GRUPOS));
+      } finally {
+        window.env = prevEnv;
+      }
+    }));
   });
 });
