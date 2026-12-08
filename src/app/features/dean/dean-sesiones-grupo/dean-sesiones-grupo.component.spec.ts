@@ -17,7 +17,8 @@ describe('DeanSesionesGrupoComponent (CULM-001)', () => {
     fechaHoraFin: '2026-02-03T09:00:00', idGrupo: 'G-1', codigoGrupo: 1, nombreGrupo: 'Grupo 1', idAsignatura: 'A-1',
     nombreAsignatura: 'Cálculo', ...extra,
   });
-  const pagina = (elementos: object[]) => ({ elementos, numeroPagina: 1, tamanoPagina: 50, totalElementos: elementos.length, totalPaginas: 1 });
+  const pagina = (elementos: object[], totalElementos = elementos.length, numeroPagina = 1) =>
+    ({ elementos, numeroPagina, tamanoPagina: 10, totalElementos, totalPaginas: Math.max(1, Math.ceil(totalElementos / 10)) });
 
   beforeEach(() => {
     toast = jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'warning']);
@@ -33,12 +34,25 @@ describe('DeanSesionesGrupoComponent (CULM-001)', () => {
 
   afterEach(() => http.verify());
 
-  it('consulta las sesiones del grupo en el cronograma de la facultad (idGrupo, 50 por página)', () => {
+  it('consulta las sesiones del grupo en el cronograma de la facultad (idGrupo, 10 por página)', () => {
     const req = http.expectOne(url);
     expect(req.request.params.get('idGrupo')).toBe('G-1');
     expect(req.request.params.get('pagina')).toBe('1');
-    expect(req.request.params.get('tamano')).toBe('50');
+    expect(req.request.params.get('tamano')).toBe('10');
     req.flush(pagina([]));
+  });
+
+  it('PAG-SERVIDOR lote 5: con más sesiones que la página muestra el paginador y pide la página elegida', () => {
+    http.expectOne(url).flush(pagina(Array.from({ length: 10 }, (_, i) => sesion(`p${i + 1}`)), 23));
+    fixture.detectChanges();
+    expect(el().querySelector('app-pagination')).not.toBeNull();
+
+    fixture.componentInstance.listado.irAPagina(3);
+    const req = http.expectOne(url);
+    expect(req.request.params.get('pagina')).toBe('3');
+    req.flush(pagina([sesion('p21'), sesion('p22'), sesion('p23')], 23, 3));
+    fixture.detectChanges();
+    expect(el().querySelectorAll('[data-testid^="sesion-fila-"]')).toHaveSize(3);
   });
 
   it('muestra las sesiones con su semana, horario y la cancelación', () => {

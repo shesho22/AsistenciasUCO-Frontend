@@ -1,15 +1,10 @@
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
-import { Component, ChangeDetectionStrategy, computed, input, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, input, output } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 import { ButtonComponent } from '../../../../shared/components/button/button.component';
-import {
-  TablaDatosComponent,
-  TAMANO_PAGINA_TABLA,
-  paginarEnCliente,
-} from '../../../../shared/components/tabla-datos/tabla-datos.component';
+import { TablaDatosComponent, TAMANO_PAGINA_TABLA } from '../../../../shared/components/tabla-datos/tabla-datos.component';
 import { CoordinadorItem } from '../../../../core/models/role-management.model';
-import { SIN_PROGRAMA_ASIGNADO } from '../../../../core/services/dean-management.service';
 import { KpisDecano } from '../../../../core/models/dean-indicators.model';
 import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/utils/cifra-indicador';
 
@@ -58,7 +53,7 @@ import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/ut
           </a>
         </div>
 
-        @if (coordinadoresConPrograma().length === 0) {
+        @if (totalCoordinadores() === 0) {
           <app-empty-state
             title="No hay coordinadores asignados en esta facultad."
             causa="Asigna un coordinador a cada programa desde la gestión de coordinadores."
@@ -69,11 +64,11 @@ import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/ut
             [columnas]="6"
             anchoMinimo="52rem"
             [paginada]="true"
-            [totalItems]="coordinadoresConPrograma().length"
+            [totalItems]="totalCoordinadores()"
             [pagina]="pagina()"
             [tamanoPagina]="tamanoPagina()"
-            (paginaChange)="pagina.set($event)"
-            (tamanoPaginaChange)="cambiarTamano($event)"
+            (paginaChange)="paginaChange.emit($event)"
+            (tamanoPaginaChange)="tamanoPaginaChange.emit($event)"
           >
             <thead>
               <tr>
@@ -86,7 +81,7 @@ import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/ut
               </tr>
             </thead>
             <tbody>
-              @for (coord of coordinadoresPagina(); track coord.id) {
+              @for (coord of coordinadores(); track coord.id) {
                 <tr data-testid="programa-coordinador-fila">
                   <td class="font-semibold text-warm-900">{{ coord.programaAcademico }}</td>
                   <td>{{ coord.nombres + ' ' + coord.apellidos }}</td>
@@ -108,10 +103,10 @@ import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/ut
           </app-tabla-datos>
         }
 
-        @if (coordinadoresSinPrograma().length > 0) {
+        @if (totalSinPrograma() > 0) {
           <div class="mt-4 rounded-xl border border-warm-200 bg-warm-50 p-4" data-testid="coordinadores-sin-programa">
             <h4 class="text-xs font-bold uppercase tracking-wider text-warm-600">
-              Coordinadores sin programa asignado ({{ coordinadoresSinPrograma().length }})
+              Coordinadores sin programa asignado ({{ totalSinPrograma() }})
             </h4>
             <ul class="mt-2 space-y-1 text-sm text-warm-800">
               @for (coord of coordinadoresSinPrograma(); track coord.id) {
@@ -128,23 +123,22 @@ import { EstadoIndicadores, textoCifra, textoPeriodo } from '../../../../core/ut
   `
 })
 export class OverviewDeanComponent {
-  /** Coordinadores que se listan abajo (no se cuentan: las cifras salen de `kpis`). */
+  /**
+   * PAG-SERVIDOR lote 5: página de coordinadores CON programa (`GET /decano/coordinadores?sinPrograma=false`); el padre la pide
+   * al servidor y este componente solo la pinta (no se cuentan: las cifras salen de `kpis`).
+   */
   coordinadores = input<CoordinadorItem[]>([]);
+  totalCoordinadores = input(0);
+  pagina = input(1);
+  tamanoPagina = input(TAMANO_PAGINA_TABLA);
+  readonly paginaChange = output<number>();
+  readonly tamanoPaginaChange = output<number>();
+  /** H-77: «Sin Programa Asignado» no es un programa: esos coordinadores (`sinPrograma=true`) se presentan aparte. */
+  coordinadoresSinPrograma = input<CoordinadorItem[]>([]);
+  totalSinPrograma = input(0);
   /** CIERRE-W3I: indicadores de la facultad calculados en la base (GET /decano/indicadores). */
   kpis = input<KpisDecano | null>(null);
   estado = input<EstadoIndicadores>('cargando');
-
-  readonly pagina = signal(1);
-  readonly tamanoPagina = signal(TAMANO_PAGINA_TABLA);
-  /** H-77: «Sin Programa Asignado» no es un programa: esas filas se presentan aparte y no en la tabla de programas. */
-  readonly coordinadoresConPrograma = computed(() => this.coordinadores().filter((c) => c.programaAcademico !== SIN_PROGRAMA_ASIGNADO));
-  readonly coordinadoresSinPrograma = computed(() => this.coordinadores().filter((c) => c.programaAcademico === SIN_PROGRAMA_ASIGNADO));
-  readonly coordinadoresPagina = computed(() => paginarEnCliente(this.coordinadoresConPrograma(), this.pagina(), this.tamanoPagina()));
-
-  cambiarTamano(tamano: number): void {
-    this.tamanoPagina.set(tamano);
-    this.pagina.set(1);
-  }
 
   /**
    * F-DEC-01: "Sin período vigente" solo se afirma cuando el servidor respondió y no hay período; mientras carga o si falló
