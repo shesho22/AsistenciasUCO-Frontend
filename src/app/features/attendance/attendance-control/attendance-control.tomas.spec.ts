@@ -73,7 +73,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     const studentService = jasmine.createSpyObj('StudentService', ['enrollStudentInGroup', 'getStudentsByGroup']);
     attendanceService = jasmine.createSpyObj('AttendanceService', ['getAttendancesByGroup', 'saveBatchAttendance']);
     tomaService = jasmine.createSpyObj('TomaAsistenciaService', [
-      'abrirToma', 'consultarTomas', 'cerrarToma', 'registrarAsistencias', 'consultarFaltantes', 'consultarAsistencias',
+      'abrirToma', 'consultarTomas', 'cerrarToma', 'registrarAsistencias', 'consultarAsistenciasFiltradas', 'marcarMasivo',
     ]);
     qrService = jasmine.createSpyObj('AsistenciaQrService', ['abrirQr', 'rotarQr', 'cerrarQr']);
     const realtime = jasmine.createSpyObj<AttendanceRealtimeSyncService>('AttendanceRealtimeSyncService', [
@@ -92,11 +92,14 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     attendanceService.getAttendancesByGroup.and.returnValue(of({ exitoso: true, datos: [], total: 0 }));
     attendanceService.saveBatchAttendance.and.returnValue(of({ exitoso: true, mensaje: 'Guardada' }));
     tomaService.consultarTomas.and.returnValue(of({ exitoso: true, datos: tomasSesion([]) }));
-    tomaService.consultarFaltantes.and.returnValue(of({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 50, totalElementos: 0, totalPaginas: 0 }));
-    tomaService.consultarAsistencias.and.returnValue(of({
+    tomaService.consultarAsistenciasFiltradas.and.returnValue(of({
       exitoso: true,
-      elementos: [{ estudianteId: 'student-1', nombreCompleto: 'Ada', estado: null, registradoPorEstudiante: false, fechaRegistroUtc: null }],
-      numeroPagina: 1, tamanoPagina: 100, totalElementos: 1, totalPaginas: 1,
+      elementos: [{
+        estudianteId: 'student-1', nombreCompleto: 'Ada', estado: null, registradoPorEstudiante: false, fechaRegistroUtc: null,
+        esFaltante: true, fueMarcadoAlCerrar: false,
+      }],
+      numeroPagina: 1, tamanoPagina: 15, totalElementos: 1, totalPaginas: 1,
+      conteos: { totalEstudiantes: 1, totalPresentes: 0, totalAusentes: 0, totalExcusas: 0, totalSinRegistro: 1, totalMarcadosAlCerrar: 0 },
     }));
     realtime.watch.and.returnValue(NEVER);
     (realtime as never as { watchCancelaciones: jasmine.Spy }).watchCancelaciones.and.returnValue(NEVER);
@@ -262,7 +265,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     await entrarYEsperarVista();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('app-attendance-control-table')).toBeNull();
-    (el.querySelector('[data-testid="marcar-todos-presentes"]') as HTMLButtonElement).click();
+    (el.querySelector('[data-testid="estado-student-1-AN"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     const guardar = el.querySelector('[data-testid="guardar-toma"]') as HTMLButtonElement;
     expect(guardar.disabled).toBeFalse();
@@ -276,7 +279,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     tomaService.registrarAsistencias.and.returnValue(of({ exitoso: true, mensajeUsuario: 'Asistencia de la toma guardada.', datos: { idToma: 'toma-1', idSesion: 'session-1', totalRegistros: 1 } }));
     const c = await entrarYEsperarVista();
     const el = fixture.nativeElement as HTMLElement;
-    (el.querySelector('[data-testid="marcar-todos-presentes"]') as HTMLButtonElement).click();
+    (el.querySelector('[data-testid="estado-student-1-AN"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     (el.querySelector('[data-testid="guardar-toma"]') as HTMLButtonElement).click();
     expect(c.toastMessage()).toBe('Asistencia de la toma guardada.');
@@ -327,7 +330,7 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
     c.confirmarCierreToma(true);
     fixture.detectChanges();
     expect(tomaService.cerrarToma).toHaveBeenCalledOnceWith('toma-1', true);
-    expect(tomaService.consultarFaltantes).toHaveBeenCalledWith('toma-1', 1, jasmine.any(Number));
+    expect(tomaService.consultarAsistenciasFiltradas).toHaveBeenCalledWith('toma-1', jasmine.any(Object), 1, jasmine.any(Number));
   });
 
   it('B2-F-12 los eventos TOMA_* del grupo recargan las tomas', () => {

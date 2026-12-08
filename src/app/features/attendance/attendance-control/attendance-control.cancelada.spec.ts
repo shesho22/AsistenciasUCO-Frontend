@@ -97,7 +97,7 @@ describe('AttendanceControlComponent sesión cancelada (B.1)', () => {
         { provide: GroupService, useValue: groupService },
         { provide: StudentService, useValue: studentService },
         { provide: AttendanceService, useValue: attendanceService },
-        { provide: TomaAsistenciaService, useValue: { consultarTomas: () => NEVER, abrirToma: () => NEVER, cerrarToma: () => NEVER, registrarAsistencias: () => NEVER, consultarFaltantes: () => NEVER } },
+        { provide: TomaAsistenciaService, useValue: { consultarTomas: () => NEVER, abrirToma: () => NEVER, cerrarToma: () => NEVER, registrarAsistencias: () => NEVER, consultarAsistenciasFiltradas: () => NEVER } },
         { provide: TeacherMatrizAsistenciaService, useValue: { consultarResumenSesiones: () => NEVER } },
         { provide: AsistenciaQrService, useValue: { abrirQr: () => NEVER, rotarQr: () => NEVER, cerrarQr: () => NEVER } },
         { provide: AttendanceClaimService, useValue: claims },

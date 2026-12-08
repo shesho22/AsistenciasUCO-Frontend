@@ -1,14 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { forkJoin } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 
 import { ClassSession } from '../../../../core/models/attendance.model';
 import { Course } from '../../../../core/models/course.model';
 import { CancelacionSesion } from '../../../../core/models/sesion-estado.model';
-import { AttendanceMapper } from '../../../../core/mappers/attendance.mapper';
 import { SessionService } from '../../../../core/services/session.service';
-import { StudentService } from '../../../../core/services/student.service';
-import { AttendanceService } from '../../../../core/services/attendance.service';
 import { getApiErrorMessage } from '../../../../core/api/errors/api-error.util';
 import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import { environment } from '../../../../../environments/environment';
@@ -59,8 +55,6 @@ export interface SesionCanceladaEvento {
 })
 export class SesionAccionesComponent {
   private readonly sessionService = inject(SessionService);
-  private readonly studentService = inject(StudentService);
-  private readonly attendanceService = inject(AttendanceService);
 
   /** HU047 (B.1): la cancelación con motivo solo se ofrece con la bandera activa. */
   readonly cancelacionHabilitada = environment.features.sessionCancelEnabled;
@@ -83,25 +77,11 @@ export class SesionAccionesComponent {
   readonly enviandoCancelacion = signal(false);
 
   /**
-   * Detalle de UNA sesión: la lista de estudiantes y su marca se piden solo para esa sesión (acotada al cupo).
-   * Sin registro del backend la marca queda en null: nunca se inventa.
+   * Detalle de UNA sesión: el modal pide al servidor, página a página, las matrículas activas y su última marca
+   * (PAG-SERVIDOR lote 6). Sin registro del backend la marca queda en null: nunca se inventa.
    */
   abrirDetalle(sesion: ClassSession): void {
-    this.sesionDetalle.set({ ...sesion, records: [] });
-    forkJoin({
-      estudiantes: this.studentService.getStudentsByGroup(sesion.courseId),
-      asistencias: this.attendanceService.getAttendancesByGroup(sesion.courseId, sesion.id),
-    }).subscribe({
-      next: ({ estudiantes, asistencias }) => {
-        if (this.sesionDetalle()?.id !== sesion.id) return;
-        const activos = (estudiantes?.datos ?? []).filter((e) => e.codigoEstado === 'A');
-        this.sesionDetalle.set({
-          ...sesion,
-          records: AttendanceMapper.fromGroupStudentsAndAttendances(activos, asistencias?.datos ?? []),
-        });
-      },
-      error: (err: unknown) => this.avisar('error', getApiErrorMessage(err)),
-    });
+    this.sesionDetalle.set(sesion);
   }
 
   cerrarDetalle(): void {

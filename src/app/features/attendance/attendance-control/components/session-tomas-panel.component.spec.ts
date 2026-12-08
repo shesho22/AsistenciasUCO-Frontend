@@ -3,7 +3,7 @@ import { NEVER, of } from 'rxjs';
 import { SessionTomasPanelComponent } from './session-tomas-panel.component';
 import { TomaModoSelectorComponent } from './toma-modo-selector.component';
 import { TomaCierreDialogComponent } from './toma-cierre-dialog.component';
-import { AsistenciaToma, TomaAsistencia, TomasSesion } from '../../../../core/models/toma-asistencia.model';
+import { AsistenciaTomaFiltrada, TomaAsistencia, TomasSesion } from '../../../../core/models/toma-asistencia.model';
 import { TomaAsistenciaService } from '../../../../core/services/toma-asistencia.service';
 import { RealtimeService } from '../../../../core/realtime/realtime.service';
 
@@ -40,24 +40,28 @@ describe('SessionTomasPanelComponent (CULM-001 B.2 + UX toma)', () => {
     fixture.detectChanges();
   }
 
-  const pagina = (elementos: AsistenciaToma[]) =>
-    ({ exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 100, totalElementos: elementos.length, totalPaginas: 1 });
-  const alumno = (id: string, estado: AsistenciaToma['estado']): AsistenciaToma =>
-    ({ estudianteId: id, nombreCompleto: `Estudiante ${id}`, estado, registradoPorEstudiante: false, fechaRegistroUtc: null });
+  const alumno = (id: string, estado: AsistenciaTomaFiltrada['estado']): AsistenciaTomaFiltrada =>
+    ({
+      estudianteId: id, nombreCompleto: `Estudiante ${id}`, estado, registradoPorEstudiante: false, fechaRegistroUtc: null,
+      esFaltante: estado === null, fueMarcadoAlCerrar: false,
+    });
 
   beforeEach(() => {
     service = jasmine.createSpyObj<TomaAsistenciaService>('TomaAsistenciaService', [
-      'consultarAsistencias', 'consultarFaltantes', 'registrarAsistencias', 'consultarResumenSesion',
+      'consultarAsistenciasFiltradas', 'registrarAsistencias', 'consultarResumenSesionPaginado',
     ]);
-    service.consultarResumenSesion.and.returnValue(of({
+    service.consultarResumenSesionPaginado.and.returnValue(of({
       exitoso: true,
-      datos: [
-        { estudianteId: 'a', nombreCompleto: 'Alumno a', minutosSesion: 120, minutosAsistidos: 0, minutosFalta: 120, minutosExcusa: 0, minutosSinRegistro: 0, estado: 'AUSENTE', tomasAusentes: 2 },
-        { estudianteId: 'b', nombreCompleto: 'Alumno b', minutosSesion: 120, minutosAsistidos: 120, minutosFalta: 0, minutosExcusa: 0, minutosSinRegistro: 0, estado: 'PRESENTE', tomasAusentes: 0 },
+      elementos: [
+        { estudianteId: 'a', nombreCompleto: 'Alumno a', minutosSesion: 120, minutosAsistidos: 0, minutosFalta: 120, minutosExcusa: 0, minutosSinRegistro: 0, estado: 'AUSENTE', tomasAusentes: 2, tomas: [{ tomaId: 't-1', estado: null }, { tomaId: 't-2', estado: null }] },
+        { estudianteId: 'b', nombreCompleto: 'Alumno b', minutosSesion: 120, minutosAsistidos: 120, minutosFalta: 0, minutosExcusa: 0, minutosSinRegistro: 0, estado: 'PRESENTE', tomasAusentes: 0, tomas: [{ tomaId: 't-1', estado: 'AN' }, { tomaId: 't-2', estado: 'AN' }] },
       ],
+      numeroPagina: 1, tamanoPagina: 15, totalElementos: 2, totalPaginas: 1,
     }));
-    service.consultarAsistencias.and.returnValue(of(pagina([alumno('a', null), alumno('b', 'AN')])));
-    service.consultarFaltantes.and.returnValue(of({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 100, totalElementos: 0, totalPaginas: 1 }));
+    service.consultarAsistenciasFiltradas.and.returnValue(of({
+      exitoso: true, elementos: [alumno('a', null), alumno('b', 'AN')], numeroPagina: 1, tamanoPagina: 15, totalElementos: 2, totalPaginas: 1,
+      conteos: { totalEstudiantes: 2, totalPresentes: 1, totalAusentes: 0, totalExcusas: 0, totalSinRegistro: 1, totalMarcadosAlCerrar: 0 },
+    }));
     TestBed.configureTestingModule({
       imports: [SessionTomasPanelComponent],
       providers: [
@@ -95,8 +99,8 @@ describe('SessionTomasPanelComponent (CULM-001 B.2 + UX toma)', () => {
 
   it('UX-toma cada toma consulta SU propia lista', () => {
     render(tomasSesion({ tomas: [toma(), toma({ idToma: 't-2', numero: 2 })] }));
-    expect(service.consultarAsistencias).toHaveBeenCalledWith('t-1', 1, 100);
-    expect(service.consultarAsistencias).toHaveBeenCalledWith('t-2', 1, 100);
+    expect(service.consultarAsistenciasFiltradas).toHaveBeenCalledWith('t-1', { estado: 'TODOS', busqueda: '' }, 1, 15);
+    expect(service.consultarAsistenciasFiltradas).toHaveBeenCalledWith('t-2', { estado: 'TODOS', busqueda: '' }, 1, 15);
   });
 
   it('UX-toma cambiar de pestana muestra la otra toma sin perder lo marcado sin guardar', () => {
@@ -486,10 +490,12 @@ describe('SessionTomasPanelComponent: recordatorio de cierre (ATA F)', () => {
 
   beforeEach(() => {
     const service = jasmine.createSpyObj<TomaAsistenciaService>('TomaAsistenciaService', [
-      'consultarAsistencias', 'consultarFaltantes', 'registrarAsistencias', 'consultarResumenSesion',
+      'consultarAsistenciasFiltradas', 'registrarAsistencias', 'consultarResumenSesionPaginado',
     ]);
-    service.consultarAsistencias.and.returnValue(of({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 100, totalElementos: 0, totalPaginas: 1 }));
-    service.consultarFaltantes.and.returnValue(of({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 100, totalElementos: 0, totalPaginas: 1 }));
+    service.consultarAsistenciasFiltradas.and.returnValue(of({
+      exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 15, totalElementos: 0, totalPaginas: 0,
+      conteos: { totalEstudiantes: 0, totalPresentes: 0, totalAusentes: 0, totalExcusas: 0, totalSinRegistro: 0, totalMarcadosAlCerrar: 0 },
+    }));
     TestBed.configureTestingModule({
       imports: [SessionTomasPanelComponent],
       providers: [
