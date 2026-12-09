@@ -35,3 +35,19 @@ conexión; los únicos plazos son una ventana de agrupación tras un evento y un
 - `recargar-por-eventos.spec.ts`: recarga al reconectar el canal del usuario o del grupo (no en la conexión inicial) y agrupa la
   reconexión con un evento simultáneo.
 - Se conservan sin cambios las pruebas existentes de estos archivos.
+
+## Prueba en el laboratorio (2026-12-09, `stack up basico`, seguridad `baseline`)
+
+Sesión extraordinaria creada para la prueba («Prueba E2E tiempo real», Desarrollo Web G1, 00:51–02:45): la pidió la docente
+desde «+ Nueva Sesión» y la aprobó el coordinador en su bandeja. El estudiante y la docente se turnaron en el navegador; la otra
+parte actuó por la API con su propio token (`Get-SpaToken.ps1`).
+
+| Falla | Qué se hizo | Resultado |
+| --- | --- | --- |
+| F-01 | estudiante con el detalle de la materia abierto; la docente marca presente y luego falta | la fila pasa a «Presente» y luego a «Ausente · Reclamar esta toma» en ~2 s, sin recargar |
+| F-02 | docente con la toma 2 (QR) abierta; el estudiante se registra con el PIN | la lista pasa de «0 de 4 marcados» a «1 de 4», «Presentes: 1», en ~2 s |
+| F-05 | docente en «Tomar asistencia»; se detiene el backend y se vuelve a encender | al reconectar se vuelven a pedir los reclamos del grupo (`/docente/reclamos?pagina=1&tamano=15`) |
+| F-06 | docente en «Tomar asistencia»; se detiene el backend | el aviso «Se perdió la conexión…» aparece a los ~30 s |
+
+La primera prueba de F-06 mostró que cada reintento del transporte reiniciaba el plazo; se corrigió (estados repetidos ignorados)
+con su prueba unitaria antes de repetirla.
