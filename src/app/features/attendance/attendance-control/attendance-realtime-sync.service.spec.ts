@@ -1,6 +1,10 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { AttendanceRealtimeSyncService } from './attendance-realtime-sync.service';
+import {
+  ATTENDANCE_REALTIME_COALESCE_MS,
+  ATTENDANCE_REALTIME_LOST_ALERT_MS,
+  AttendanceRealtimeSyncService,
+} from './attendance-realtime-sync.service';
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import {
   AttendanceSessionUpdatedRealtimePayload,
@@ -250,6 +254,43 @@ describe('AttendanceRealtimeSyncService', () => {
     expect(received).toEqual([]);
   });
 
+  describe('aviso de conexión perdida con el backend caído (E2E ola 3 F-06)', () => {
+    function alertas(): RealtimeConnectionState[] {
+      const received: RealtimeConnectionState[] = [];
+      service.connectionAlerts().subscribe((state) => received.push(state));
+      return received;
+    }
+
+    it('avisa si la reconexión sigue sin lograrse pasado el plazo', fakeAsync(() => {
+      const received = alertas();
+      connectionState$.next('CONNECTED');
+      connectionState$.next('RECONNECTING');
+      tick(ATTENDANCE_REALTIME_LOST_ALERT_MS - 1);
+      expect(received).toEqual([]);
+      tick(1);
+      expect(received).toEqual(['ERROR']);
+    }));
+
+    it('no avisa si la conexión vuelve antes del plazo', fakeAsync(() => {
+      const received = alertas();
+      connectionState$.next('RECONNECTING');
+      tick(ATTENDANCE_REALTIME_LOST_ALERT_MS / 2);
+      connectionState$.next('CONNECTED');
+      tick(ATTENDANCE_REALTIME_LOST_ALERT_MS * 2);
+      expect(received).toEqual([]);
+    }));
+
+    it('vuelve a avisar en una segunda caída después de haberse recuperado', fakeAsync(() => {
+      const received = alertas();
+      connectionState$.next('RECONNECTING');
+      tick(ATTENDANCE_REALTIME_LOST_ALERT_MS);
+      connectionState$.next('CONNECTED');
+      connectionState$.next('RECONNECTING');
+      tick(ATTENDANCE_REALTIME_LOST_ALERT_MS);
+      expect(received).toEqual(['ERROR', 'ERROR']);
+    }));
+  });
+
   describe('watchCancelaciones (HU047, CULM-001 B.1)', () => {
     function emitCancelada(grupo: string, sesion: string): void {
       (events$ as unknown as Subject<RealtimeEvent<unknown>>).next({
@@ -295,6 +336,7 @@ describe('AttendanceRealtimeSyncService', () => {
         TOMA_ABIERTA: new Subject(),
         TOMA_CERRADA: new Subject(),
         ASISTENCIAS_TOMA_ACTUALIZADAS: new Subject(),
+        ASISTENCIA_QR_REGISTRADA: new Subject(),
       };
       realtimeServiceSpy.listenType.and.callFake(((tipo: string) => porTipo[tipo].asObservable()) as never);
     });
@@ -316,6 +358,18 @@ describe('AttendanceRealtimeSyncService', () => {
 
       expect(tipos).toEqual(['TOMA_ABIERTA', 'TOMA_CERRADA', 'ASISTENCIAS_TOMA_ACTUALIZADAS']);
     });
+
+    it('E2E ola 3 F-02 recarga con el registro por QR o PIN y agrupa la ráfaga en una sola recarga', fakeAsync(() => {
+      const tipos: string[] = [];
+      service.watchTomas(() => 'g1').subscribe((e) => tipos.push(e.type));
+
+      emitir('ASISTENCIA_QR_REGISTRADA', 'g1', { estudiante: 'e1', totalPresentes: 1 });
+      emitir('ASISTENCIA_QR_REGISTRADA', 'g1', { estudiante: 'e2', totalPresentes: 2 });
+      emitir('ASISTENCIA_QR_REGISTRADA', 'g2', { estudiante: 'e3', totalPresentes: 1 });
+      tick(ATTENDANCE_REALTIME_COALESCE_MS);
+
+      expect(tipos).toEqual(['ASISTENCIA_QR_REGISTRADA']);
+    }));
 
     it('B2-F-12 sin grupo seleccionado no entrega nada y no usa timers', () => {
       const intervalo = spyOn(window, 'setInterval').and.callThrough();

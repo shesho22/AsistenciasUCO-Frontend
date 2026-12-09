@@ -6,8 +6,11 @@ import {
   filter,
   map,
   merge,
+  of,
   scan,
+  switchMap,
   tap,
+  timer,
 } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { RealtimeService } from '../../../core/realtime/realtime.service';
@@ -22,6 +25,13 @@ import {
 /** Ventana de coalescencia para no disparar una recarga por cada evento de
  * una ráfaga (ej. registro masivo consecutivo sobre el mismo grupo/sesión). */
 export const ATTENDANCE_REALTIME_COALESCE_MS = 250;
+
+/**
+ * E2E ola 3 F-06: con el backend caído el transporte reintenta sin fin y se queda en `RECONNECTING` (nunca pasa a
+ * `ERROR`), así que el aviso de conexión perdida no salía. Si la reconexión no se logra en este plazo se avisa igual.
+ * No es sondeo: es un único plazo que arranca al entrar en `RECONNECTING` y se cancela con el siguiente estado.
+ */
+export const ATTENDANCE_REALTIME_LOST_ALERT_MS = 30_000;
 
 interface TomaGrupoPayload {
   grupo: string;
@@ -80,11 +90,16 @@ export class AttendanceRealtimeSyncService {
 
   connectionAlerts(): Observable<RealtimeConnectionState> {
     return this.realtimeService.connectionState$.pipe(
+      switchMap((state) =>
+        state === 'RECONNECTING'
+          ? timer(ATTENDANCE_REALTIME_LOST_ALERT_MS).pipe(map((): RealtimeConnectionState => 'ERROR'))
+          : of(state)
+      ),
+      distinctUntilChanged(),
       filter(
         (state): state is RealtimeConnectionState =>
           state === 'UNAUTHORIZED' || state === 'ERROR'
-      ),
-      distinctUntilChanged()
+      )
     );
   }
 
@@ -106,17 +121,26 @@ export class AttendanceRealtimeSyncService {
   /**
    * CULM-001 B.2: `TOMA_ABIERTA`, `TOMA_CERRADA` y `ASISTENCIAS_TOMA_ACTUALIZADAS` del grupo visible. Cada evento
    * pide recargar las tomas de la sesion; no hay temporizadores.
+   *
+   * E2E ola 3 F-02: el registro del estudiante por QR o PIN solo publica `ASISTENCIA_QR_REGISTRADA`; sin escucharlo, la
+   * fila seguía «Sin registro» hasta recargar. Esos registros llegan en ráfaga mientras se proyecta el código, así que
+   * se agrupan en una sola recarga por ventana (`ATTENDANCE_REALTIME_COALESCE_MS`); los demás eventos pasan uno a uno.
    */
   watchTomas(getGroupId: () => string): Observable<RealtimeEvent> {
+    const delGrupo = (evt: RealtimeEvent<TomaGrupoPayload>): boolean => {
+      const groupId = getGroupId();
+      return !!groupId && evt.payload?.grupo === groupId;
+    };
+    const registrosQr$ = this.realtimeService
+      .listenType<TomaGrupoPayload>(REALTIME_EVENT_TYPE.ASISTENCIA_QR_REGISTRADA)
+      .pipe(filter(delGrupo), auditTime(ATTENDANCE_REALTIME_COALESCE_MS));
     return merge(
-      this.realtimeService.listenType<TomaGrupoPayload>(REALTIME_EVENT_TYPE.TOMA_ABIERTA),
-      this.realtimeService.listenType<TomaGrupoPayload>(REALTIME_EVENT_TYPE.TOMA_CERRADA),
-      this.realtimeService.listenType<TomaGrupoPayload>(REALTIME_EVENT_TYPE.ASISTENCIAS_TOMA_ACTUALIZADAS)
-    ).pipe(
-      filter((evt) => {
-        const groupId = getGroupId();
-        return !!groupId && evt.payload?.grupo === groupId;
-      })
+      merge(
+        this.realtimeService.listenType<TomaGrupoPayload>(REALTIME_EVENT_TYPE.TOMA_ABIERTA),
+        this.realtimeService.listenType<TomaGrupoPayload>(REALTIME_EVENT_TYPE.TOMA_CERRADA),
+        this.realtimeService.listenType<TomaGrupoPayload>(REALTIME_EVENT_TYPE.ASISTENCIAS_TOMA_ACTUALIZADAS)
+      ).pipe(filter(delGrupo)),
+      registrosQr$
     );
   }
 

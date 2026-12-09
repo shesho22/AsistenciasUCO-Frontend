@@ -2,6 +2,7 @@ import { DestroyRef } from '@angular/core';
 import { fakeAsync, tick } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { RealtimeEvent } from './model/realtime-event.model';
+import { RealtimeConnectionState } from './model/realtime-connection-state.model';
 import { RealtimeService } from './realtime.service';
 import {
   EVENTOS_CALENDARIO_SESIONES,
@@ -66,6 +67,46 @@ describe('recargarPorEventos (H-39)', () => {
     tick(500);
     expect(recargar).not.toHaveBeenCalled();
   }));
+
+  describe('E2E ola 3 F-05: ponerse al día tras perder la conexión', () => {
+    let grupo: Subject<RealtimeConnectionState>;
+    let usuario: Subject<RealtimeConnectionState>;
+    let conEstados: RealtimeService;
+
+    beforeEach(() => {
+      grupo = new Subject<RealtimeConnectionState>();
+      usuario = new Subject<RealtimeConnectionState>();
+      conEstados = {
+        allEvents: () => eventos.asObservable(),
+        connectionState$: grupo.asObservable(),
+        userConnectionState$: usuario.asObservable(),
+      } as unknown as RealtimeService;
+    });
+
+    it('recarga una vez cuando el canal del usuario vuelve a conectarse', fakeAsync(() => {
+      const recargar = jasmine.createSpy('recargar');
+      recargarPorEventos(conEstados, destroyRef, ['A'], recargar);
+      usuario.next('CONNECTING');
+      usuario.next('CONNECTED');
+      tick(500);
+      expect(recargar).not.toHaveBeenCalled();
+
+      usuario.next('RECONNECTING');
+      usuario.next('CONNECTED');
+      tick(500);
+      expect(recargar).toHaveBeenCalledTimes(1);
+    }));
+
+    it('recarga cuando vuelve el canal del grupo y agrupa la reconexión con un evento simultáneo', fakeAsync(() => {
+      const recargar = jasmine.createSpy('recargar');
+      recargarPorEventos(conEstados, destroyRef, ['A'], recargar);
+      grupo.next('ERROR');
+      grupo.next('CONNECTED');
+      eventos.next(evento('A'));
+      tick(500);
+      expect(recargar).toHaveBeenCalledTimes(1);
+    }));
+  });
 
   it('sin servicio realtime no hace nada', () => {
     expect(() => recargarPorEventos(null, destroyRef, ['A'], () => undefined)).not.toThrow();
