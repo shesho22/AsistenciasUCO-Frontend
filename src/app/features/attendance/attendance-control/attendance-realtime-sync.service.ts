@@ -90,6 +90,8 @@ export class AttendanceRealtimeSyncService {
 
   connectionAlerts(): Observable<RealtimeConnectionState> {
     return this.realtimeService.connectionState$.pipe(
+      // El transporte repite `RECONNECTING` en cada reintento: sin esto el plazo volvía a empezar con cada intento.
+      distinctUntilChanged(),
       switchMap((state) =>
         state === 'RECONNECTING'
           ? timer(ATTENDANCE_REALTIME_LOST_ALERT_MS).pipe(map((): RealtimeConnectionState => 'ERROR'))

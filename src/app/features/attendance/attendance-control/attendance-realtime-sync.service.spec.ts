@@ -271,6 +271,15 @@ describe('AttendanceRealtimeSyncService', () => {
       expect(received).toEqual(['ERROR']);
     }));
 
+    it('los reintentos que repiten RECONNECTING no reinician el plazo', fakeAsync(() => {
+      const received = alertas();
+      connectionState$.next('RECONNECTING');
+      tick(ATTENDANCE_REALTIME_LOST_ALERT_MS - 5_000);
+      connectionState$.next('RECONNECTING');
+      tick(5_000);
+      expect(received).toEqual(['ERROR']);
+    }));
+
     it('no avisa si la conexión vuelve antes del plazo', fakeAsync(() => {
       const received = alertas();
       connectionState$.next('RECONNECTING');
