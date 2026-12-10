@@ -277,6 +277,17 @@ export function formatInstantInTimeZone(
   return formatParts(epoch, timeZone);
 }
 
+/** Zona IANA que informa el navegador, o `null` si no la informa o no es válida. */
+export function detectedBrowserTimeZone(): string | null {
+  const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return detected && validTimeZone(detected) ? detected : null;
+}
+
+/** Zona efectiva automática: la del navegador o, en su defecto, el respaldo explícito `UTC`. */
+export function browserTimeZone(): string {
+  return detectedBrowserTimeZone() ?? 'UTC';
+}
+
 export function currentDateInTimeZone(timeZone: string): string {
   return formatParts(Date.now(), timeZone).date;
 }

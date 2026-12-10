@@ -13,7 +13,6 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
 import { ErrorCargaComponent } from '../../../shared/components/error-carga/error-carga.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
-import { DESFASE_INSTITUCIONAL } from '../../../core/time/zona-institucional';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
 
 /**
@@ -100,7 +99,7 @@ import { mensajeUi } from '../../../core/messages/mensajes-ui';
                 <tr class="hover:bg-warm-50/70 transition-colors">
                   <td class="px-5 py-4 font-mono text-xs font-bold text-primary-800">{{ rep.id }}</td>
                   <td class="px-5 py-4 font-bold text-warm-900">{{ rep.periodoCodigo }}</td>
-                  <td class="px-5 py-4 text-xs text-warm-600">{{ rep.fechaEjecucion | date: 'dd/MM/yyyy HH:mm' : desfaseInstitucional }}</td>
+                  <td class="px-5 py-4 text-xs text-warm-600">{{ rep.fechaEjecucion | date: 'dd/MM/yyyy HH:mm' }}</td>
                   <td class="px-5 py-4 text-center font-bold text-warm-900">{{ rep.totalEstudiantesProcesados }}</td>
                   <td class="px-5 py-4 text-center text-warm-700">{{ rep.totalMateriasAfectadas }}</td>
                   <td class="px-5 py-4 text-center font-bold text-success-700">
@@ -183,7 +182,6 @@ export class AdminCierreMasivoComponent implements OnInit {
     const yaCerrados = new Set(this.listado.filas().filter((r) => r.estado !== 'REVERTIDO').map((r) => r.periodoCodigo));
     return this.periodos().filter((p) => !yaCerrados.has(p.codigo));
   });
-  readonly desfaseInstitucional = DESFASE_INSTITUCIONAL;
 
   private readonly sincronizarPeriodo = effect(() => {
     this.actualizarPeriodoSeleccionado();

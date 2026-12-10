@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { AdminAuditoriaComponent, DIAS_AUDITORIA_MAXIMO, fechaLocal, rangoUtc } from './admin-auditoria.component';
+import { AdminAuditoriaComponent, DIAS_AUDITORIA_MAXIMO } from './admin-auditoria.component';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import { environment } from '../../../../environments/environment';
 import {
@@ -236,22 +236,4 @@ describe('AdminAuditoriaComponent estados de error de carga', () => {
   it('un fallo recuperable muestra alerta con Reintentar y no el vacío', () => afirmarFalloRecuperableConReintento(escenario()));
   it('403 se anuncia como sin autorización, sin Reintentar', () => afirmarAutorizacionDenegadaSinReintento(escenario()));
   it('501 se anuncia como no disponible, sin Reintentar', () => afirmarNoImplementadoSinReintento(escenario()));
-});
-
-describe('auditoria: dias de Bogota, no del navegador (E2E-O4-F01)', () => {
-  it('rangoUtc interpreta desde/hasta como dias de America/Bogota (UTC-5)', () => {
-    expect(rangoUtc('2026-12-10', '2026-12-10')).toEqual({
-      desde: '2026-12-10T05:00:00.000Z',
-      hasta: '2026-12-11T05:00:00.000Z',
-    });
-    expect(rangoUtc('2026-12-10', '2026-12-09')).toBeNull();
-    expect(rangoUtc('', '2026-12-09')).toBeNull();
-    expect(rangoUtc('2026-12-10', 'abc')).toBeNull();
-  });
-
-  it('fechaLocal da el dia de Bogota aunque en UTC ya sea el siguiente', () => {
-    const base = new Date('2026-12-11T03:00:00Z'); // 10/12 22:00 en Bogota
-    expect(fechaLocal(base)).toBe('2026-12-10');
-    expect(fechaLocal(base, -6)).toBe('2026-12-04');
-  });
 });

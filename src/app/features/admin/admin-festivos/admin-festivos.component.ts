@@ -324,7 +324,7 @@ export class AdminFestivosComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly timeZone = inject(SessionTimeZoneService);
 
-  readonly anioActual = Number(this.timeZone.currentDate().slice(0, 4));
+  readonly anioActual = new Date().getFullYear();
 
   readonly anio = signal<number>(this.anioActual);
   readonly anioTexto = signal<string>(String(this.anioActual));

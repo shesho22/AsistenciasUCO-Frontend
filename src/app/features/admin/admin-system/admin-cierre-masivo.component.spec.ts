@@ -84,16 +84,6 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
     expect(opciones).toEqual(['', 'p-b', 'p-c']);
   });
 
-  it('E2E O4-F01: la fecha de ejecucion del historial se muestra en hora de Bogota', () => {
-    adminServiceSpy.getHistorialCierresPagina.and.returnValue(of(paginaDe([
-      { id: 'r1', periodoCodigo: '2026-1', fechaEjecucion: '2026-12-11T03:30:00Z', totalEstudiantesProcesados: 1, totalMateriasAfectadas: 1, totalAprobadosAsistencia: 1, totalReprobadosFallas: 0, estado: 'COMPLETADO', ejecutadoPor: 'admin' },
-    ])));
-    component.cargarHistorial();
-    fixture.detectChanges();
-
-    expect(el().textContent).toContain('10/12/2026 22:30');
-  });
-
   it('carga los períodos al abrirse', () => {
     expect(coordServiceSpy.cargarPeriodosAcademicosBase).toHaveBeenCalled();
   });

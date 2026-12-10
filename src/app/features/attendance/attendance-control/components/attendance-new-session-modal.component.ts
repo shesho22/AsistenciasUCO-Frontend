@@ -55,7 +55,7 @@ export interface NuevaSesionSolicitud {
           </p>
         }
         <p class="text-[11px] text-primary-800 bg-primary-50 border border-primary-100 rounded-lg px-3 py-2">
-          Las fechas y horas se interpretan en la hora institucional de Colombia (<strong>{{ timeZone.zone() }}</strong>), sin importar la zona de tu navegador.
+          Las fechas y horas se interpretan en la zona IANA activa: <strong>{{ timeZone.zone() }}</strong>.
         </p>
         @if (errorMensaje(); as mensaje) {
           <p role="alert" data-testid="error-sesion" class="text-xs font-medium text-danger-800 bg-danger-50 border border-danger-200 rounded-lg px-3 py-2 break-words">{{ mensaje }}</p>
