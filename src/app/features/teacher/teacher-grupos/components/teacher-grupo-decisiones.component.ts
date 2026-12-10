@@ -20,6 +20,7 @@ import { REALTIME_EVENT_TYPE } from '../../../../core/realtime/model/realtime-ev
 import { ToastService } from '../../../../shared/components/toast/toast.component';
 import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import { getApiErrorMessage } from '../../../../core/api/errors/api-error.util';
+import { classifyLoadError } from '../../../../core/api/errors/load-error.util';
 import { SemaforoAsistenciaComponent } from '../../../../shared/components/semaforo-asistencia/semaforo-asistencia.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { FechaCortaPipe } from '../../../../shared/pipes/fecha-hora.pipes';
@@ -42,7 +43,12 @@ import {
   imports: [DecimalPipe, FechaCortaPipe, SemaforoAsistenciaComponent, EmptyStateComponent, RevisionDecisionModalComponent, TablaDatosComponent],
   template: `
     @if (error(); as msg) {
-      <div class="p-3.5 rounded-xl bg-danger-50 border border-danger-200 text-xs text-danger-800" role="alert">{{ msg }}</div>
+      <div class="p-3.5 rounded-xl bg-danger-50 border border-danger-200 text-xs text-danger-800 flex items-center justify-between gap-3" role="alert">
+        <span>{{ msg }}</span>
+        @if (reintentable()) {
+          <button type="button" data-testid="decisiones-reintentar" class="font-bold underline whitespace-nowrap" (click)="cargar()">Reintentar</button>
+        }
+      </div>
     }
 
     @if (totalPendientes() > 0) {
@@ -155,6 +161,8 @@ export class TeacherGrupoDecisionesComponent {
 
   protected readonly pendientes = signal<RevisionCancelacion[]>([]);
   protected readonly error = signal<string | null>(null);
+  /** N4: un 401/403/501 no mejora al reintentar; el resto (503, red, 500) sí. */
+  protected readonly reintentable = signal(false);
   protected readonly modalAbierto = signal(false);
   protected readonly seleccionada = signal<RevisionCancelacion | null>(null);
 
@@ -185,6 +193,8 @@ export class TeacherGrupoDecisionesComponent {
       const grupo = this.grupoId();
       untracked(() => {
         this.pagina.set(1);
+        // N13: un error del grupo anterior no se arrastra al nuevo (ni al quedar sin grupo).
+        this.error.set(null);
         if (!grupo) {
           this.pendientes.set([]);
           this.totalPendientes.set(0);
@@ -207,7 +217,7 @@ export class TeacherGrupoDecisionesComponent {
     this.decisionRegistrada.emit();
   }
 
-  private cargar(): void {
+  protected cargar(): void {
     this.suscripcionCarga?.unsubscribe();
     this.suscripcionCarga = this.servicio
       .consultarDocente({ soloPendientes: true, grupoId: this.grupoId(), pagina: this.pagina(), tamano: this.tamanoPagina() })
@@ -230,6 +240,8 @@ export class TeacherGrupoDecisionesComponent {
           this.pendientes.set([]);
           this.totalPendientes.set(0);
           this.error.set(getApiErrorMessage(err));
+          const estado = (err as { status?: number } | null)?.status;
+          this.reintentable.set(estado !== 401 && estado !== 403 && estado !== 501 && classifyLoadError(err).kind !== 'AUTORIZACION');
         },
       });
   }
