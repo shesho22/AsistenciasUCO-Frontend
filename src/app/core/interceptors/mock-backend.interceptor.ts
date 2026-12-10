@@ -4,6 +4,8 @@ import { Observable, of, delay, throwError } from 'rxjs';
 import { mockStore } from '../mocks/mock-data-store';
 import { respuestaConsultasTransversales } from '../mocks/mock-consultas-transversales';
 import { mockSesionesCalendario } from '../mocks/mock-calendario-sesiones';
+import { codigoMatriculaMock, nombreMatriculaMock } from '../mocks/mock-matricula';
+import { esErrorRutaMock, respuestaRutasBackend } from '../mocks/mock-rutas-backend';
 import { respuestaIndicadores } from '../mocks/mock-indicadores';
 import { respuestaSeguimiento } from '../mocks/mock-seguimiento';
 import { MOCK_DOCUMENT_TYPES } from '../services/catalog.service';
@@ -97,11 +99,6 @@ function vinculoMock(
   };
 }
 
-/** Codigo de estado de matricula del backend real (`A` activo, `I` inactivo) a partir del estado del directorio del mock. */
-function codigoMatriculaMock(estado: string): string {
-  return estado === 'ACTIVO' ? 'A' : 'I';
-}
-
 /**
  * Matriculas del grupo de una ruta `/docente/grupos/{id}/...` (o `/coordinador/grupos/{id}/...`, PAG-SERVIDOR lote 2) filtradas por `busqueda` (nombre o documento) y la pagina pedida,
  * como las resuelve el SP del backend. Las usan el padron, la matriz y el resumen por horas para devolver el mismo orden y filtro.
@@ -120,8 +117,9 @@ function matriculasDelGrupoMock(url: string, params: { get(nombre: string): stri
       documento: e.documento,
       nombreCompleto: e.nombreCompleto,
       correo: e.correo,
-      codigoEstado: e.estadoMatricula,
-      nombreEstado: e.estadoMatricula,
+      // TD-112: como el backend, el codigo es `A`/`I` y el nombre el texto institucional (antes salia `ACTIVO`).
+      codigoEstado: codigoMatriculaMock(e.estadoMatricula),
+      nombreEstado: nombreMatriculaMock(e.estadoMatricula),
     }));
   return { grupoId, pagina, tamano, matriculados };
 }
@@ -1308,6 +1306,20 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (url.endsWith('/admin/notificaciones/prueba') && method === 'POST') {
     return of(okResponse({ exitoso: true }, 'Correo institucional de prueba despachado con éxito al servicio de notificaciones.')).pipe(delay(350));
+  }
+
+  // TD-112: rutas GET del backend real que antes caian en 501 (configuracion, bandejas de revision, sesiones v2, indicadores del admin...).
+  const rutaBackend = respuestaRutasBackend(req, url);
+  if (rutaBackend) {
+    if (esErrorRutaMock(rutaBackend)) {
+      return throwError(() => new HttpErrorResponse({ status: rutaBackend.estado, error: { message: rutaBackend.mensaje } })).pipe(delay(200));
+    }
+    if (rutaBackend.esPagina && Array.isArray(rutaBackend.datos)) {
+      const pagina = Number(req.params.get('pagina') ?? 1);
+      const tamano = Number(req.params.get('tamano') ?? 10);
+      return of(okPageResponse(rutaBackend.datos, pagina, tamano, rutaBackend.total)).pipe(delay(200));
+    }
+    return of(okResponse(rutaBackend.datos, undefined, rutaBackend.total)).pipe(delay(200));
   }
 
   // En modo mock una ruta API desconocida nunca debe alcanzar backend real.

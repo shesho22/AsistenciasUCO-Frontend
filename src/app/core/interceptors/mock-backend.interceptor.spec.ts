@@ -1013,12 +1013,16 @@ describe('mockBackendInterceptor', () => {
     }));
   });
 
-  it('los catálogos de administración de tipos de programa siguen sin simular', () => {
+  it('TD-112: el catálogo de tipos de programa del administrador se simula con la forma del backend (antes caía en 501)', fakeAsync(() => {
     auth.setMockMode(true);
-    let error: HttpErrorResponse | undefined;
-    httpClient.get(`${environment.apiUrl}/admin/tipos-programa`).subscribe({ error: (value) => (error = value) });
-    expect(error?.status).toBe(501);
-  });
+    let respuesta: SobreDatos<{ id: string; codigo: string; nombre: string; activo: boolean }[]> | undefined;
+    httpClient.get<SobreDatos<{ id: string; codigo: string; nombre: string; activo: boolean }[]>>(`${environment.apiUrl}/admin/tipos-programa`)
+      .subscribe((r) => (respuesta = r));
+    tick(300);
+    expect(respuesta?.exitoso).toBeTrue();
+    expect(respuesta?.datos.map((t) => t.codigo)).toEqual(['PREGRADO', 'POSGRADO']);
+  }));
+
   it('PAG-SERVIDOR lote 1: simula «Mis materias» paginado con búsqueda sin tildes', fakeAsync(() => {
     auth.setMockMode(true);
     const primera = mockStore.materiasEstudiante[0];
