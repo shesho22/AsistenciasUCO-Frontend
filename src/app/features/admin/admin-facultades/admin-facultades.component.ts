@@ -1,3 +1,4 @@
+import { ErrorCargaComponent } from '../../../shared/components/error-carga/error-carga.component';
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -32,7 +33,7 @@ const NOMBRE_MAXIMO = 50;
 @Component({
     selector: 'app-admin-facultades',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ModalComponent, PageHeaderComponent, FormsModule, TablaDatosComponent, BadgeComponent, ActionMenuComponent],
+    imports: [ModalComponent, PageHeaderComponent, FormsModule, TablaDatosComponent, BadgeComponent, ActionMenuComponent, ErrorCargaComponent],
     template: `
     <div class="space-y-4 animate-fade-in">
       <!-- ================= HEADER & BREADCRUMB ================= -->
@@ -148,7 +149,11 @@ const NOMBRE_MAXIMO = 50;
         </div>
 
         <!-- ================= LISTADO DE FACULTADES ================= -->
-        @if (listado.filas().length === 0) {
+        @if (listado.error(); as falla) {
+          <app-error-carga [error]="falla" (reintentar)="listado.reintentar()" />
+        } @else if (listado.cargando() && listado.filas().length === 0) {
+          <p role="status" class="py-6 text-center text-sm text-warm-600" data-testid="facultades-cargando">Cargando facultades...</p>
+        } @else if (listado.filas().length === 0) {
           <div class="superficie p-12 text-center">
             <div class="w-12 h-12 rounded-full bg-warm-100 text-warm-400 flex items-center justify-center mx-auto mb-3">
               <svg aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
