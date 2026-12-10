@@ -166,26 +166,16 @@ interface GrupoForm {
                   }
                 </select>
               </label>
-              <!-- E2E N1: con más de un período abierto (en curso o en planeación) el coordinador elige en cuál crea el grupo; por defecto, el período en curso (DEC-076). -->
-              @if (periodosParaCrear().length > 1) {
-                <label class="text-xs font-semibold text-warm-700">Período académico
-                  <select name="idPeriodoAcademico" data-testid="selector-periodo-creacion" [ngModel]="periodoCreacion()?.id" (ngModelChange)="periodoElegido.set($event)" class="mt-1 w-full px-3 py-2 border border-warm-200 rounded-xl text-sm">
-                    @for (p of periodosParaCrear(); track p.id) {
-                      <option [value]="p.id">{{ p.nombre }}{{ p.estado === 'ACTIVO' ? ' (en curso)' : ' (en planeación)' }}</option>
-                    }
-                  </select>
-                </label>
-              } @else {
-                <div class="text-xs font-semibold text-warm-700">Período académico
-                  <p data-testid="periodo-creacion" class="mt-1 w-full px-3 py-2 border border-warm-100 bg-warm-50 rounded-xl text-sm font-normal text-warm-800">
-                    @if (periodoCreacion(); as periodo) {
-                      {{ periodo.nombre }} (en curso)
-                    } @else {
-                      Se asignará el próximo período en planeación
-                    }
-                  </p>
-                </div>
-              }
+              <!-- DEC-076: el período no se elige; el grupo se crea en el período en curso (estado ACTIVO que calcula la base). -->
+              <div class="text-xs font-semibold text-warm-700">Período académico
+                <p data-testid="periodo-creacion" class="mt-1 w-full px-3 py-2 border border-warm-100 bg-warm-50 rounded-xl text-sm font-normal text-warm-800">
+                  @if (periodoCreacion(); as periodo) {
+                    {{ periodo.nombre }} (en curso)
+                  } @else {
+                    Se asignará el próximo período en planeación
+                  }
+                </p>
+              </div>
             }
             <label class="text-xs font-semibold text-warm-700">Código del grupo
               <input name="codigo" type="number" min="1" step="1" [(ngModel)]="form.codigo" class="mt-1 w-full px-3 py-2 border border-warm-200 rounded-xl text-sm" />
@@ -361,12 +351,7 @@ export class CoordinatorGroupsComponent implements OnInit {
    * DEC-076: período en el que se crea el grupo: el que el servidor marca como ACTIVO (vigente hoy). Sin uno en curso no se
    * envía período y la base toma el próximo en PLANEACION. Un período ya terminado no recibe grupos (la base responde PER_010).
    */
-  /** E2E N1: períodos que admiten grupos nuevos (un período CERRADO o INACTIVO no, la base responde PER_010). */
-  readonly periodosParaCrear = computed(() => this.periodos().filter((p) => p.estado === 'ACTIVO' || p.estado === 'PLANEACION'));
-  readonly periodoElegido = signal<string>('');
-  readonly periodoCreacion = computed(
-    () => this.periodosParaCrear().find((p) => p.id === this.periodoElegido()) ?? this.periodos().find((p) => p.estado === 'ACTIVO') ?? null
-  );
+  readonly periodoCreacion = computed(() => this.periodos().find((p) => p.estado === 'ACTIVO') ?? null);
   docentes = signal<DocentePrograma[]>([]);
   /** Fallo al cargar las asignaturas, docentes o periodos del formulario: se muestra con reintento, no como listas vacías. */
   errorCatalogos = signal<LoadErrorState | null>(null);
@@ -545,7 +530,6 @@ export class CoordinatorGroupsComponent implements OnInit {
   abrirCrear(): void {
     this.modo.set('CREAR');
     this.grupoEditado = null;
-    this.periodoElegido.set('');
     this.form = this.formVacio();
     this.errorGuardado.set(null);
     this.limpiarPrevisualizacion();

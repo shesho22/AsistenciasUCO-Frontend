@@ -222,22 +222,18 @@ describe('CoordinatorGroupsComponent (F1: grupos y horario semanal)', () => {
     expect(courseService.getCoordinatorCoursesPage).toHaveBeenCalledTimes(2);
   });
 
-  // E2E N1 (cambio formal de DEC-076): con varios períodos abiertos se elige; el predeterminado es el período en curso.
-  it('E2E N1: ofrece los períodos abiertos, preselecciona el en curso y envía el elegido al crear', () => {
+  // DEC-076: el período no se elige; se muestra el que el servidor marca como ACTIVO y se envía su id.
+  it('DEC-076: sin selector de período, muestra el período en curso y lo envía al crear', () => {
     fixture.nativeElement.querySelector('[data-testid="nuevo-grupo"]').click();
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    const select = el.querySelector('[data-testid="selector-periodo-creacion"]') as HTMLSelectElement;
-    expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual(['2026-2 (en curso)', '2027-1 (en planeación)']);
+    expect(el.querySelector('select[name="idPeriodoAcademico"]')).toBeNull();
+    expect(el.querySelector('[data-testid="periodo-creacion"]')?.textContent).toContain('2026-2 (en curso)');
 
     courseService.crearGrupo.and.returnValue(of({ exitoso: true, mensajeUsuario: 'Grupo creado.', datos: { id: 'g9', mensajeUsuario: '' } }));
     Object.assign(component.form, { idAsignatura: 'a', codigo: 9, nombre: 'G9', idDocente: 'd' });
     component.guardar();
     expect(courseService.crearGrupo.calls.mostRecent().args[0].idPeriodoAcademico).toBe('per-1');
-
-    component.periodoElegido.set('per-2');
-    component.guardar();
-    expect(courseService.crearGrupo.calls.mostRecent().args[0].idPeriodoAcademico).toBe('per-2');
   });
 
   it('DEC-076: sin período en curso no envía período (la base toma el próximo en planeación) y lo explica', () => {
