@@ -1,9 +1,6 @@
 import { FechaHoraCortaPipe } from '../../../shared/pipes/fecha-hora.pipes';
 import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
-import { sumarDias } from '../../../core/utils/semana.util';
-import { formatInstantInTimeZone } from '../../../core/time/session-timezone.util';
-import { ZONA_INSTITUCIONAL } from '../../../core/time/zona-institucional';
 import { FormsModule } from '@angular/forms';
 import { ConsultasTransversalesService } from '../../../core/services/consultas-transversales.service';
 import { EventoAuditoriaItem } from '../../../core/models/consultas-transversales.model';
@@ -20,23 +17,24 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 export const DIAS_AUDITORIA_POR_DEFECTO = 7;
 export const DIAS_AUDITORIA_MAXIMO = 90;
 const MS_DIA = 24 * 60 * 60 * 1000;
-const DESFASE_BOGOTA = '-05:00';
 
-/** Fecha civil (yyyy-MM-dd) en America/Bogota, desplazada `dias` respecto al instante `base`. */
+/** Fecha local (yyyy-MM-dd) desplazada `dias` respecto a `base`. */
 export function fechaLocal(base: Date, dias = 0): string {
-  const hoy = formatInstantInTimeZone(base.toISOString(), ZONA_INSTITUCIONAL).date;
-  return sumarDias(hoy, dias);
+  const fecha = new Date(base.getFullYear(), base.getMonth(), base.getDate() + dias);
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${fecha.getFullYear()}-${mes}-${dia}`;
 }
 
 /**
- * Convierte el rango de días de Bogotá [desde, hasta] en el rango UTC [desde 00:00, día siguiente a hasta 00:00) que
+ * Convierte el rango de días locales [desde, hasta] en el rango UTC [desde 00:00, día siguiente a hasta 00:00) que
  * espera el backend; `null` si falta una fecha, el orden es inválido o supera el máximo de días.
  */
 export function rangoUtc(desde: string, hasta: string): { desde: string; hasta: string } | null {
   if (!desde || !hasta) return null;
-  const inicio = new Date(`${desde}T00:00:00${DESFASE_BOGOTA}`);
-  const siguiente = /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? sumarDias(hasta, 1) : '';
-  const fin = new Date(`${siguiente}T00:00:00${DESFASE_BOGOTA}`);
+  const inicio = new Date(`${desde}T00:00:00`);
+  const finInclusivo = new Date(`${hasta}T00:00:00`);
+  const fin = new Date(finInclusivo.getFullYear(), finInclusivo.getMonth(), finInclusivo.getDate() + 1);
   if (Number.isNaN(inicio.getTime()) || Number.isNaN(fin.getTime()) || fin <= inicio) return null;
   if (Math.round((fin.getTime() - inicio.getTime()) / MS_DIA) > DIAS_AUDITORIA_MAXIMO) return null;
   return { desde: inicio.toISOString(), hasta: fin.toISOString() };

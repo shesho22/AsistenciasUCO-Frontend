@@ -1,9 +1,7 @@
 /**
- * Formato unico de fechas y horas (CULM-001 transversal): zona institucional (America/Bogota) por defecto,
- * nunca la del navegador, sin segundos ni "UTC" visibles. El instante original se conserva para `title`.
+ * Formato unico de fechas y horas (CULM-001 transversal): zona del navegador (o la indicada),
+ * sin segundos ni "UTC" visibles. El instante original se conserva para `title`.
  */
-import { ZONA_INSTITUCIONAL } from '../../core/time/zona-institucional';
-
 const SIN_DATO = '—';
 const SOLO_HORA = /^(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/;
 const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -26,10 +24,10 @@ export function aFecha(valor: ValorTemporal): Date | null {
   return Number.isNaN(fecha.getTime()) ? null : fecha;
 }
 
-/** Zona con la que formatear: las fechas civiles no se convierten; el resto usa la indicada o la institucional. */
-function zonaDe(valor: ValorTemporal, timeZone: string | undefined): string {
+/** Zona con la que formatear: las fechas civiles no se convierten; el resto usa la indicada o, sin ella, la del navegador. */
+function zonaDe(valor: ValorTemporal, timeZone: string | undefined): string | undefined {
   if (typeof valor === 'string' && SOLO_FECHA.test(valor)) return 'UTC';
-  return timeZone ?? ZONA_INSTITUCIONAL;
+  return timeZone;
 }
 
 function limpiar(texto: string): string {

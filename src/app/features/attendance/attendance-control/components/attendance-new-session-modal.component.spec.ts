@@ -141,12 +141,12 @@ describe('AttendanceNewSessionModalComponent: ajustar horario de una sesión', (
     expect(body.querySelector('[data-testid="error-sesion"]')).toBeNull();
   });
 
-  it('E2E-O4-F02: el aviso declara America/Bogota como zona de las horas del formulario', () => {
+  it('E2E-OLA4-ZONA: el aviso declara la zona IANA activa (la del navegador) de las horas del formulario', () => {
     abrir(sesion());
     const texto = (fixture.nativeElement as HTMLElement).ownerDocument.body.textContent ?? '';
-    expect(texto).toContain('America/Bogota');
-    expect(texto).toContain('hora institucional de Colombia');
-    expect(texto).not.toContain('zona IANA activa');
+    expect(texto).toContain('zona IANA activa');
+    expect(texto).toContain(TestBed.inject(SessionTimeZoneService).zone());
+    expect(texto).not.toContain('hora institucional');
   });
 
   it('precarga título, fecha y horario de la sesión y cambia el título y el botón', () => {
