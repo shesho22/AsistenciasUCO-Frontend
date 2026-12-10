@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { TeacherGruposListComponent } from './components/teacher-grupos-list.component';
 import { convertToParamMap, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -270,6 +272,15 @@ describe('TeacherGruposComponent', () => {
     component.cargarSesiones('crs-1');
 
     expect(matrizService.consultarResumenSesiones).toHaveBeenCalledOnceWith('crs-1');
+  });
+
+  it('E2E N7: «Ver Grupo» de la lista abre el hub del grupo (no la asistencia vacía)', () => {
+    const lista = fixture.debugElement.query(By.directive(TeacherGruposListComponent)).componentInstance as TeacherGruposListComponent;
+    router.navigate.calls.reset();
+    lista.seleccionarGrupo.emit(course);
+    expect(component.selectedCourse()).toEqual(course);
+    expect(component.vistaActual()).toBe('HUB_GRUPO');
+    expect(router.navigate).not.toHaveBeenCalledWith(['/app/asistencia'], jasmine.anything());
   });
 
   it('al seleccionar un grupo de la lista, navega a la vista de asistencia del curso', () => {
