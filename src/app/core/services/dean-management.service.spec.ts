@@ -105,6 +105,19 @@ describe('DeanManagementService', () => {
     req.flush(paginaApi(backendDtos));
   });
 
+  it('E2E F-15: el estado del coordinador sale de estaActivoCoordinador, no del estado del programa', () => {
+    let estados: string[] = [];
+    service.getCoordinadores({ pagina: 1, tamano: 10 }).subscribe((res) => (estados = res.elementos.map((c) => c.estado)));
+    http.expectOne((r) => r.url === `${environment.apiUrl}/decano/coordinadores`).flush(
+      paginaApi([
+        { id: 'c1', numeroIdentificacion: '1', estaActivoCoordinador: true, estado: 'INACTIVO' },
+        { id: 'c2', numeroIdentificacion: '2', estaActivoCoordinador: false, estado: 'ACTIVO' },
+        { id: 'c3', numeroIdentificacion: '3', estado: 'INACTIVO' },
+      ])
+    );
+    expect(estados).toEqual(['ACTIVO', 'INACTIVO', 'INACTIVO']);
+  });
+
   it('CIERRE-W1B: envía pagina, tamano y los filtros opcionales al servidor y devuelve el total real', () => {
     let total = 0;
     service.getCoordinadores({ pagina: 3, tamano: 6, busqueda: '  ana ', estaActivo: false, sinPrograma: true })

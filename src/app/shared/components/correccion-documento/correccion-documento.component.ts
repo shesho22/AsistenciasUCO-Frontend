@@ -48,7 +48,7 @@ const CLASE_CONTROL =
       } @else {
         <p class="text-xs text-warm-600" data-testid="documento-solo-lectura">
           Documento: <span class="font-mono font-semibold text-warm-800">{{ codigoTipoActual() }} {{ numeroActual() }}</span>
-          (no se puede modificar).
+          (no se modifica desde esta pantalla).
         </p>
       }
 

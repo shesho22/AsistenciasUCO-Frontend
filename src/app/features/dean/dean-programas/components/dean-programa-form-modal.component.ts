@@ -240,6 +240,7 @@ export class DeanProgramaFormModalComponent implements OnInit {
   }
 
   enviar(): void {
+    if (this.guardando()) return;
     this.intentado.set(true);
     if (!this.valido()) {
       return;
