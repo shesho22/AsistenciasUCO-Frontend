@@ -82,7 +82,7 @@ type PestanaModulo = 'DIRECTORIO';
             type="text"
             [ngModel]="searchDirectorio()"
             (ngModelChange)="onDirectorioSearchChange($event)"
-            placeholder="Buscar estudiante por documento, código universitario o nombre..."
+            placeholder="Buscar estudiante por nombre, correo o documento..."
             class="w-full pl-10 pr-4 py-2.5 bg-white border border-warm-200 rounded-xl text-sm text-warm-900 placeholder-warm-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 shadow-warm-sm"
           />
           <svg class="w-4 h-4 text-warm-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

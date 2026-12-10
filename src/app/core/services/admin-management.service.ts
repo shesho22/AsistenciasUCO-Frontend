@@ -8,6 +8,7 @@ import { ApiPageResponse as PaginaServidor } from '../api/models/api-page-respon
 import {
   DecanoItem,
   FacultadItem,
+  IndicadoresFacultades,
   AreaConocimientoItem,
   TipoProgramaItem,
   ParametroAdminDto,
@@ -209,6 +210,13 @@ export class AdminManagementService {
         return { ...res, datos: [] };
       })
     );
+  }
+
+  /** E2E P3 F5: total, activas, inactivas y con decano de las facultades, sin traer la lista completa. */
+  getIndicadoresFacultades(): Observable<IndicadoresFacultades> {
+    return this.http
+      .get<ApiResponse<IndicadoresFacultades>>(`${environment.apiUrl}/admin/facultades/indicadores`)
+      .pipe(map((res) => res.datos ?? { total: 0, activas: 0, inactivas: 0, conDecano: 0 }));
   }
 
   /** Lleva el FacultadItemDTO del backend al modelo de presentación (lista completa y página del servidor). */

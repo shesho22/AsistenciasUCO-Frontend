@@ -732,6 +732,20 @@ describe('AdminManagementService', () => {
       expect(res?.elementos[0].estado).toBe('INACTIVO');
     });
 
+    it('E2E P3 F5: getIndicadoresFacultades pide los cuatro totales y devuelve ceros si el cuerpo viene vacío', () => {
+      let res: { total: number; activas: number; inactivas: number; conDecano: number } | undefined;
+      service.getIndicadoresFacultades().subscribe((r) => (res = r));
+      http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({
+        exitoso: true,
+        datos: { total: 7, activas: 5, inactivas: 2, conDecano: 4 },
+      });
+      expect(res).toEqual({ total: 7, activas: 5, inactivas: 2, conDecano: 4 });
+
+      service.getIndicadoresFacultades().subscribe((r) => (res = r));
+      http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true });
+      expect(res).toEqual({ total: 0, activas: 0, inactivas: 0, conDecano: 0 });
+    });
+
     it('getFacultadesPagina omite búsqueda y estado vacíos y tolera una página sin elementos', () => {
       let total = -1;
       service.getFacultadesPagina({ busqueda: null, estaActiva: null, pagina: 1, tamano: 10 }).subscribe((r) => (total = r.elementos.length));

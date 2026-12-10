@@ -570,6 +570,13 @@ describe('CoordinatorManagementService', () => {
       expect(normalizarPeriodoAcademico({ id: 'm', codigo: '2027-1', nombre: 'Mock', estado: 'INACTIVO' }).codigo).toBe('2027-1');
     });
 
+    it('E2E P3 F-23: normalizarPeriodoAcademico conserva cierreEjecutado que informa la base y no lo inventa si falta', () => {
+      const dto = { id: 'p', idInstitucion: 'i', nombre: '2026-1', fechaInicio: '2026-02-01', fechaFin: '2026-06-30', estado: 'CERRADO' as const };
+      expect(normalizarPeriodoAcademico({ ...dto, cierreEjecutado: true }).cierreEjecutado).toBeTrue();
+      expect(normalizarPeriodoAcademico({ ...dto, cierreEjecutado: false }).cierreEjecutado).toBeFalse();
+      expect('cierreEjecutado' in normalizarPeriodoAcademico(dto)).toBeFalse();
+    });
+
     it('normalizarPeriodoAcademico no calcula un estado cuando el backend no lo envía', () => {
       const periodo = normalizarPeriodoAcademico({ id: 'p', nombre: '2030-1', fechaInicio: '2030-02-01', fechaFin: '2030-06-30' });
       expect(periodo.estado).toBeUndefined();
