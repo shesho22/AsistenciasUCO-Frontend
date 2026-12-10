@@ -158,6 +158,21 @@ describe('AdminFestivosComponent (CULM-001 B.1, pantalla 3.7)', () => {
     expect(service.consultar).toHaveBeenCalledOnceWith(2028, 1, 15);
   });
 
+  it('E2E ola 4: un año inválido no deja visible el error de la consulta anterior', () => {
+    service.consultar.and.returnValue(throwError(() => apiError(500, 'ERR', 'Falló la consulta anterior')));
+    crear();
+    expect(el().textContent).toContain('Falló la consulta anterior');
+
+    const input = q('anio-input') as HTMLInputElement;
+    input.value = 'abc';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(el().textContent).toContain('Escriba un año de 4 dígitos.');
+    expect(el().textContent).not.toContain('Falló la consulta anterior');
+  });
+
   it('B1-F-32 pagina los festivos en la tabla compartida (15 por página, 15/30/50)', () => {
     crear();
     expect(el().querySelector('app-pagination')).not.toBeNull();

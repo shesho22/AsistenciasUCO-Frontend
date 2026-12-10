@@ -1,8 +1,6 @@
-import { Injectable, OnDestroy, computed, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import {
-  browserTimeZone,
   currentDateInTimeZone,
-  detectedBrowserTimeZone,
   formatInstantInTimeZone,
   localSessionToInstants,
   LocalSessionInput,
@@ -10,71 +8,44 @@ import {
   presentTemporalValue,
   timeZoneOffsetLabel,
 } from '../time/session-timezone.util';
+import { ZONA_INSTITUCIONAL } from '../time/zona-institucional';
 import type { ClassSession } from '../models/attendance.model';
 
-export type SessionTimeZoneMode = 'auto' | 'manual';
-/** Origen de la zona efectiva: navegador (automática), respaldo `UTC` si el navegador no informa zona, o manual. */
-export type SessionTimeZoneSource = 'browser' | 'fallback' | 'manual';
 export type TemporalPart = 'datetime' | 'date' | 'time';
 
-const STORAGE_KEY = 'asistenciasuco.session-timezone';
+/** Clave de la preferencia de zona que guardaba la version anterior; se elimina porque la zona ya no es elegible. */
+const LEGACY_STORAGE_KEY = 'asistenciasuco.session-timezone';
 
 /**
- * Zona horaria efectiva de la aplicación (APP-04). Por defecto es AUTOMÁTICA: la zona IANA del navegador
- * (`Intl.DateTimeFormat().resolvedOptions().timeZone`), sin geolocalización, IP ni idioma. Los instantes UTC se
- * conservan como fuente de verdad y solo se formatean aquí para presentación; nunca se persisten convertidos.
+ * Zona horaria efectiva de la aplicación: SIEMPRE la institucional (`America/Bogota`), sin importar la zona del
+ * navegador ni preferencias guardadas. Los instantes UTC se conservan como fuente de verdad y solo se formatean aquí
+ * para presentación; nunca se persisten convertidos.
  */
 @Injectable({ providedIn: 'root' })
-export class SessionTimeZoneService implements OnDestroy {
-  readonly mode = signal<SessionTimeZoneMode>('auto');
-  readonly zone = signal<string>(browserTimeZone());
-  readonly zoneSource = signal<SessionTimeZoneSource>(detectedBrowserTimeZone() ? 'browser' : 'fallback');
+export class SessionTimeZoneService {
+  readonly zone = signal<string>(ZONA_INSTITUCIONAL);
   readonly zoneLabel = computed(() => {
     const zone = this.zone();
-    const offset = timeZoneOffsetLabel(zone);
-    const origin = {
-      browser: 'automática del navegador',
-      fallback: 'respaldo: el navegador no informó su zona',
-      manual: 'selección manual',
-    }[this.zoneSource()];
-    return `${zone} (${offset}, ${origin})`;
+    return `${zone} (${timeZoneOffsetLabel(zone)}, hora institucional)`;
   });
 
-  private readonly onBrowserResume = (): void => {
-    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') this.refreshAutomaticZone();
-  };
-
   constructor() {
-    this.restorePreference();
-    // La zona del sistema puede cambiar con la pestaña abierta (viaje, ajuste del SO): se recalcula al volver a
-    // ella sin exigir recarga ni cierre de sesión. Recargar también la recalcula al construir el servicio.
-    if (typeof window !== 'undefined') window.addEventListener('focus', this.onBrowserResume);
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onBrowserResume);
+    try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      // Sin almacenamiento disponible no hay preferencia que limpiar.
+    }
   }
 
-  ngOnDestroy(): void {
-    if (typeof window !== 'undefined') window.removeEventListener('focus', this.onBrowserResume);
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onBrowserResume);
-  }
-
-  setAutomatic(): void {
-    this.mode.set('auto');
-    this.applyBrowserZone();
-    this.persist('auto');
-  }
-
+  /** Solo para pruebas: fija otra zona para verificar conversiones. La aplicación nunca la invoca. */
   setManualTimeZone(timeZone: string): void {
-    // La validación real de IANA la realiza Intl en la conversión; se fuerza una
-    // operación de formato aquí para no persistir una preferencia inválida.
     new Intl.DateTimeFormat('en-US', { timeZone }).format();
-    this.mode.set('manual');
     this.zone.set(timeZone);
-    this.zoneSource.set('manual');
-    this.persist(timeZone);
   }
 
-  refreshAutomaticZone(): void {
-    if (this.mode() === 'auto') this.applyBrowserZone();
+  /** Solo para pruebas: vuelve a la zona institucional. */
+  setAutomatic(): void {
+    this.zone.set(ZONA_INSTITUCIONAL);
   }
 
   currentDate(): string {
@@ -160,33 +131,4 @@ export class SessionTimeZoneService implements OnDestroy {
       ? this.displayInstant(session.fechaHoraFin).time
       : session.endTime;
   }
-
-  private restorePreference(): void {
-    if (typeof localStorage === 'undefined') return;
-    const preference = localStorage.getItem(STORAGE_KEY);
-    if (!preference || preference === 'auto') {
-      this.refreshAutomaticZone();
-      return;
-    }
-    try {
-      this.setManualTimeZone(preference);
-    } catch {
-      localStorage.removeItem(STORAGE_KEY);
-      this.refreshAutomaticZone();
-    }
-  }
-
-  private applyBrowserZone(): void {
-    this.zone.set(browserTimeZone());
-    this.zoneSource.set(detectedBrowserTimeZone() ? 'browser' : 'fallback');
-  }
-
-  private persist(value: string): void {
-    try {
-      localStorage.setItem(STORAGE_KEY, value);
-    } catch {
-      // La preferencia es opcional; la sesión sigue usando el signal en memoria.
-    }
-  }
 }
-

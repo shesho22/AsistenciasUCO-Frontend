@@ -467,8 +467,7 @@ export class OverviewComponent implements OnInit {
 
   /** Calendario de los próximos 7 días: de él solo se toman las extraordinarias no canceladas (ya aprobadas). */
   private cargarSesionesExtraordinarias(rol: 'DOCENTE' | 'ESTUDIANTE'): void {
-    const hoy = new Date();
-    const civil = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    const civil = this.timeZone.currentDate();
     this.calendarioService
       .consultar(rol, civil, sumarDias(civil, 6))
       .pipe(takeUntilDestroyed(this.destroyRef))

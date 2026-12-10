@@ -14,6 +14,7 @@ import { Course, FranjaHorario } from '../models/course.model';
 import { PrevisualizacionHorarioGrupo, PrevisualizarHorarioPayload } from '../models/horario-grupo.model';
 import { MOCK_COURSES } from '../mocks/course.mock';
 import { AttendanceClaimService } from './attendance-claim.service';
+import { nombreDiaVisible } from '../validation/franjas.util';
 
 @Injectable({
   providedIn: 'root',
@@ -410,15 +411,15 @@ function toFranjasRequest(franjas: FranjaHorario[] | undefined): { dia: string; 
   return franjas?.map((f) => ({ dia: f.dia, horaInicio: f.horaInicio, horaFin: f.horaFin }));
 }
 
-/** Texto del horario semanal: "Lunes 08:00-10:00, Miercoles 08:00-10:00". */
+/** Texto del horario semanal: "Lunes 08:00-10:00, Miércoles 08:00-10:00". */
 export function describirFranjas(franjas: FranjaHorario[] | undefined): string {
-  return (franjas ?? []).map((f) => `${f.nombreDia ?? f.dia} ${f.horaInicio}-${f.horaFin}`).join(', ');
+  return (franjas ?? []).map((f) => `${f.nombreDia ? nombreDiaVisible(f.dia, f.nombreDia) : f.dia} ${f.horaInicio}-${f.horaFin}`).join(', ');
 }
 
 function toFranjas(franjas: GrupoProgramaItem['franjas']): FranjaHorario[] {
   return (franjas ?? []).map((f) => ({
     dia: f.codigoDia,
-    nombreDia: f.nombreDia ?? undefined,
+    nombreDia: f.nombreDia ? nombreDiaVisible(f.codigoDia, f.nombreDia) : undefined,
     horaInicio: f.horaInicio,
     horaFin: f.horaFin,
   }));

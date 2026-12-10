@@ -324,7 +324,7 @@ export class AdminFestivosComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly timeZone = inject(SessionTimeZoneService);
 
-  readonly anioActual = new Date().getFullYear();
+  readonly anioActual = Number(this.timeZone.currentDate().slice(0, 4));
 
   readonly anio = signal<number>(this.anioActual);
   readonly anioTexto = signal<string>(String(this.anioActual));
@@ -384,6 +384,10 @@ export class AdminFestivosComponent implements OnInit {
   aplicarAnioEscrito(): void {
     const texto = this.anioTexto().trim();
     if (!ANIO_VALIDO.test(texto)) {
+      // E2E ola 4: el error de la consulta anterior ya no corresponde a lo que se escribe; solo queda el aviso del año.
+      this.error.set(null);
+      this.errorRecarga.set(null);
+      this.resumen.set(null);
       this.anioInvalido.set(true);
       return;
     }

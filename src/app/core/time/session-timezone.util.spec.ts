@@ -91,6 +91,14 @@ describe('session-timezone.util', () => {
       .toBe('2026-07-16T01:00:00.1234567Z');
   });
 
+  it('E2E-O4-F04: acepta de 1 a 9 decimales (el backend envia 9 en fechaLimiteReclamoUtc)', () => {
+    expect(normalizeRfc3339ToUtc('2026-12-14T04:59:59.999999900Z')).toBe('2026-12-14T04:59:59.999999900Z');
+    expect(normalizeRfc3339ToUtc('2026-12-14T04:59:59.9Z')).toBe('2026-12-14T04:59:59.9Z');
+    expect(formatInstantInTimeZone('2026-12-14T04:59:59.999999900Z', 'America/Bogota'))
+      .toEqual({ date: '2026-12-13', time: '23:59' });
+    expect(() => normalizeRfc3339ToUtc('2026-12-14T04:59:59.1234567891Z')).toThrow();
+  });
+
   it('rechaza minutos imposibles en un offset RFC3339', () => {
     expect(() => normalizeRfc3339ToUtc('2026-07-15T20:00:00+05:99'))
       .toThrowError(/Offset RFC3339 inválido/);

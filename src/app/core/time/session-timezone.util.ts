@@ -34,7 +34,7 @@ export interface LocalDateTimeParts {
 
 const LOCAL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const LOCAL_TIME_PATTERN = /^(\d{2}):(\d{2})$/;
-const RFC3339_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,7}))?(Z|[+-]\d{2}:\d{2})$/;
+const RFC3339_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
 
 function getFormatter(timeZone: string): Intl.DateTimeFormat {
@@ -277,17 +277,6 @@ export function formatInstantInTimeZone(
   return formatParts(epoch, timeZone);
 }
 
-/** Zona IANA que informa el navegador, o `null` si no la informa o no es válida. */
-export function detectedBrowserTimeZone(): string | null {
-  const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return detected && validTimeZone(detected) ? detected : null;
-}
-
-/** Zona efectiva automática: la del navegador o, en su defecto, el respaldo explícito `UTC`. */
-export function browserTimeZone(): string {
-  return detectedBrowserTimeZone() ?? 'UTC';
-}
-
 export function currentDateInTimeZone(timeZone: string): string {
   return formatParts(Date.now(), timeZone).date;
 }
@@ -298,7 +287,7 @@ export type TemporalKind = 'INSTANTE' | 'SIN_ZONA';
 
 export interface PresentedTemporal extends LocalDateTimeParts {
   kind: TemporalKind;
-  /** Instante canónico normalizado a `Z`, con la precisión original (hasta 7 decimales). */
+  /** Instante canónico normalizado a `Z`, con la precisión original (hasta 9 decimales). */
   utc?: string;
 }
 

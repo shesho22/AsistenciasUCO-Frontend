@@ -1,24 +1,35 @@
 /**
- * Formato unico de fechas y horas (CULM-001 transversal): zona local del navegador,
- * sin segundos ni "UTC" visibles. El instante original se conserva para `title`.
+ * Formato unico de fechas y horas (CULM-001 transversal): zona institucional (America/Bogota) por defecto,
+ * nunca la del navegador, sin segundos ni "UTC" visibles. El instante original se conserva para `title`.
  */
+import { ZONA_INSTITUCIONAL } from '../../core/time/zona-institucional';
+
 const SIN_DATO = '—';
 const SOLO_HORA = /^(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/;
 const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export type ValorTemporal = string | Date | number | null | undefined;
 
-/** Convierte a Date. Las fechas sin hora (`2026-11-12`) se interpretan como dia local, sin desfase por UTC. */
+/**
+ * Convierte a Date. Las fechas sin hora (`2026-11-12`) son fechas civiles: se fijan al mediodia UTC y se formatean
+ * con zona `UTC` (ver `zonaDe`), de modo que ninguna zona las desplaza de dia.
+ */
 export function aFecha(valor: ValorTemporal): Date | null {
   if (valor === null || valor === undefined || valor === '') return null;
   let fecha: Date;
   if (typeof valor === 'string') {
     const dia = SOLO_FECHA.exec(valor);
-    fecha = dia ? new Date(Number(dia[1]), Number(dia[2]) - 1, Number(dia[3])) : new Date(valor);
+    fecha = dia ? new Date(Date.UTC(Number(dia[1]), Number(dia[2]) - 1, Number(dia[3]), 12)) : new Date(valor);
   } else {
     fecha = new Date(valor);
   }
   return Number.isNaN(fecha.getTime()) ? null : fecha;
+}
+
+/** Zona con la que formatear: las fechas civiles no se convierten; el resto usa la indicada o la institucional. */
+function zonaDe(valor: ValorTemporal, timeZone: string | undefined): string {
+  if (typeof valor === 'string' && SOLO_FECHA.test(valor)) return 'UTC';
+  return timeZone ?? ZONA_INSTITUCIONAL;
 }
 
 function limpiar(texto: string): string {
@@ -28,7 +39,7 @@ function limpiar(texto: string): string {
 export function formatearFechaCorta(valor: ValorTemporal, timeZone?: string): string {
   const fecha = aFecha(valor);
   if (!fecha) return SIN_DATO;
-  return limpiar(new Intl.DateTimeFormat('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone }).format(fecha));
+  return limpiar(new Intl.DateTimeFormat('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zonaDe(valor, timeZone) }).format(fecha));
 }
 
 export function formatearHoraCorta(valor: ValorTemporal, timeZone?: string): string {
@@ -38,7 +49,7 @@ export function formatearHoraCorta(valor: ValorTemporal, timeZone?: string): str
   }
   const fecha = aFecha(valor);
   if (!fecha) return SIN_DATO;
-  return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(fecha);
+  return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: zonaDe(valor, timeZone) }).format(fecha);
 }
 
 export function formatearRangoHorario(inicio: ValorTemporal, fin: ValorTemporal, timeZone?: string): string {

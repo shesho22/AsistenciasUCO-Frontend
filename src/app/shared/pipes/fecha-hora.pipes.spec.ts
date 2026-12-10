@@ -4,6 +4,22 @@ describe('pipes de fecha y hora (formato unico)', () => {
   const BOGOTA = 'America/Bogota';
   const instante = '2026-11-12T13:00:00Z'; // 08:00 en Bogota (UTC-5)
 
+  describe('zona institucional por defecto (E2E-O4-F01)', () => {
+    it('sin zona explicita todo se presenta en America/Bogota, no en la del navegador', () => {
+      // 19:00-22:00 del 18/10 en Bogota: en Asia/Tokyo seria el 19/10 de 09:00 a 12:00.
+      const inicio = '2026-10-19T00:00:00Z';
+      const fin = '2026-10-19T03:00:00Z';
+      expect(new FechaCortaPipe().transform(inicio)).toBe('dom 18 oct');
+      expect(new HoraCortaPipe().transform(inicio)).toBe('19:00');
+      expect(new RangoHorarioPipe().transform(inicio, fin)).toBe('19:00–22:00');
+      expect(new FechaHoraCortaPipe().transform(inicio)).toBe('dom 18 oct, 19:00');
+    });
+    it('una fecha civil no se desplaza aunque se pida otra zona', () => {
+      expect(new FechaCortaPipe().transform('2026-11-12', 'Asia/Tokyo')).toBe('jue 12 nov');
+      expect(new FechaCortaPipe().transform('2026-11-12', 'UTC')).toBe('jue 12 nov');
+    });
+  });
+
   describe('fechaCorta', () => {
     const pipe = new FechaCortaPipe();
     it('formatea dia abreviado, numero y mes', () => {

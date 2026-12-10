@@ -129,6 +129,14 @@ describe('AttendanceNewSessionModalComponent: ajustar horario de una sesión', (
     return fixture.componentInstance;
   }
 
+  it('E2E-O4-F02: el aviso declara America/Bogota como zona de las horas del formulario', () => {
+    abrir(sesion());
+    const texto = (fixture.nativeElement as HTMLElement).ownerDocument.body.textContent ?? '';
+    expect(texto).toContain('America/Bogota');
+    expect(texto).toContain('hora institucional de Colombia');
+    expect(texto).not.toContain('zona IANA activa');
+  });
+
   it('precarga título, fecha y horario de la sesión y cambia el título y el botón', () => {
     const modal = abrir(sesion());
     const texto = (fixture.nativeElement as HTMLElement).ownerDocument.body.textContent ?? '';
