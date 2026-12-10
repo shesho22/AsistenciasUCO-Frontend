@@ -110,6 +110,17 @@ describe('DeanGrupoDetalleComponent - Realtime SSE (C-F-54..C-F-56)', () => {
     http.verify();
   });
 
+  it('E2E ola 3: SESION_CANCELADA y SESION_MANUAL_CREADA recargan las sesiones del grupo', () => {
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === `${API}/decano/grupos/${grupoId}`).flush({ exitoso: true, datos: null });
+    http.expectOne((r) => r.url.includes(`${API}/decano/sesiones`)).flush({ exitoso: true, datos: [], total: 0 });
+
+    for (const type of ['SESION_CANCELADA', 'SESION_MANUAL_CREADA']) {
+      events$.next({ eventId: `evt-${type}`, type, occurredAt: '2026-12-10T10:00:00Z', correlationId: null, payload: { idGrupo: grupoId } } as RealtimeEvent);
+      http.expectOne((r) => r.url.includes(`${API}/decano/sesiones`)).flush({ exitoso: true, datos: [], total: 0 });
+    }
+  });
+
   it('C-F-56: al destruir el componente invoca realtimeService.stop()', () => {
     fixture.detectChanges();
 

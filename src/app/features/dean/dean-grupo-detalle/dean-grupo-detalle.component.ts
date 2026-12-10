@@ -269,6 +269,9 @@ export class DeanGrupoDetalleComponent implements OnInit, OnDestroy {
             tipo === REALTIME_EVENT_TYPE.REVISION_CANCELACION_RESOLUCION ||
             tipo === REALTIME_EVENT_TYPE.REVISION_CANCELACION_RESUELTA ||
             tipo === REALTIME_EVENT_TYPE.ASISTENCIAS_SESION_ACTUALIZADAS ||
+            // E2E ola 3: una sesión cancelada o creada a mano cambia la lista de sesiones del grupo.
+            tipo === REALTIME_EVENT_TYPE.SESION_CANCELADA ||
+            tipo === REALTIME_EVENT_TYPE.SESION_MANUAL_CREADA ||
             tipo === 'REVISION_CANCELACION_PROPUESTA' ||
             tipo === 'REVISION_CANCELACION_RESOLUCION'
           ) {
