@@ -16,6 +16,7 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
 import { AvatarComponent } from '../../../../shared/components/avatar/avatar.component';
 import { TomaAsistenciaService } from '../../../../core/services/toma-asistencia.service';
 import { SessionTimeZoneService } from '../../../../core/services/session-timezone.service';
+import { CambiosSinGuardarService } from '../../../../core/services/cambios-sin-guardar.service';
 import { ApiDataResponse } from '../../../../core/api/models/api-data-response.model';
 import {
   AccionMasivaToma,
@@ -341,6 +342,8 @@ export class TomaAsistenciasComponent {
   private readonly tomas = inject(TomaAsistenciaService);
   private readonly zona = inject(SessionTimeZoneService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cambiosSinGuardar = inject(CambiosSinGuardarService);
+  private readonly claveCambios = `toma-${crypto.randomUUID()}`;
 
   readonly toma = input.required<TomaAsistencia>();
   readonly ventanaAbierta = input<boolean>(true);
@@ -481,8 +484,13 @@ export class TomaAsistenciasComponent {
 
     effect(() => {
       const cantidad = this.pendientes();
-      untracked(() => this.sinGuardar.emit(cantidad));
+      untracked(() => {
+        this.sinGuardar.emit(cantidad);
+        // E2E F-03: mientras haya marcas sin guardar la sesión no se renueva con una redirección que las perdería.
+        this.cambiosSinGuardar.registrar(this.claveCambios, cantidad);
+      });
     });
+    this.destroyRef.onDestroy(() => this.cambiosSinGuardar.registrar(this.claveCambios, 0));
 
     // Si la toma deja de ser editable, lo marcado y no guardado no se puede enviar: se descarta.
     effect(() => {

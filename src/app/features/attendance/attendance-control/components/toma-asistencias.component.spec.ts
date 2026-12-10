@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NEVER, of, throwError } from 'rxjs';
 import { ESPERA_BUSQUEDA_TOMA_MS, TomaAsistenciasComponent } from './toma-asistencias.component';
+import { CambiosSinGuardarService } from '../../../../core/services/cambios-sin-guardar.service';
 import { TomaAsistenciaService } from '../../../../core/services/toma-asistencia.service';
 import { RealtimeService } from '../../../../core/realtime/realtime.service';
 import {
@@ -233,6 +234,16 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     expect(texto('indicador-sin-guardar')).toContain('1 sin guardar');
     expect(texto('contador-marcados')).toContain('3 de 3');
     expect(conteos.at(-1)).toBe(1);
+  });
+
+  it('E2E F-03: las marcas sin guardar se registran para que la sesión no se renueve por redirección, y se liberan al destruir la toma', () => {
+    const registro = TestBed.inject(CambiosSinGuardarService);
+    crear();
+    expect(registro.hayCambios()).toBeFalse();
+    clic('estado-c-AN');
+    expect(registro.hayCambios()).toBeTrue();
+    fixture.destroy();
+    expect(registro.hayCambios()).toBeFalse();
   });
 
   it('volver al estado guardado deja de contar como cambio', () => {
