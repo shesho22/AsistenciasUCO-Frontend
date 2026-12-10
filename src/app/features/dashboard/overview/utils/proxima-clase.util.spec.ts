@@ -136,6 +136,32 @@ describe('proxima-clase.util', () => {
     });
   });
 
+  describe('hora de pared de Bogotá (E2E ola 4), sin importar la zona del navegador', () => {
+    const clase = { codigoMateria: 'X', nombreMateria: 'Lunes', dia: 'Lunes', horaInicio: '10:00', horaFin: '12:00', subtitulo: 's' };
+    // Lunes 14-dic-2026 08:30 en Bogotá = 13:30 UTC (en Tokio ya es lunes 22:30; en Los Ángeles, lunes 05:30).
+    const ahora = new Date('2026-12-14T13:30:00Z');
+
+    it('calcula el instante de inicio con las 10:00 de Bogotá y dice «Hoy en 1h 30m»', () => {
+      const r = calcularProximaClaseDesdeItems([clase], ahora);
+      expect(r?.fechaProxima.toISOString()).toBe('2026-12-14T15:00:00.000Z');
+      expect(r?.enCurso).toBeFalse();
+      expect(r?.tiempoRestanteTexto).toBe('Hoy en 1h 30m');
+    });
+
+    it('una clase de 08:00 a 09:00 en Bogotá está en curso a las 08:30 de Bogotá', () => {
+      const r = calcularProximaClaseDesdeItems([{ ...clase, horaInicio: '08:00', horaFin: '09:00' }], ahora);
+      expect(r?.enCurso).toBeTrue();
+      expect(r?.tiempoRestanteTexto).toBe('¡En curso ahora!');
+    });
+
+    it('usa el día de la semana de Bogotá: a las 23:30 del domingo de Bogotá (04:30Z del lunes) el lunes es «Mañana»', () => {
+      const domingoNoche = new Date('2026-12-14T04:30:00Z');
+      const r = calcularProximaClaseDesdeItems([{ ...clase, horaInicio: '06:00', horaFin: '08:00' }], domingoNoche);
+      expect(r?.fechaProxima.toISOString()).toBe('2026-12-14T11:00:00.000Z');
+      expect(r?.tiempoRestanteTexto).toContain('Mañana');
+    });
+  });
+
   describe('sesiones con fecha concreta (extraordinarias)', () => {
     const base = { codigoMateria: 'X', nombreMateria: 'Extra', dia: 'Lunes', horaInicio: '08:00', horaFin: '09:00', subtitulo: 's' };
 

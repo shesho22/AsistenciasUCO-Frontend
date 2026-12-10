@@ -114,13 +114,31 @@ export function parseScheduleString(
   return res;
 }
 
+/** Colombia (UTC-05:00) no tiene horario de verano: el desfase respecto de UTC es fijo (ver `ZONA_INSTITUCIONAL`). */
+const MS_DESFASE_INSTITUCIONAL = 5 * 60 * 60 * 1000;
+
+/**
+ * El horario semanal es hora de pared de la institución (America/Bogota), no del navegador. `partesBogota` da día de la
+ * semana y fecha civil de un instante en esa zona; `instanteBogota` convierte una hora de pared de Bogotá en el instante real.
+ */
+function partesBogota(instante: Date): { anio: number; mes: number; dia: number; diaSemana: number } {
+  const d = new Date(instante.getTime() - MS_DESFASE_INSTITUCIONAL);
+  return { anio: d.getUTCFullYear(), mes: d.getUTCMonth(), dia: d.getUTCDate(), diaSemana: d.getUTCDay() };
+}
+
+function instanteBogota(anio: number, mes: number, dia: number, horas: number, minutos: number): Date {
+  return new Date(Date.UTC(anio, mes, dia, horas, minutos, 0, 0) + MS_DESFASE_INSTITUCIONAL);
+}
+
 export function calcularProximaClaseDesdeItems(
-  items: ClaseHorarioItem[]
+  items: ClaseHorarioItem[],
+  ahora: Date = new Date()
 ): ProximaClaseInfo | null {
   if (!items || items.length === 0) return null;
 
-  const now = new Date();
-  const currentDay = now.getDay(); // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
+  const now = ahora;
+  const hoy = partesBogota(now);
+  const currentDay = hoy.diaSemana; // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado (en Bogotá)
 
   interface Candidato {
     item: ClaseHorarioItem;
@@ -151,27 +169,11 @@ export function calcularProximaClaseDesdeItems(
 
     const dayDiff = (targetDay - currentDay + 7) % 7;
 
-    let startDate = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + dayDiff,
-      tInicio.hours,
-      tInicio.minutes,
-      0,
-      0
-    );
+    let startDate = instanteBogota(hoy.anio, hoy.mes, hoy.dia + dayDiff, tInicio.hours, tInicio.minutes);
 
     let endDate: Date;
     if (tFin) {
-      endDate = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + dayDiff,
-        tFin.hours,
-        tFin.minutes,
-        0,
-        0
-      );
+      endDate = instanteBogota(hoy.anio, hoy.mes, hoy.dia + dayDiff, tFin.hours, tFin.minutes);
     } else {
       endDate = new Date(startDate.getTime() + 2 * 60 * 60 * 1000);
     }
@@ -235,7 +237,7 @@ export function calcularProximaClaseDesdeItems(
     const horas = Math.floor(diffMinutos / 60);
     const mins = diffMinutos % 60;
     const minsStr = mins > 0 ? ` ${mins}m` : '';
-    if (elegido.startDate.getDate() === now.getDate()) {
+    if (partesBogota(elegido.startDate).dia === hoy.dia) {
       tiempoRestanteTexto = `Hoy en ${horas}h${minsStr}`;
       tiempoDetalleBadge = `Hoy a las ${elegido.item.horaInicio}`;
     } else {
