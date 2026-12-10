@@ -12,6 +12,13 @@ import {
   KpisCoordinador,
 } from '../models/coordinator-indicators.model';
 
+/** V2B-228: opción del selector de período de los indicadores. */
+export interface PeriodoIndicador {
+  id: string;
+  codigo: string;
+  nombre: string;
+}
+
 /** Lectura de indicadores del coordinador: las cifras se publican tal como las entrega el backend. */
 @Injectable({ providedIn: 'root' })
 export class CoordinatorIndicatorsService {
@@ -23,6 +30,14 @@ export class CoordinatorIndicatorsService {
   readonly alertas = signal<AlertaTemprana[]>([]);
   readonly totalAlertas = signal(0);
   readonly cargando = signal(false);
+  /** V2B-228: períodos para el selector de indicadores (solo lectura; el servidor decide cuál es el vigente si no se elige). */
+  readonly periodos = signal<PeriodoIndicador[]>([]);
+
+  consultarPeriodos(): Observable<ApiResponse<PeriodoIndicador[]>> {
+    return this.http.get<ApiResponse<PeriodoIndicador[]>>(`${this.base}/periodos-academicos`).pipe(
+      tap((r) => this.periodos.set(r.datos ?? [])),
+    );
+  }
 
   consultarKpis(idPeriodoAcademico?: string): Observable<ApiResponse<KpisCoordinador>> {
     this.cargando.set(true);
