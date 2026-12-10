@@ -183,8 +183,8 @@ export class ResumenSesionTomasComponent {
           this.error.set(null);
           this.cargando.set(false);
           // Si la página quedó vacía (la búsqueda o el padrón la acortó), se va a la última que exista.
-          if (respuesta.elementos.length === 0 && pagina > 1 && respuesta.totalPaginas > 0) {
-            this.pagina.set(respuesta.totalPaginas);
+          if (respuesta.elementos.length === 0 && pagina > 1) {
+            this.pagina.set(Math.max(1, respuesta.totalPaginas));
             return;
           }
           this.respuesta.set(respuesta);

@@ -692,8 +692,8 @@ export class TomaAsistenciasComponent {
         next: (respuesta) => {
           this.error.set(null);
           // Si la página quedó vacía (otro registro la acortó), se va a la última que exista.
-          if (respuesta.elementos.length === 0 && pagina > 1 && respuesta.totalPaginas > 0) {
-            this.pagina.set(respuesta.totalPaginas);
+          if (respuesta.elementos.length === 0 && pagina > 1) {
+            this.pagina.set(Math.max(1, respuesta.totalPaginas));
             return;
           }
           this.respuesta.set(respuesta);
