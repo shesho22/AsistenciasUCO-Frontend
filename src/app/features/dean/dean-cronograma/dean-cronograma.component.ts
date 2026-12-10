@@ -42,6 +42,9 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
           </label>
           <button type="button" class="px-3 py-1.5 rounded-lg bg-primary-600 text-white font-semibold" (click)="filtrar()">Filtrar</button>
         </div>
+        @if (rangoInvertido()) {
+          <p role="alert" data-testid="rango-fechas-invertido" class="text-xs font-semibold text-danger-700">{{ mensajeRangoInvertido }}</p>
+        }
 
         @if (sesiones().length === 0 && !cargando()) {
           <app-empty-state
@@ -113,6 +116,9 @@ export class DeanCronogramaComponent implements OnInit {
   cargando = signal(false);
   desde = signal('');
   hasta = signal('');
+  /** E2E V2B-140: «desde» posterior a «hasta» se avisa en pantalla y no se filtra. */
+  readonly rangoInvertido = computed(() => !!this.desde() && !!this.hasta() && this.desde() > this.hasta());
+  readonly mensajeRangoInvertido = mensajeUi('UI_COORDINATOR_SESIONES_GRUPO_002');
 
   ngOnInit(): void {
     this.cargar();
@@ -132,8 +138,8 @@ export class DeanCronogramaComponent implements OnInit {
   }
 
   filtrar(): void {
-    if (this.desde() && this.hasta() && this.desde() > this.hasta()) {
-      this.toast.error(mensajeUi('UI_COORDINATOR_SESIONES_GRUPO_002'));
+    if (this.rangoInvertido()) {
+      this.toast.error(this.mensajeRangoInvertido);
       return;
     }
     this.pagina.set(1);

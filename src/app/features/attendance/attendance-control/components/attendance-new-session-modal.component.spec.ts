@@ -129,6 +129,18 @@ describe('AttendanceNewSessionModalComponent: ajustar horario de una sesión', (
     return fixture.componentInstance;
   }
 
+  it('E2E V2B-132: el rechazo del servidor (SES_017) se muestra dentro del diálogo', () => {
+    abrir(sesion());
+    fixture.componentRef.setInput('errorMensaje', 'La sesión se cruza con otra sesión del grupo o del docente en ese horario.');
+    fixture.detectChanges();
+    const body = (fixture.nativeElement as HTMLElement).ownerDocument.body;
+    expect(body.querySelector('[data-testid="error-sesion"]')?.textContent).toContain('se cruza con otra sesión');
+
+    fixture.componentRef.setInput('errorMensaje', null);
+    fixture.detectChanges();
+    expect(body.querySelector('[data-testid="error-sesion"]')).toBeNull();
+  });
+
   it('E2E-O4-F02: el aviso declara America/Bogota como zona de las horas del formulario', () => {
     abrir(sesion());
     const texto = (fixture.nativeElement as HTMLElement).ownerDocument.body.textContent ?? '';

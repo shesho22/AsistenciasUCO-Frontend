@@ -172,6 +172,17 @@ describe('CoordinatorGroupsComponent (F1: grupos y horario semanal)', () => {
     expect(component.errorCatalogos()?.kind).toBe('AUTORIZACION');
   });
 
+  it('E2E V2B-049: un código de grupo 0, negativo o decimal pide un número entero mayor que cero', () => {
+    component.form.idAsignatura = 'asig-1';
+    component.form.nombre = 'Grupo 2';
+    for (const codigo of [0, -3, 1.5]) {
+      component.form.codigo = codigo;
+      expect(component.validar()).toBe('El código del grupo debe ser un número entero mayor que cero.');
+    }
+    component.form.codigo = null;
+    expect(component.validar()).toBe('El código y el nombre del grupo son obligatorios.');
+  });
+
   it('crear: valida los campos y envía grupo y franjas en una sola llamada', () => {
     courseService.crearGrupo.and.returnValue(of({ exitoso: true, mensajeUsuario: 'Grupo creado.', datos: { id: 'g2', mensajeUsuario: '' } }));
     fixture.nativeElement.querySelector('[data-testid="nuevo-grupo"]').click();

@@ -33,6 +33,7 @@ export interface SesionCanceladaEvento {
       [course]="course()"
       [sesion]="sesionAjuste()"
       [isCreating]="guardandoAjuste()"
+      [errorMensaje]="errorAjuste()"
       (submitted)="guardarAjuste($event)"
       (closed)="cerrarAjuste()"
     />
@@ -71,6 +72,8 @@ export class SesionAccionesComponent {
   readonly sesionDetalle = signal<ClassSession | null>(null);
   readonly sesionAjuste = signal<ClassSession | null>(null);
   readonly guardandoAjuste = signal(false);
+  /** Rechazo del servidor al ajustar el horario: se muestra dentro del diálogo (V2B-132). */
+  readonly errorAjuste = signal<string | null>(null);
   readonly sesionACancelar = signal<ClassSession | null>(null);
   /** Mensaje del backend (SES_011/012/013/016) mostrado dentro del modal; el modal sigue abierto. */
   readonly errorCancelar = signal<string | null>(null);
@@ -89,11 +92,13 @@ export class SesionAccionesComponent {
   }
 
   abrirAjuste(sesion: ClassSession): void {
+    this.errorAjuste.set(null);
     this.guardandoAjuste.set(false);
     this.sesionAjuste.set(sesion);
   }
 
   cerrarAjuste(): void {
+    this.errorAjuste.set(null);
     this.sesionAjuste.set(null);
     this.guardandoAjuste.set(false);
   }
@@ -102,6 +107,7 @@ export class SesionAccionesComponent {
     const sesion = this.sesionAjuste();
     const grupoId = this.course()?.id ?? sesion?.courseId;
     if (!sesion || !grupoId || this.guardandoAjuste()) return;
+    this.errorAjuste.set(null);
     this.guardandoAjuste.set(true);
     this.sessionService
       .updateSession(grupoId, sesion.id, {
@@ -120,7 +126,11 @@ export class SesionAccionesComponent {
           this.cerrarAjuste();
           this.sesionActualizada.emit();
         },
-        error: (err: unknown) => this.avisar('error', getApiErrorMessage(err)),
+        error: (err: unknown) => {
+          const mensaje = getApiErrorMessage(err);
+          this.errorAjuste.set(mensaje);
+          this.avisar('error', mensaje);
+        },
       });
   }
 

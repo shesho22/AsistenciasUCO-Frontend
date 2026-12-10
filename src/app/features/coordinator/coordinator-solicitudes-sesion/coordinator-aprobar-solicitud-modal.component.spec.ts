@@ -27,6 +27,11 @@ describe('CoordinatorAprobarSolicitudModalComponent (DEC-065 (2))', () => {
     await refrescar();
   });
 
+  it('E2E V2B-143: el textarea de la observación limita a 250 como el servidor', () => {
+    const area = el().querySelector('textarea') as HTMLTextAreaElement;
+    expect(area.getAttribute('maxlength')).toBe('250');
+  });
+
   it('se presenta como diálogo con el título de la sesión y el contador 0/250', () => {
     expect(el().querySelector('[role="dialog"]')).toBeTruthy();
     expect(el().textContent).toContain('Aprobar sesión Taller de refuerzo');
