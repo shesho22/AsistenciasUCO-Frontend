@@ -126,7 +126,7 @@ La tabla es orientativa. La fuente vigente de rutas y roles es `AsistenciasUCO-I
 - **Gestión de Estado**: Signals (`signal`, `computed`, `effect`) nativas de Angular.
 - **Estilos y Maquetación**: TailwindCSS + Paleta Institucional UCO (tonos verdes `primary`, acentos dorados `accent` y neutros cálidos `warm`).
 - **Iconografía**: SVG puro embebido sin dependencias pesadas de terceros.
-- **Pruebas Unitarias**: Karma + Jasmine (`ChromeHeadlessCI`); E2E con Playwright.
+- **Pruebas Unitarias**: Vitest sobre jsdom con el builder `@angular/build:unit-test` (sin navegador); E2E con Playwright.
 
 ---
 
@@ -158,14 +158,28 @@ Genera los bundles optimizados en la carpeta `dist/gestio-asistencia-frontend/`.
 
 ### 4. Ejecución de Pruebas Automatizadas
 ```bash
-npm run test:ci      # Karma + Jasmine con ChromeHeadlessCI y cobertura
+npm run test:ci      # Vitest (jsdom) con cobertura Istanbul (LCOV en coverage/gestio-asistencia-frontend)
 npm run verify       # lint de tokens, test:ci, gate realtime, checks de contrato/mensajes/matriz y build de producción
 npm run e2e          # Playwright sobre el build e2e (backend simulado); ver playwright.config.ts
 ```
 
-**Cobertura.** `karma.conf.js` aplica un gate global (sentencias 90, ramas 78, funciones 90, líneas 90) y `npm run coverage:realtime:check` aplica el gate propio de `src/app/core/realtime/**`. La meta del proyecto es 100 % en código nuevo (regla 18A); los gates son el mínimo.
+**Cobertura.** `angular.json` (`test.options.coverageThresholds`) aplica un gate global (sentencias 90, ramas 78, funciones 90, líneas 90) y `npm run coverage:realtime:check` aplica el gate propio de `src/app/core/realtime/**`. La meta del proyecto es 100 % en código nuevo (regla 18A); los gates son el mínimo.
 
 ### 5. Reglas de implementación
 - **Textos de usuario:** el mensaje del backend (`mensajeUsuario`/`message`) manda cuando viene. Los textos locales de contingencia se obtienen solo con `mensajeUi('CODIGO')` (gate `npm run check:mensajes-ui`); no se escriben cadenas libres en componentes (regla 15A).
 - **Autenticación:** el access token vive solo en memoria con Authorization Code + PKCE (`SECURITY_PROVIDER=baseline`, el predeterminado). El modo `legacy` es solo de laboratorio. Las cookies `HttpOnly` con CSRF son trabajo futuro (TD-110).
 - **Tiempo real:** reactividad por SSE y Signals; no se sondea la red (ver 8A arriba).
+
+### 6. Convertir specs escritos en Jasmine
+
+Las pruebas usan la API de Vitest (`vi.fn`, `vi.spyOn`, `expect(...).toHaveBeenCalledWith`). Si llega un spec nuevo escrito con Jasmine
+(`jasmine.createSpyObj`, `spyOn(...).and.returnValue`, `fakeAsync`), conviértelo con:
+
+```bash
+node scripts/convertir-specs-vitest.mjs src/app/ruta/al/archivo.spec.ts   # o una carpeta
+```
+
+El script ejecuta el esquema oficial de Angular y aplica los ajustes que este no resuelve (reloj simulado por prueba, objetos parciales
+tipados como `MockedObject`, `lastCall` posiblemente indefinido, `withContext`). Lista al final lo que debe revisarse a mano. Antes de
+cada prueba corre `src/test-setup.ts`, que restaura espías y reloj y declara en jsdom las API de navegador que faltan (portapapeles,
+pantalla completa, `scrollIntoView`, `requestIdleCallback`).

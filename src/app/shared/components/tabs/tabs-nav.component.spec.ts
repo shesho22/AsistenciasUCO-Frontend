@@ -121,7 +121,7 @@ describe('TabsNavComponent', () => {
     try {
       fixture.detectChanges();
       await fixture.whenStable();
-      expect(llamadas).toContain(['tab-dos', { block: 'nearest', inline: 'nearest' }]);
+      expect(llamadas).toContainEqual(['tab-dos', { block: 'nearest', inline: 'nearest' }]);
     } finally {
       Element.prototype.scrollIntoView = original;
       fixture.nativeElement.remove();

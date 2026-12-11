@@ -15,29 +15,32 @@ import { CoordinatorSubjectsComponent } from './coordinator/coordinator-subjects
  * el cascarón de pestañas se lo pide con `embebido`; solo cambia la presentación del encabezado.
  */
 describe('Pantallas embebidas en pestañas (CULM-001)', () => {
-  const casos: Array<[string, Type<unknown>]> = [
-    ['Gestión de coordinadores (Mi facultad)', DeanCoordinadoresComponent],
-    ['Cronograma del decano (Seguimiento)', DeanCronogramaComponent],
-    ['Docentes del coordinador (Programa)', CoordinatorDocentesComponent],
-    ['Grupos del coordinador (Programa)', CoordinatorGroupsComponent],
-    ['Períodos del coordinador (Programa)', CoordinatorPeriodsComponent],
-    ['Materias del coordinador (Programa)', CoordinatorSubjectsComponent],
-  ];
+    const casos: Array<[
+        string,
+        Type<unknown>
+    ]> = [
+        ['Gestión de coordinadores (Mi facultad)', DeanCoordinadoresComponent],
+        ['Cronograma del decano (Seguimiento)', DeanCronogramaComponent],
+        ['Docentes del coordinador (Programa)', CoordinatorDocentesComponent],
+        ['Grupos del coordinador (Programa)', CoordinatorGroupsComponent],
+        ['Períodos del coordinador (Programa)', CoordinatorPeriodsComponent],
+        ['Materias del coordinador (Programa)', CoordinatorSubjectsComponent],
+    ];
 
-  for (const [nombre, componente] of casos) {
-    it(`${nombre}: muestra su título por defecto y lo oculta embebido`, () => {
-      TestBed.configureTestingModule({
-        imports: [componente],
-        providers: [provideRouter([]), provideHttpClient(withXhr()), provideHttpClientTesting()],
-      });
-      const fixture = TestBed.createComponent(componente);
-      fixture.detectChanges();
-      const el = fixture.nativeElement as HTMLElement;
-      expect(el.querySelector('h1')).withContext('título por defecto').not.toBeNull();
+    for (const [nombre, componente] of casos) {
+        it(`${nombre}: muestra su título por defecto y lo oculta embebido`, () => {
+            TestBed.configureTestingModule({
+                imports: [componente],
+                providers: [provideRouter([]), provideHttpClient(withXhr()), provideHttpClientTesting()],
+            });
+            const fixture = TestBed.createComponent(componente);
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+            expect(el.querySelector('h1'), 'título por defecto').not.toBeNull();
 
-      fixture.componentRef.setInput('embebido', true);
-      fixture.detectChanges();
-      expect(el.querySelector('h1')).withContext('título embebido').toBeNull();
-    });
-  }
+            fixture.componentRef.setInput('embebido', true);
+            fixture.detectChanges();
+            expect(el.querySelector('h1'), 'título embebido').toBeNull();
+        });
+    }
 });

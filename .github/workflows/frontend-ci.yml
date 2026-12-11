@@ -41,10 +41,6 @@ jobs:
           node-version: '22.23.4'
           cache: 'npm'
 
-      - name: Setup Chrome
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
-        id: setup-chrome
-
       - name: Install dependencies
         run: npm ci
 
@@ -81,10 +77,9 @@ jobs:
           node -e "const r=require('./npm-audit-runtime.json');const v=(r.metadata&&r.metadata.vulnerabilities)||{};console.log('npm audit (runtime):',JSON.stringify(v));"
           echo "npm audit exit code: ${rc} (reporte; la compuerta es Trivy)"
 
-      - name: Unit tests (headless, with coverage)
+      # Vitest sobre jsdom: no necesita navegador. Genera coverage/gestio-asistencia-frontend/lcov.info.
+      - name: Unit tests (Vitest, with coverage)
         run: npm run test:ci
-        env:
-          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
 
       - name: Realtime coverage gate
         run: npm run coverage:realtime:check
@@ -207,6 +202,10 @@ jobs:
 
       - name: Production build
         run: npm run build -- --configuration=production
+
+      # TD-106: el backend simulado (src/app/core/mocks) no debe viajar en el bundle de produccion.
+      - name: Bundle de produccion sin simulador
+        run: npm run check:bundle-sin-simulador
 
       - name: Docker build
         run: docker build -t asistencias-uco-frontend-ci .

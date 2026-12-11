@@ -13,24 +13,22 @@ import { StudentService } from './student.service';
  *   (`getPadronGrupoPagina`); `GroupService` solo conserva lo propio del grupo.
  */
 describe('DEUDA-001 P4a TD-114: servicios sin métodos muertos ni duplicados', () => {
-  it('CourseService ya no expone getDeanCourses (el listado del decano es paginado: getDeanCoursesPage)', () => {
-    expect('getDeanCourses' in CourseService.prototype).withContext('getDeanCourses sin llamadores').toBeFalse();
-    expect('getDeanCoursesPage' in CourseService.prototype).withContext('la ruta vigente se conserva').toBeTrue();
-  });
+    it('CourseService ya no expone getDeanCourses (el listado del decano es paginado: getDeanCoursesPage)', () => {
+        expect('getDeanCourses' in CourseService.prototype, 'getDeanCourses sin llamadores').toBe(false);
+        expect('getDeanCoursesPage' in CourseService.prototype, 'la ruta vigente se conserva').toBe(true);
+    });
 
-  it('CoordinatorManagementService ya no expone getEstudiantesDirectorio (queda getEstudiantesDirectorioPagina)', () => {
-    expect('getEstudiantesDirectorio' in CoordinatorManagementService.prototype)
-      .withContext('getEstudiantesDirectorio sin llamadores').toBeFalse();
-    expect('getEstudiantesDirectorioPagina' in CoordinatorManagementService.prototype)
-      .withContext('la ruta vigente se conserva').toBeTrue();
-  });
+    it('CoordinatorManagementService ya no expone getEstudiantesDirectorio (queda getEstudiantesDirectorioPagina)', () => {
+        expect('getEstudiantesDirectorio' in CoordinatorManagementService.prototype, 'getEstudiantesDirectorio sin llamadores').toBe(false);
+        expect('getEstudiantesDirectorioPagina' in CoordinatorManagementService.prototype, 'la ruta vigente se conserva').toBe(true);
+    });
 
-  it('getStudentsByGroup existe una sola vez: en StudentService y no en GroupService', () => {
-    const duenos = [
-      ['GroupService', GroupService.prototype],
-      ['StudentService', StudentService.prototype],
-    ].filter(([, prototipo]) => 'getStudentsByGroup' in (prototipo as object)).map(([nombre]) => nombre);
+    it('getStudentsByGroup existe una sola vez: en StudentService y no en GroupService', () => {
+        const duenos = [
+            ['GroupService', GroupService.prototype],
+            ['StudentService', StudentService.prototype],
+        ].filter(([, prototipo]) => 'getStudentsByGroup' in (prototipo as object)).map(([nombre]) => nombre);
 
-    expect(duenos).toEqual(['StudentService']);
-  });
+        expect(duenos).toEqual(['StudentService']);
+    });
 });
