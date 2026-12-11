@@ -73,4 +73,35 @@ describe('session-attendance-window.util (SES-01)', () => {
         expect(msUntilAttendanceWindowChange(cancelada, at('2026-11-03T12:00:00Z'))).toBeNull();
         expect(ATTENDANCE_WINDOW_MESSAGES.CANCELADA).toContain('cancelada');
     });
+
+    describe('con la ventana del backend (incluye el margen previo)', () => {
+        const ventana = { aperturaUtc: '2026-11-03T12:45:00Z', cierreUtc: '2026-11-03T15:00:00Z' };
+
+        it('abre al instante de apertura del backend, antes del inicio de la sesión', () => {
+            expect(getAttendanceWindowState(session, at('2026-11-03T12:44:59Z'), ventana)).toBe('NO_INICIADA');
+            expect(getAttendanceWindowState(session, at('2026-11-03T12:45:00Z'), ventana)).toBe('ABIERTA');
+            expect(getAttendanceWindowState(session, at('2026-11-03T12:59:59Z'), ventana)).toBe('ABIERTA');
+        });
+
+        it('cierra al cierre del backend', () => {
+            expect(getAttendanceWindowState(session, at('2026-11-03T15:00:00Z'), ventana)).toBe('CERRADA');
+        });
+
+        it('el temporizador apunta a la apertura del backend y no al inicio de la sesión', () => {
+            expect(msUntilAttendanceWindowChange(session, at('2026-11-03T12:44:00Z'), ventana)).toBe(60000);
+        });
+
+        it('una ventana incompleta o nula se ignora y se usan los instantes de la sesión', () => {
+            const ahora = at('2026-11-03T12:50:00Z');
+            expect(getAttendanceWindowState(session, ahora, { aperturaUtc: null, cierreUtc: null })).toBe('NO_INICIADA');
+            expect(getAttendanceWindowState(session, ahora, { aperturaUtc: ventana.aperturaUtc, cierreUtc: null })).toBe('NO_INICIADA');
+            expect(getAttendanceWindowState(session, ahora, null)).toBe('NO_INICIADA');
+        });
+
+        it('una sesión cancelada o indeterminada no abre aunque el backend envíe ventana', () => {
+            const ahora = at('2026-11-03T13:30:00Z');
+            expect(getAttendanceWindowState({ ...session, estado: 'CANCELADA' }, ahora, ventana)).toBe('CANCELADA');
+            expect(getAttendanceWindowState({ ...session, estadoTemporal: 'INDETERMINADA' }, ahora, ventana)).toBe('INDETERMINADA');
+        });
+    });
 });
