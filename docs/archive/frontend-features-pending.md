@@ -1,3 +1,5 @@
+> Histórico (2026-12-10). Vigente: `AsistenciasUCO-Infra/docs/baseline/TECHNICAL_DEBT.md` (deuda técnica) y [`FRONTEND_GOLDEN_PATH_CONTRACT.md`](../contracts/FRONTEND_GOLDEN_PATH_CONTRACT.md).
+
 # Funcionalidades pendientes
 
 - `numeroIdentificacion`: migración coordinada futura cuando la base de datos pase de `INT` a `VARCHAR`; el frontend ya lo captura como texto, pero todavía lo envía como `number` por compatibilidad.
