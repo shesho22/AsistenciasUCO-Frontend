@@ -180,7 +180,7 @@ Orden real de interceptores: `correlationInterceptor`, `authInterceptor`, `error
 
 ## 11. Verificación
 
-Tests: `npm run test:ci` (Karma/Jasmine, ChromeHeadless). Build: `npm run build -- --configuration=production`. MV-001 (E2E real Frontend + Backend + Keycloak + SQL Server + SSE): checklist en `docs/work-items/LB-001B.5-frontend-final-verification/MV-001-CHECKLIST.md`; evidencia, defectos `MV001-R01` / `MV001-R02` / `MV001-A01` y repetición manual pendiente en `docs/work-items/MV-001-golden-path-real-e2e/MV-001-REPORT.md`.
+Tests: `npm run test:ci` (Vitest con jsdom, builder `@angular/build:unit-test`; antes Karma/Jasmine, migrado en el PR 208 del 2026-12-11). Build: `npm run build -- --configuration=production`. MV-001 (E2E real Frontend + Backend + Keycloak + SQL Server + SSE): checklist en `docs/work-items/LB-001B.5-frontend-final-verification/MV-001-CHECKLIST.md`; evidencia, defectos `MV001-R01` / `MV001-R02` / `MV001-A01` y repetición manual pendiente en `docs/work-items/MV-001-golden-path-real-e2e/MV-001-REPORT.md`.
 
 Conteos de residuos (LB-001B.5A), reproducibles desde la raíz del frontend; el resultado esperado es **sin coincidencias**:
 
