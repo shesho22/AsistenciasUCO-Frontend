@@ -133,29 +133,29 @@
           "builder": "@angular/build:extract-i18n"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "karmaConfig": "karma.conf.js",
-            "polyfills": [
-              "zone.js",
-              "zone.js/testing"
-            ],
+            "runner": "vitest",
             "tsConfig": "tsconfig.spec.json",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "public"
-              },
-              {
-                "glob": "**/*",
-                "input": "src/assets",
-                "output": "assets"
-              }
+            "coverageReporters": [
+              "html",
+              "text-summary",
+              "lcovonly"
             ],
-            "styles": [
-              "src/styles.css"
+            "coverageThresholds": {
+              "statements": 90,
+              "branches": 78,
+              "functions": 90,
+              "lines": 90
+            },
+            "setupFiles": [
+              "src/test-setup.ts"
             ],
-            "scripts": []
+            "coverageExclude": [
+              "**/*.spec.ts",
+              "src/test-setup.ts"
+            ],
+            "isolate": false
           }
         }
       }

@@ -973,7 +973,7 @@ export class AttendanceControlComponent {
 
     // SES-01: re-evalúa la ventana justo al abrir/cerrar la sesión mostrada, aunque la página quede abierta.
     effect((onCleanup) => {
-      const delay = msUntilAttendanceWindowChange(this.currentSession(), this.nowMs());
+      const delay = msUntilAttendanceWindowChange(this.currentSession(), this.nowMs(), this.tomasSesionActual()?.ventana);
       if (delay === null) return;
       const timer = setTimeout(
         () => this.refrescarVentanaAsistencia(),
@@ -1027,8 +1027,8 @@ export class AttendanceControlComponent {
    * tolerancia y margen). Sin ellas, se conserva la guarda SES-01 por instantes v2.
    */
   attendanceWindowState = computed(() => {
-    const local = getAttendanceWindowState(this.currentSession(), this.nowMs());
     const tomas = this.tomasSesionActual();
+    const local = getAttendanceWindowState(this.currentSession(), this.nowMs(), tomas?.ventana);
     if (!tomas || local === 'CANCELADA' || local === 'INDETERMINADA') return local;
     if (tomas.ventana.abierta) return 'ABIERTA';
     return local === 'NO_INICIADA' ? 'NO_INICIADA' : 'CERRADA';

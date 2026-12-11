@@ -11,44 +11,45 @@ import { UserRole } from '../../core/models/user.model';
 import { environment } from '../../../environments/environment';
 
 @Component({
-  selector: 'app-host-panel',
-  imports: [DashboardLayoutComponent, RevisionesPendientesKpiComponent],
-  template: `<app-dashboard-layout /><app-revisiones-pendientes-kpi rol="DOCENTE" />`,
+    selector: 'app-host-panel',
+    imports: [DashboardLayoutComponent, RevisionesPendientesKpiComponent],
+    template: `<app-dashboard-layout /><app-revisiones-pendientes-kpi rol="DOCENTE" />`,
 })
-class HostPanelComponent {}
+class HostPanelComponent {
+}
 
 describe('Panel del docente: llamadas únicas al cargar (P3 C7)', () => {
-  let http: HttpTestingController;
+    let http: HttpTestingController;
 
-  beforeEach(() => {
-    environment.features['cancelacionInasistenciaEnabled'] = true;
-    const usuario = signal({ id: 'u1', name: 'Docente', email: 'd@uco.edu.co', role: 'DOCENTE' as UserRole });
-    TestBed.configureTestingModule({
-      imports: [HostPanelComponent],
-      providers: [
-        provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
-        {
-          provide: AuthService,
-          useValue: {
-            currentUser: usuario.asReadonly(),
-            cerrandoSesion: signal(false).asReadonly(),
-            isMockMode: signal(false).asReadonly(),
-            logout: () => Promise.resolve(),
-          },
-        },
-        { provide: ToastService, useValue: { currentToast: signal({ visible: false, message: '', type: 'info' as const }).asReadonly(), dismiss: () => undefined } },
-      ],
+    beforeEach(() => {
+        environment.features['cancelacionInasistenciaEnabled'] = true;
+        const usuario = signal({ id: 'u1', name: 'Docente', email: 'd@uco.edu.co', role: 'DOCENTE' as UserRole });
+        TestBed.configureTestingModule({
+            imports: [HostPanelComponent],
+            providers: [
+                provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+                {
+                    provide: AuthService,
+                    useValue: {
+                        currentUser: usuario.asReadonly(),
+                        cerrandoSesion: signal(false).asReadonly(),
+                        isMockMode: signal(false).asReadonly(),
+                        logout: () => Promise.resolve(),
+                    },
+                },
+                { provide: ToastService, useValue: { currentToast: signal({ visible: false, message: '', type: 'info' as const }).asReadonly(), dismiss: () => undefined } },
+            ],
+        });
+        http = TestBed.inject(HttpTestingController);
     });
-    http = TestBed.inject(HttpTestingController);
-  });
 
-  it('pide revisiones-cancelacion y solicitudes una sola vez', () => {
-    const fixture = TestBed.createComponent(HostPanelComponent);
-    fixture.detectChanges();
-    fixture.detectChanges();
-    const revisiones = http.match((r) => r.url.endsWith('/docente/revisiones-cancelacion'));
-    const solicitudes = http.match((r) => r.url.endsWith('/docente/sesiones/solicitudes'));
-    expect(revisiones.length).withContext('revisiones-cancelacion').toBe(1);
-    expect(solicitudes.length).withContext('solicitudes').toBe(1);
-  });
+    it('pide revisiones-cancelacion y solicitudes una sola vez', () => {
+        const fixture = TestBed.createComponent(HostPanelComponent);
+        fixture.detectChanges();
+        fixture.detectChanges();
+        const revisiones = http.match((r) => r.url.endsWith('/docente/revisiones-cancelacion'));
+        const solicitudes = http.match((r) => r.url.endsWith('/docente/sesiones/solicitudes'));
+        expect(revisiones.length, 'revisiones-cancelacion').toBe(1);
+        expect(solicitudes.length, 'solicitudes').toBe(1);
+    });
 });

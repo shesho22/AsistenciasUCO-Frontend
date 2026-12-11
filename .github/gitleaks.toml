@@ -17,7 +17,7 @@ paths = ['''(^|/)docs/.*\.md$''']
 regexTarget = "secret"
 regexes = ['''^[A-Fa-f0-9]{64}$''']
 
-# Contrasenas de prueba en specs de Karma (formularios simulados, sin backend real).
+# Contrasenas de prueba en specs (Vitest) (formularios simulados, sin backend real).
 [[allowlists]]
 description = "Fake passwords in Angular unit tests"
 condition = "AND"

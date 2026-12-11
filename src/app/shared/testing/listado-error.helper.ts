@@ -35,14 +35,14 @@ function fallar(e: EscenarioListado, status: number): void {
 export function afirmarFalloRecuperableConReintento(e: EscenarioListado): void {
   fallar(e, 500);
   const aviso = alerta(e.fixture);
-  expect(aviso).withContext('alerta de error de carga').not.toBeNull();
+  expect(aviso, 'alerta de error de carga').not.toBeNull();
   expect(aviso?.getAttribute('role')).toBe('alert');
   expect((e.fixture.nativeElement as HTMLElement).textContent).not.toContain(e.textoVacio);
 
   botonReintentar(e.fixture)?.click();
   e.responderExito(e.http.expectOne(e.coincide));
   e.fixture.detectChanges();
-  expect(alerta(e.fixture)).withContext('la alerta desaparece tras un reintento exitoso').toBeNull();
+  expect(alerta(e.fixture), 'la alerta desaparece tras un reintento exitoso').toBeNull();
 }
 
 /** 403: se anuncia como sin autorización, sin reintento ni confusión con el vacío. */

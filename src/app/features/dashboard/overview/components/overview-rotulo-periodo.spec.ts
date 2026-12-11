@@ -13,51 +13,51 @@ import { registrarTextoCatalogo, reiniciarCatalogoMensajesUi } from '../../../..
 const ROTULO_PERIODO = 'Periodo académico vigente';
 
 function codigoDelTexto(texto: string): CodigoMensajeUi | undefined {
-  return (Object.keys(MENSAJES_UI) as CodigoMensajeUi[]).find((codigo) => MENSAJES_UI[codigo] === texto);
+    return (Object.keys(MENSAJES_UI) as CodigoMensajeUi[]).find((codigo) => MENSAJES_UI[codigo] === texto);
 }
 
 describe('DEUDA-001 P4a TD-113: rótulo del período en los tableros', () => {
-  afterEach(() => reiniciarCatalogoMensajesUi());
+    afterEach(() => reiniciarCatalogoMensajesUi());
 
-  it('el catálogo MENSAJES_UI define «Periodo académico vigente»', () => {
-    expect(codigoDelTexto(ROTULO_PERIODO)).withContext('texto del rótulo en MENSAJES_UI').toBeDefined();
-  });
-
-  const casos = [
-    { nombre: 'estudiante', crear: () => TestBed.createComponent(OverviewStudentComponent) },
-    { nombre: 'docente', crear: () => TestBed.createComponent(OverviewTeacherComponent) },
-  ];
-
-  for (const caso of casos) {
-    describe(`tablero del ${caso.nombre}`, () => {
-      beforeEach(() => {
-        TestBed.configureTestingModule({
-          imports: [OverviewStudentComponent, OverviewTeacherComponent],
-          providers: [provideRouter([])],
-        });
-      });
-
-      it('muestra «Periodo académico vigente» y no el literal «Semestre 2026-II»', () => {
-        const fixture = caso.crear();
-        fixture.detectChanges();
-        const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
-
-        expect(texto).toContain(ROTULO_PERIODO);
-        expect(texto).not.toContain('Semestre 2026-II');
-      });
-
-      it('el rótulo viene del catálogo: si el catálogo entrega otro texto, es el que se pinta', () => {
-        const codigo = codigoDelTexto(ROTULO_PERIODO);
-        expect(codigo).withContext('código del rótulo en MENSAJES_UI').toBeDefined();
-        registrarTextoCatalogo(codigo as string, 'Texto del catálogo remoto del período');
-
-        const fixture = caso.crear();
-        fixture.detectChanges();
-        const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
-
-        expect(texto).toContain('Texto del catálogo remoto del período');
-        expect(texto).not.toContain(ROTULO_PERIODO);
-      });
+    it('el catálogo MENSAJES_UI define «Periodo académico vigente»', () => {
+        expect(codigoDelTexto(ROTULO_PERIODO), 'texto del rótulo en MENSAJES_UI').toBeDefined();
     });
-  }
+
+    const casos = [
+        { nombre: 'estudiante', crear: () => TestBed.createComponent(OverviewStudentComponent) },
+        { nombre: 'docente', crear: () => TestBed.createComponent(OverviewTeacherComponent) },
+    ];
+
+    for (const caso of casos) {
+        describe(`tablero del ${caso.nombre}`, () => {
+            beforeEach(() => {
+                TestBed.configureTestingModule({
+                    imports: [OverviewStudentComponent, OverviewTeacherComponent],
+                    providers: [provideRouter([])],
+                });
+            });
+
+            it('muestra «Periodo académico vigente» y no el literal «Semestre 2026-II»', () => {
+                const fixture = caso.crear();
+                fixture.detectChanges();
+                const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+                expect(texto).toContain(ROTULO_PERIODO);
+                expect(texto).not.toContain('Semestre 2026-II');
+            });
+
+            it('el rótulo viene del catálogo: si el catálogo entrega otro texto, es el que se pinta', () => {
+                const codigo = codigoDelTexto(ROTULO_PERIODO);
+                expect(codigo, 'código del rótulo en MENSAJES_UI').toBeDefined();
+                registrarTextoCatalogo(codigo as string, 'Texto del catálogo remoto del período');
+
+                const fixture = caso.crear();
+                fixture.detectChanges();
+                const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+                expect(texto).toContain('Texto del catálogo remoto del período');
+                expect(texto).not.toContain(ROTULO_PERIODO);
+            });
+        });
+    }
 });
