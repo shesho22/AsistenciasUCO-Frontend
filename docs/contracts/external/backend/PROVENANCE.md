@@ -29,7 +29,7 @@ COPY: byte-for-byte (verified with cmp and sha256sum)
 - `openapi-golden-path.yaml`, `BACKEND_GOLDEN_PATH_CONTRACT.md` y sus `.sha256`: copia byte a byte de la rama
   `fix/e2e-baja-g-contrato` de Infra (commit 4003960, PR AsistenciasUCO/AsistenciasUCO-Infra#81), igual a la del Backend
   (PR alejovh12/AsistenciasUCO#194). `SesionV2` agrega `tieneAsistencia`.
-- SHA-256 del yaml: e88df376410d425f7b32e5b466467f7e40f713136311a223245c34b9f8aea5a0.
+- SHA-256 del yaml: 3c85f7c2dcac02ca5ab1f828ca1aa9dee36b440e6a8675167f93770c7ce2b0f9.
 
 ## access-catalog.json (TD-112, 2026-12-10)
 - Archivo: `access-catalog.json`, copia byte a byte de `GestioAsistenciaBackend/infra/security-baseline/access-catalog.json`

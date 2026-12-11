@@ -46,12 +46,12 @@ const MARGEN_IZQ = 44;
       @if (service.kpis(); as k) {
         <div class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           <app-kpi-card etiqueta="Asistencia global" [valor]="k.porcentajeAsistencia" unidad="%" />
-          <app-kpi-card etiqueta="Ausentismo global" [valor]="k.porcentajeAusentismo" unidad="%" [variacion]="variacionAusentismo()" sentido="menor-mejor" />
+          <app-kpi-card etiqueta="Ausentismo global" [valor]="k.porcentajeAusentismo" unidad="%" [variacion]="variacionAusentismo()" referenciaVariacion="intervalo anterior" sentido="menor-mejor" />
           <app-kpi-card [etiqueta]="'Cumplimiento de sesiones con asistencia registrada (' + k.sesionesConRegistro + ' / ' + k.sesionesVencidas + ')'" [valor]="k.porcentajeCumplimiento" unidad="%" />
           <app-kpi-card etiqueta="Retención por asistencia (período vigente)" [valor]="k.tasaRetencion" unidad="%" />
           <app-kpi-card etiqueta="Estudiantes con matrícula activa" [valor]="k.estudiantesConMatriculaActiva"><p class="text-xs text-warm-600"><app-cifra-con-base [valor]="k.estudiantesConMatriculaActiva" [base]="k.estudiantesRegistrados" [soloBase]="true" /></p></app-kpi-card>
           <app-kpi-card etiqueta="Docentes con grupo activo" [valor]="k.docentesConGrupoActivo"><p class="text-xs text-warm-600"><app-cifra-con-base [valor]="k.docentesConGrupoActivo" [base]="k.docentesRegistrados" [soloBase]="true" /></p></app-kpi-card>
-          <app-kpi-card etiqueta="Facultades" [valor]="k.totalFacultades" />
+          <app-kpi-card etiqueta="Facultades activas" [valor]="k.facultadesActivas"><p class="text-xs text-warm-600"><app-cifra-con-base [valor]="k.facultadesActivas" [base]="k.totalFacultades" etiquetaBase="registradas" [soloBase]="true" /></p></app-kpi-card>
           <app-kpi-card etiqueta="Programas" [valor]="k.totalProgramas" />
         </div>
       }

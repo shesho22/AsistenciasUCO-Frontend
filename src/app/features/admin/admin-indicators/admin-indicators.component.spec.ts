@@ -233,6 +233,20 @@ describe('AdminIndicatorsComponent', () => {
     expect(texto()).not.toContain('Cargando indicadores');
   });
 
+  it('A2: la tarjeta Facultades cuenta las activas y muestra el total registrado como base', () => {
+    const tarjetas = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="kpi-card"]'));
+    const facultades = tarjetas.find((t) => t.querySelector('[data-testid="kpi-etiqueta"]')?.textContent?.trim() === 'Facultades activas');
+    expect(facultades).toBeDefined();
+    expect(facultades!.querySelector('[data-testid="kpi-valor"]')?.textContent?.trim()).toBe('1');
+    expect(facultades!.textContent).toContain('de 3 registradas');
+  });
+
+  it('A2: la variacion del ausentismo dice que compara con el intervalo anterior, no con el periodo anterior', () => {
+    const variacion = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="kpi-variacion"]');
+    expect(variacion!.textContent).toContain('vs intervalo anterior');
+    expect(variacion!.textContent).not.toContain('período anterior');
+  });
+
   it('KPI de ausentismo global muestra la variacion por horas frente al intervalo anterior', () => {
     const variacion = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="kpi-variacion"]');
     expect(variacion).not.toBeNull();
