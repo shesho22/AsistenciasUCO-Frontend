@@ -267,4 +267,18 @@ describe('AttendanceControlComponent SES-01 ventana estricta', () => {
         expect(vi.mocked(attendanceService.getAttendancesByGroup).mock.calls.length).toBeGreaterThan(loadsBefore);
         expect(component.students()[0].status).toBeNull();
     });
+
+    it('con la ventana del backend, el margen previo abre la toma antes del inicio de la sesión', async () => {
+        nowMs = Date.parse('2026-11-03T12:50:00Z');
+        const component = await createInSessionAndWait('session-1');
+        expect(component.attendanceWindowState()).toBe('NO_INICIADA');
+
+        (component as unknown as { tomasSesion: { set(valor: unknown): void } }).tomasSesion.set({
+            idSesion: 'session-1', estado: 'EN_CURSO', cancelacion: null, horasSesion: 2, maximoTomas: 3, tomas: [],
+            ventana: { aperturaUtc: '2026-11-03T12:45:00Z', cierreUtc: '2026-11-03T15:00:00Z', abierta: true },
+        });
+
+        expect(component.attendanceWindowState()).toBe('ABIERTA');
+        expect(component.attendanceWindowOpen()).toBe(true);
+    });
 });
