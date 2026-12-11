@@ -53,7 +53,7 @@ Historial golden path: 1.8.0 (E2E 2026-11-30, H-46): `SesionV2` agrega `tieneAsi
 
 Historial golden path: 1.9.0 (A1 Reglas, N5): `CancelacionSesion.tipo` agrega `COORDINADOR` (cancelación del coordinador o rechazo de una solicitud de sesión). Cambio aditivo en una enumeración de respuesta; ver `ADDENDUM_A1_COORDINADOR_CANCELACION.md`.
 
-Historial golden path: 2.0.0 (TD-006): `numeroIdentificacion` pasa de `integer` a `string` (4 a 20 caracteres, solo A-Z y 0-9, sin espacios, en mayúsculas) en el parámetro de consulta de `GET /api/v1/estudiantes` y en `EstudianteIdentidad`. Cambio incompatible de tipo; ver `ADDENDUM_TD006_IDENTIFICACION_TEXTO.md`.
+Historial golden path: 2.0.0 (TD-006): `numeroIdentificacion` pasa de `integer` a `string` (4 a 20 caracteres, solo A-Z y 0-9, sin espacios, en mayúsculas) en el parámetro de consulta de `GET /api/v1/estudiantes` y en `EstudianteResumen`. Cambio incompatible de tipo; ver `ADDENDUM_TD006_IDENTIFICACION_TEXTO.md`.
 
 ## D. AttendanceStatus
 

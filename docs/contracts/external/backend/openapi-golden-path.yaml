@@ -26,7 +26,7 @@ info:
     1.9.0 (A1 Reglas, N5): CancelacionSesion.tipo agrega COORDINADOR: la cancelacion que ejecuta el coordinador (o el rechazo de una solicitud de
     sesion) se guarda como COORDINADOR y ya no como DOCENTE. Cambio aditivo en una enumeracion de respuesta.
     2.0.0 (TD-006): numeroIdentificacion pasa de integer a string (texto de 4 a 20 caracteres, solo A-Z y 0-9, sin espacios, en mayusculas) en el
-    parametro de consulta de GET /api/v1/estudiantes y en EstudianteIdentidad. Cambio incompatible de tipo (cedulas con ceros a la izquierda y pasaportes con letras).
+    parametro de consulta de GET /api/v1/estudiantes y en EstudianteResumen. Cambio incompatible de tipo (cedulas con ceros a la izquierda y pasaportes con letras).
 servers:
   - url: /
     description: Servidor que publica esta especificación
