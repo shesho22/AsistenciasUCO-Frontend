@@ -46,6 +46,8 @@ export class KpiCardComponent {
   /** Variacion absoluta frente al periodo anterior; null/undefined oculta la variacion. */
   readonly variacion = input<number | null | undefined>(null);
   readonly unidadVariacion = input<string>('pp');
+  /** Con que se compara la variacion: el periodo anterior o, en las series por intervalos, el intervalo anterior. */
+  readonly referenciaVariacion = input<string>('período anterior');
   readonly sentido = input<SentidoMejora>('menor-mejor');
 
   protected readonly valorTexto = computed(() => {
@@ -66,10 +68,12 @@ export class KpiCardComponent {
     let clases = 'text-warm-600';
     if (tono === 'mejora') clases = 'text-success-700';
     else if (tono === 'empeora') clases = 'text-danger-700';
-    const magnitud = `${Math.abs(d).toLocaleString('es-CO', { maximumFractionDigits: 2 })} ${this.unidadVariacion()}`;
-    const texto = d === 0 ? 'Sin cambio vs período anterior' : `${magnitud} vs período anterior`;
+    // Mismo separador decimal que el valor de la tarjeta (punto, como el resto de la interfaz).
+    const magnitud = `${Number(Math.abs(d).toFixed(2))} ${this.unidadVariacion()}`;
+    const referencia = this.referenciaVariacion();
+    const texto = d === 0 ? `Sin cambio vs ${referencia}` : `${magnitud} vs ${referencia}`;
     const verboDireccion = direccion === 'sube' ? 'sube' : 'baja';
     const verbo = d === 0 ? 'sin cambio' : `${verboDireccion} ${magnitud}, ${veredicto}`;
-    return { direccion, tono, clases, texto, aria: `Variación frente al período anterior: ${verbo}` };
+    return { direccion, tono, clases, texto, aria: `Variación frente al ${referencia}: ${verbo}` };
   });
 }
