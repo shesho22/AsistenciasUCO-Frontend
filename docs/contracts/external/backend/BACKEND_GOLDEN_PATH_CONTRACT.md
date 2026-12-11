@@ -3,7 +3,7 @@ status: active
 type: normative
 scope: backend
 owner: backend-team
-last-reviewed: 2026-09-24
+last-reviewed: 2026-12-05
 ---
 
 # Contrato backend del Golden Path (LB-001B.4)
@@ -51,6 +51,10 @@ Historial golden path: 1.7.0 (DEC-065 (2), HU030/HU047): `Sesion` y `SesionV2` a
 
 Historial golden path: 1.8.0 (E2E 2026-11-30, H-46): `SesionV2` agrega `tieneAsistencia` (boolean, requerido): la sesión ya tiene asistencia o una toma registrada y la base de datos no permite cancelarla (misma regla de `usp_cancelar_sesion`, `ufn_sesion_tiene_asistencia`). Cambio aditivo en la respuesta de `GET /api/v2/sesiones/{id}` y `GET /api/v2/sesiones/grupo/{id}`; `Sesion` (v1) no cambia.
 
+Historial golden path: 1.9.0 (A1 Reglas, N5): `CancelacionSesion.tipo` agrega `COORDINADOR` (cancelación del coordinador o rechazo de una solicitud de sesión). Cambio aditivo en una enumeración de respuesta; ver `ADDENDUM_A1_COORDINADOR_CANCELACION.md`.
+
+Historial golden path: 2.0.0 (TD-006): `numeroIdentificacion` pasa de `integer` a `string` (4 a 20 caracteres, solo A-Z y 0-9, sin espacios, en mayúsculas) en el parámetro de consulta de `GET /api/v1/estudiantes` y en `EstudianteIdentidad`. Cambio incompatible de tipo; ver `ADDENDUM_TD006_IDENTIFICACION_TEXTO.md`.
+
 ## D. AttendanceStatus
 
 Dominio cerrado `AN | SJC | EX` (`RegistroAsistenciaSesionDomain.ESTADOS_VALIDOS`; DB: `RC_001` para códigos inexistentes). Escritura: otro valor → 400 `VALIDATION_ERROR`/`ERR_ESTADO_ASISTENCIA_INVALIDO` sin escrituras. Lectura: `AsistenciaConsultadaEntity` **falla cerrado** ante estado legacy/desconocido/ausente (DR-006, Opción A); no se traduce ni se oculta. Riesgo registrado: `RazonCausa` conserva códigos históricos (`CPI`, `CPVP`) que harían fallar el listado completo ([TD-045](../baseline/TECHNICAL_DEBT.md#td-045)).
@@ -58,6 +62,8 @@ Dominio cerrado `AN | SJC | EX` (`RegistroAsistenciaSesionDomain.ESTADOS_VALIDOS
 ## E. Ausencia de registro
 
 La lectura (4) solo devuelve asistencias persistidas (`INNER JOIN` desde `uv_detalle_asistencia`). **Ausencia = sin fila.** El backend no sintetiza `AN` ni ningún estado por estudiante sin registro; el frontend la presenta como «Sin registrar» (DR-002).
+
+Nota Consolidado (TD-076, DEUDA-001 P3): en `ConsolidadoGrupoDTO` (consolidado de asistencia por grupo, coordinador y decano) el campo `horasDictadas` son las **horas dictadas por grupo** (las horas del grupo, una vez), no la suma institucional por estudiante; los porcentajes usan `D = horas × estudiantes activos`. Aclaración semántica: el cálculo y la firma no cambian.
 
 ## F. Envelope de error HTTP
 
@@ -69,17 +75,23 @@ La lectura (4) solo devuelve asistencias persistidas (`INNER JOIN` desde `uv_det
 |---|---:|---|
 | `UNAUTHORIZED` | 401 | sin/invalid Bearer |
 | `FORBIDDEN` | 403 | rol/titularidad; DB `SEC_001`, `SEC_002`, `EST_004` |
-| `VALIDATION_ERROR` | 400 | DB `ATT_001`, `ATT_002`, `ATT_003`, `GEN_002`, `RC_001`, `SES_004`; validación de request |
+| `VALIDATION_ERROR` | 400 | DB `ATT_001`, `ATT_002`, `ATT_003`, `GEN_002`, `RC_001`, `SES_004`, `SES_017` (solape: la sesión se cruza con otra del grupo o del docente en ese horario; `SesionErrorCode.SES_017`, `ErrorKind.VALIDATION`); validación de request |
 | `INVALID_REQUEST` | 400 | cuerpo/tipos no interpretables |
 | `RESOURCE_NOT_FOUND` | 404 | DB `SES_001` |
 | `FEATURE_UNAVAILABLE` | 501 | DB `SES_003` (cierre legacy; fuera del Golden Path) |
 | `CONFLICT` | 409 | conflicto de estado |
-| `INTERNAL_ERROR` / `ERR_DB_UNCLASSIFIED` | 500 | DBCODE desconocido/malformado (fail-closed) o error no clasificado |
+| `ERR_DB_CONFLICTO_NATIVO` | 409 | conflicto de origen nativo de SQL Server (2627, 2601, 547), por SP de lectura o por `[NUMBER=n]` de `DBCODE=SYS_001`; distinto del `CONFLICT` de negocio que decide la BD |
+| `ERR_BD_NO_DISPONIBLE` | 503 | SQL Server sin conexión, y errores nativos 1205 (interbloqueo) y 1222 (lock timeout), por SP de lectura o `[NUMBER=n]` de `SYS_001`; con `Retry-After` |
+| `INTERNAL_ERROR` / `ERR_DB_UNCLASSIFIED` | 500 | DBCODE desconocido/malformado (fail-closed), mensaje sin DBCODE o error no clasificado |
+| `ERR_DB_SYSTEM_ERROR` | 500 | `DBCODE=SYS_001` (error nativo de un SP de comando); con `[NUMBER=n]` conocido se traduce: 2627/2601/547 → 409 `ERR_DB_CONFLICTO_NATIVO`, 1205/1222 → 503, 8152/2628 → 400 `VALIDATION_ERROR`, 9820 → 500 `ERR_DB_NATIVE_CONFIGURATION`; sin número o con otro → 500 |
+| `ERR_DB_TECHNICAL_REJECTION` | 500 | DB `ALR_002`, `ERR_CAPACIDAD_GRUPO_INVALIDA` (fallo técnico conocido) |
+| `ERR_DB_NATIVE_CONFIGURATION` | 500 | error nativo 9820 (zona horaria inválida) |
+| `ERR_DB_CATALOG_INCONSISTENT` | 500 | DB `CAT_001`..`CAT_009`, `CORR_001`, `KPI_002` (catálogo o configuración inconsistente) |
 | `ERR_*` de catálogo de feature (p. ej. `ERR_ESTADO_ASISTENCIA_INVALIDO`, `ERR_FECHA_HORA_INVALIDA`) | según `ErrorKind` | validaciones de Application/HTTP |
 
 ## H. DBCODE es interno
 
-El canal `DBCODE=<código>|<detalle>` (parser estricto `^DBCODE=([A-Z0-9_]+)\|(.*)$`, `DbTechnicalError`/`DbFailureClassifier`) es **exclusivamente DB↔backend**. `DBCODE`, `mensajeTecnicoResultado` y el detalle **nunca** forman parte del contrato ni de la respuesta al frontend. Sin marcador DBCODE aplica el clasificador textual legacy, solo fuera del Golden Path.
+El canal `DBCODE=<código>|<detalle>` (parser estricto `^DBCODE=([A-Z0-9_]+)\|(.*)$`, `DbTechnicalError`/`DbFailureClassifier`) es **exclusivamente DB↔backend**. `DBCODE`, `mensajeTecnicoResultado` y el detalle **nunca** forman parte del contrato ni de la respuesta al frontend. Sin marcador DBCODE al inicio del mensaje técnico no hay clasificador textual (retirado en TD-007): el fallo es `ERR_DB_UNCLASSIFIED` (500). El único dato adicional que el backend lee es el campo estructurado `[NUMBER=n]` del detalle de `DBCODE=SYS_001` (`ufn_obtener_detalle_error`) y, en SP de lectura, `SQLException.getErrorCode()`; ambos son códigos numéricos estables, no texto libre.
 
 ## I. Temporal
 
