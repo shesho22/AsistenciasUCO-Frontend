@@ -88,6 +88,30 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
     expect(coordServiceSpy.cargarPeriodosAcademicosBase).toHaveBeenCalled();
   });
 
+  it('E2E P3 F-23: el selector no ofrece los períodos cuyo cierre masivo ya se ejecutó', () => {
+    const base = { fechaInicio: '2026-02-01', fechaFin: '2026-06-30', estado: 'CERRADO' as const, esVigente: false };
+    (coordServiceSpy as unknown as { _periodosSignal: { set(v: unknown): void } })._periodosSignal.set([
+      { ...base, id: 'per-cerrado', codigo: '2025-2', nombre: 'Período 2025-2', cierreEjecutado: true },
+      { ...base, id: 'per-pendiente', codigo: '2026-1', nombre: 'Período 2026-1', cierreEjecutado: false },
+      { ...base, id: 'per-sin-dato', codigo: '2026-2', nombre: 'Período 2026-2' },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.periodosCerrables().map((p) => p.id)).toEqual(['per-pendiente', 'per-sin-dato']);
+    const opciones = Array.from(el().querySelectorAll('#cierre-periodo option')).map((o) => (o.getAttribute('value') ?? ''));
+    expect(opciones).toEqual(['', 'per-pendiente', 'per-sin-dato']);
+  });
+
+  it('E2E P3 F-23: si todos los períodos ya se cerraron avisa que no hay pendientes y no deja ejecutar', () => {
+    (coordServiceSpy as unknown as { _periodosSignal: { set(v: unknown): void } })._periodosSignal.set([
+      { id: 'p', codigo: '2025-2', nombre: 'Período 2025-2', fechaInicio: '2025-08-01', fechaFin: '2025-12-15', estado: 'CERRADO', cierreEjecutado: true },
+    ]);
+    fixture.detectChanges();
+
+    expect(el().textContent).toContain('No hay períodos académicos pendientes de cierre.');
+    expect(el().querySelector('#cierre-periodo')).toBeNull();
+  });
+
   it('los rotulos no dicen "Simulador" porque el cierre es real e irreversible', () => {
     expect(el().textContent).not.toContain('Simulador');
     expect(el().textContent).toContain('irreversible');

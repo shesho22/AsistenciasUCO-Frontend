@@ -7,6 +7,7 @@ import { AdminManagementService } from '../../../core/services/admin-management.
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import {
   FacultadItem,
+  IndicadoresFacultades,
   ProgramaInstitucionDto,
 } from '../../../core/models/role-management.model';
 import { getBackendUserMessage } from '../../../core/api/errors/api-error.util';
@@ -71,7 +72,7 @@ const NOMBRE_MAXIMO = 50;
                 </svg>
               </div>
             </div>
-            <div class="text-xl font-bold font-serif text-warm-900">{{ facultades().length }}</div>
+            <div class="text-xl font-bold font-serif text-warm-900">{{ totalFacultades() }}</div>
             <p class="text-[11px] text-warm-500 mt-1">Registradas institucionalmente</p>
           </div>
 
@@ -508,7 +509,8 @@ export class AdminFacultadesComponent implements OnInit {
 
   /**
    * PAG-SERVIDOR lote 3: la tabla pide al servidor solo la página visible con la búsqueda (espera de 300 ms) y el estado
-   * (`GET /admin/facultades/paginadas`). La lista completa del servicio se mantiene para los indicadores y la validación del nombre.
+   * (`GET /admin/facultades/paginadas`). Los indicadores de la cabecera vienen
+   * de `GET /admin/facultades/indicadores` (E2E P3 F5) y la unicidad del nombre la valida el servidor al guardar.
    */
   readonly listado = new ListadoPaginado<FacultadItem>(
     (pagina, tamano) =>
@@ -523,7 +525,8 @@ export class AdminFacultadesComponent implements OnInit {
   readonly busqueda$ = new Subject<void>();
   private readonly busquedaSub = this.busqueda$.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(() => this.listado.buscar());
 
-  facultades = this.adminService.facultades;
+  /** Indicadores de la cabecera (E2E P3 F5); `null` mientras llegan. */
+  readonly indicadores = signal<IndicadoresFacultades | null>(null);
   decanos = this.adminService.decanos;
   instituciones = this.adminService.instituciones;
   programasFacultad = signal<ProgramaInstitucionDto[]>([]);
@@ -547,23 +550,14 @@ export class AdminFacultadesComponent implements OnInit {
   };
 
   // Métricas Bento
-  totalActivas = computed(() => this.facultades().filter((f) => f.estado === 'ACTIVO').length);
-  totalInactivas = computed(() => this.facultades().filter((f) => f.estado === 'INACTIVO').length);
-  totalConDecano = computed(() => this.facultades().filter((f) => this.tieneDecano(f)).length);
-
-  // Validación preventiva de unicidad de nombre de facultad
-  nombreDuplicado(): boolean {
-    const nom = this.formFacultad.nombre.trim().toLowerCase();
-    if (!nom) return false;
-    return this.facultades().some(
-      (f) => f.nombre.trim().toLowerCase() === nom && f.id !== this.facultadEnEdicion?.id
-    );
-  }
+  totalFacultades = computed(() => this.indicadores()?.total ?? 0);
+  totalActivas = computed(() => this.indicadores()?.activas ?? 0);
+  totalInactivas = computed(() => this.indicadores()?.inactivas ?? 0);
+  totalConDecano = computed(() => this.indicadores()?.conDecano ?? 0);
 
   /** Mensaje visible bajo el campo nombre (F-ADM-S23); vacío si el nombre es válido o aún no se escribió. */
   errorNombre(): string {
     const nombre = this.formFacultad.nombre.trim();
-    if (this.nombreDuplicado()) return 'Ya existe una facultad con este nombre en la institución.';
     if (this.intentoGuardar() && nombre.length === 0) return 'El nombre de la facultad es obligatorio.';
     if (nombre.length > 0 && nombre.length < 3) return 'El nombre debe tener entre 3 y 50 caracteres.';
     // H-60: el campo ya no corta en silencio; avisa al exceder el límite.
@@ -581,9 +575,23 @@ export class AdminFacultadesComponent implements OnInit {
   ngOnInit(): void {
     this.listado.tamano.set(TAMANO_PAGINA_TABLA);
     this.listado.cargar();
-    this.adminService.cargarFacultades().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    this.cargarIndicadores();
     this.adminService.getDecanos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     this.adminService.getInstituciones().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  /** E2E P3 F5: pide los cuatro indicadores a la base; se repite tras cada cambio que los altera. */
+  private cargarIndicadores(): void {
+    this.adminService.getIndicadoresFacultades().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (indicadores) => this.indicadores.set(indicadores),
+      error: (err) => this.toast.error(getBackendUserMessage(err)),
+    });
+  }
+
+  /** Recarga la tabla y los indicadores después de crear, editar, cambiar el estado o el decano. */
+  private recargar(): void {
+    this.listado.cargar();
+    this.cargarIndicadores();
   }
 
   totalProgramasDe(fac: FacultadItem): number | undefined {
@@ -639,7 +647,7 @@ export class AdminFacultadesComponent implements OnInit {
       this.errorGuardado.set(mensajeUi('UI_ADMIN_FACULTADES_009'));
       return;
     }
-    if (!nombre || nombre.length < 3 || nombre.length > NOMBRE_MAXIMO || this.nombreDuplicado() || getSafeTextError(nombre, 'Nombre de la Facultad')) return;
+    if (!nombre || nombre.length < 3 || nombre.length > NOMBRE_MAXIMO || getSafeTextError(nombre, 'Nombre de la Facultad')) return;
 
     this.errorGuardado.set(null);
     this.guardando.set(true);
@@ -651,7 +659,7 @@ export class AdminFacultadesComponent implements OnInit {
           if (res.exitoso) {
             this.toast.success(mensajeUi('UI_ADMIN_FACULTADES_001'));
             this.vista.set('LISTA');
-            this.listado.cargar();
+            this.recargar();
           } else {
             this.fallaGuardado(res.mensajeUsuario || 'No fue posible actualizar la facultad.');
           }
@@ -674,7 +682,7 @@ export class AdminFacultadesComponent implements OnInit {
             if (res.exitoso) {
               this.toast.success(mensajeUi('UI_ADMIN_FACULTADES_002'));
               this.vista.set('LISTA');
-              this.listado.cargar();
+              this.recargar();
             } else {
               this.fallaGuardado(res.mensajeUsuario || 'No fue posible registrar la facultad.');
             }
@@ -717,7 +725,7 @@ export class AdminFacultadesComponent implements OnInit {
         this.facultadCambiandoEstado.set(null);
         if (res.exitoso) {
           this.toast.success(mensajeUi(activar ? 'UI_ADMIN_FACULTADES_006' : 'UI_ADMIN_FACULTADES_007'));
-          this.listado.cargar();
+          this.recargar();
         } else {
           this.toast.error(res.mensajeUsuario || mensajeUi('UI_ADMIN_FACULTADES_003'));
         }
@@ -776,7 +784,7 @@ export class AdminFacultadesComponent implements OnInit {
         if (res.exitoso) {
           this.toast.success(mensajeUi('UI_ADMIN_FACULTADES_008', { decano: decanoNombre, facultad: fac.nombre }));
           this.cerrarModalDecano();
-          this.listado.cargar();
+          this.recargar();
         } else {
           this.toast.error(res.mensajeUsuario || mensajeUi('UI_ADMIN_FACULTADES_004'));
         }

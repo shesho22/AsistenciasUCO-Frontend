@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, OnInit, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
@@ -44,8 +44,10 @@ import { mensajeUi } from '../../../core/messages/mensajes-ui';
 
         <div class="bg-white/10 backdrop-blur-sm border border-white/20 p-4 rounded-xl flex flex-col items-center gap-3 w-full md:w-auto md:shrink-0 min-w-0">
           <label for="cierre-periodo" class="text-xs font-bold text-white uppercase">Período para Cierre</label>
-          @if (periodosCerrables().length === 0) {
+          @if (periodos().length === 0) {
             <p class="text-xs text-warm-300">No hay períodos académicos registrados para realizar el cierre.</p>
+          } @else if (periodosCerrables().length === 0) {
+            <p class="text-xs text-warm-300">No hay períodos académicos pendientes de cierre.</p>
           } @else {
             <select
               id="cierre-periodo"
@@ -174,13 +176,14 @@ export class AdminCierreMasivoComponent implements OnInit {
   );
   periodos = this.coordService.periodos;
   /**
-   * E2E F-23: un período cuyo cierre ya consta en el historial (más reciente primero) no se ofrece de nuevo. El
-   * `estado` CERRADO del período es por fecha de fin (no indica que el cierre se ejecutó), así que no sirve de filtro.
-   * Para períodos más antiguos que la página cargada, el servidor rechaza el cierre repetido.
+   * E2E F-23 (integracion de fix/e2e-frontend-olas y fix/e2e-p3-alcance-realtime): no se ofrece un periodo cuyo cierre
+   * masivo ya ejecuto la base (`cierreEjecutado`, P3) ni uno cuyo cierre consta en el historial cargado y no fue revertido
+   * (olas). El `estado` CERRADO del periodo es por fecha de fin y no sirve de filtro; para periodos mas antiguos que la pagina
+   * cargada del historial, el servidor rechaza el cierre repetido.
    */
   readonly periodosCerrables = computed(() => {
     const yaCerrados = new Set(this.listado.filas().filter((r) => r.estado !== 'REVERTIDO').map((r) => r.periodoCodigo));
-    return this.periodos().filter((p) => !yaCerrados.has(p.codigo));
+    return this.periodos().filter((p) => !p.cierreEjecutado && !yaCerrados.has(p.codigo));
   });
 
   private readonly sincronizarPeriodo = effect(() => {

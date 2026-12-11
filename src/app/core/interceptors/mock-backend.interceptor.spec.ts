@@ -1061,6 +1061,19 @@ describe('mockBackendInterceptor', () => {
 
     expect(pedir('/admin/cierre-masivo/historial/paginado', { pagina: '1', tamano: '10' })?.totalElementos).toBe(mockStore.reportesCierre.length);
   }));
+  it('E2E P3 F5: simula los indicadores de facultades coherentes con el almacén', fakeAsync(() => {
+    auth.setMockMode(true);
+    let res: { datos: { total: number; activas: number; inactivas: number; conDecano: number } } | undefined;
+    httpClient
+      .get<{ datos: { total: number; activas: number; inactivas: number; conDecano: number } }>(`${environment.apiUrl}/admin/facultades/indicadores`)
+      .subscribe((r) => (res = r));
+    tick(300);
+    const activas = mockStore.facultades.filter((f) => f.estado === 'ACTIVO').length;
+    expect(res?.datos.total).toBe(mockStore.facultades.length);
+    expect(res?.datos.activas).toBe(activas);
+    expect(res?.datos.inactivas).toBe(mockStore.facultades.length - activas);
+    expect(res?.datos.conDecano).toBeLessThanOrEqual(mockStore.facultades.length);
+  }));
   it('PAG-SERVIDOR lote 3: simula facultades, decanos y áreas paginados con búsqueda y estado', fakeAsync(() => {
     auth.setMockMode(true);
     const pedir = <T>(ruta: string, params: Record<string, string>): SobrePagina<T> | undefined => {

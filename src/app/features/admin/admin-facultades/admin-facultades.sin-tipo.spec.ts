@@ -19,6 +19,14 @@ describe('DEUDA-001 P4a TD-119: AdminFacultadesComponent sin «CC» inventado en
     { id: 'dec-2', tipoIdentificacion: 'CE', numeroIdentificacion: '87654321', nombres: 'María', apellidos: 'Pérez', correo: 'mperez@uco.edu.co', estado: 'ACTIVO' },
   ];
 
+  /** E2E P3 F5: los indicadores que entrega `GET /admin/facultades/indicadores` para un conjunto de facultades de prueba. */
+  const indicadoresDe = (facultades: { estaActivaFacultad?: boolean; idDecano?: string; nombreCompletoDecano?: string }[]) => ({
+    total: facultades.length,
+    activas: facultades.filter((f) => f.estaActivaFacultad ?? true).length,
+    inactivas: facultades.filter((f) => !(f.estaActivaFacultad ?? true)).length,
+    conDecano: facultades.filter((f) => !!f.idDecano || !!f.nombreCompletoDecano).length,
+  });
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [AdminFacultadesComponent],
@@ -33,14 +41,14 @@ describe('DEUDA-001 P4a TD-119: AdminFacultadesComponent sin «CC» inventado en
     component = fixture.componentInstance;
 
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [facultad] });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe([facultad]) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: decanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
     // PAG-SERVIDOR lote 3: la tabla pide su página aparte del listado completo.
     http
       .expectOne((r) => r.url === `${environment.apiUrl}/admin/facultades/paginadas`)
       .flush({ exitoso: true, elementos: [facultad], numeroPagina: 1, tamanoPagina: 15, totalElementos: 1, totalPaginas: 1 });
-    component.abrirModalVincularDecano(component.facultades()[0]);
+    component.abrirModalVincularDecano(component.listado.filas()[0]);
     fixture.detectChanges();
   });
 

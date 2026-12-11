@@ -38,7 +38,8 @@ describe('CoordinatorAsistenciaComponent (CULM-001: asistencia unificada)', () =
     fixture.detectChanges();
     http.expectOne(porUrl(`${base}/planes-estudio`)).flush(paginaApi([{ id: 'pl-1', idPrograma: 'p-1', nombrePrograma: 'Sistemas', inp: '2024' }]));
     http.expectOne((r) => r.url === `${base}/indicadores`).flush({ exitoso: true, datos: kpis });
-    http.expectOne(`${base}/periodos-academicos`).flush({ exitoso: true, datos: [] });
+    // V2B-228: ahora piden la lista de períodos el consolidado y el selector de los indicadores (dos solicitudes)
+    http.match((r) => r.url === `${base}/periodos-academicos`).forEach((r) => r.flush({ exitoso: true, datos: [] }));
     http.expectOne((r) => r.url === `${base}/consolidado-asistencia`).flush({ exitoso: true, datos: [grupo], total: 1 });
     // CIERRE-W2A: las opciones de materia y docente del consolidado vienen del servidor
     http.expectOne((r) => r.url === `${base}/consolidado-asistencia/opciones`).flush({ exitoso: true, datos: { asignaturas: [], docentes: [] } });
@@ -48,6 +49,8 @@ describe('CoordinatorAsistenciaComponent (CULM-001: asistencia unificada)', () =
 
   afterEach(() => {
     try { sessionStorage.removeItem('coordinador.programaId'); } catch { /* sin almacenamiento de sesión */ }
+    // V2B-228: al desplegar las alertas se monta otro bloque de indicadores que también pide la lista de períodos
+    http.match((r) => r.url === `${base}/periodos-academicos`).forEach((r) => r.flush({ exitoso: true, datos: [] }));
     http.verify();
   });
 

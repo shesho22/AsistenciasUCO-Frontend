@@ -120,6 +120,7 @@ export function normalizarPeriodoAcademico(raw: PeriodoAcademicoApiDto | null | 
     estado,
     // `esActual` se deriva del estado que ya resolvió la base (no de fechas ni del reloj del navegador)
     esActual: raw?.esActual ?? estado === 'ACTIVO',
+    ...(raw?.cierreEjecutado === undefined ? {} : { cierreEjecutado: raw.cierreEjecutado }),
   };
 }
 
