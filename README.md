@@ -1,33 +1,33 @@
 # Gestión Asistencia UCO - Frontend
 
-Aplicativo web institucional desarrollado en **Angular 22 (Standalone Components, Signals & Reactive Architecture)** para la gestión y control de asistencias, oferta académica, gobernanza curricular y auditoría de la **Universidad Católica de Oriente (UCO)**.
+Aplicativo web institucional desarrollado en **Angular (Standalone Components, Signals & Reactive Architecture; versión en `package.json`)** para la gestión y control de asistencias, oferta académica, gobernanza curricular y auditoría de la **Universidad Católica de Oriente (UCO)**.
 
-Diseñado para cumplir con la totalidad de las **174 Historias de Usuario (HU001 a HU174)** descritas en el plan de requerimientos oficial.
+Las Historias de Usuario vigentes y su estado están en `AsistenciasUCO-Infra/docs/user-stories/HU-CATALOG.md` (fuente única).
 
 ---
 
 ## 🚀 Características Principales
 
 1. **Arquitectura 100% Reactiva basada en Signals**:
-   - Actualizaciones de estado en tiempo real sin temporizadores cíclicos (`setInterval`) ni polling destructivo.
+   - Actualizaciones de estado en tiempo real por SSE, sin sondeo de red (regla 8A: prohibido sondear el servidor con `setInterval`/`timer`). Excepción documentada: relojes locales que no hacen llamadas de red (p. ej. el refresco de 60 s del panel `overview` y el re-armado de la ventana de toma).
    - Derivación precisa de métricas visuales mediante `computed()`.
-   - Simulación desacoplada en memoria (`useMocks: true`) para pruebas integrales sin requerir backend ni base de datos encendida.
+   - Simulación desacoplada en memoria (mocks) para pruebas sin backend ni base de datos; está desactivada por defecto (`useMocks` es `false`) y se activa con `USE_MOCKS=true` en `public/assets/env.js`.
 
 2. **Gobernanza Multirrol con Guards Estrictos**:
    - `ADMINISTRADOR`: Gestión de decanos, sedes, espacios físicos, facultades, áreas de conocimiento, parámetros globales, auditoría y simulador de cierre semestral masivo.
    - `DECANO`: Supervisión de coordinadores, consulta y detalle de grupos de la facultad, cronograma de sesiones, estructura física/académica y períodos lectivos.
    - `COORDINADOR`: Gestión de docentes adscritos, planes de estudio (mallas curriculares por semestres y asignaturas), períodos académicos, directorio institucional de estudiantes, matrícula por grupo y aprobación de solicitudes de cupo. *(Excluido estrictamente de la toma de asistencia)*.
-   - `DOCENTE`: Horarios semanales, gestión de grupos y cupos máximos, tablero de control de asistencia con el historial y cronograma de sesiones (cada sesión con su menú «Acciones»: tomar asistencia, QR/PIN, detalles, ajustar horario y cancelar) con atajos de teclado y resolución de reclamos justificados con soportes.
+   - `DOCENTE`: Horarios semanales, gestión de grupos y cupos máximos, tablero de control de asistencia con el historial y cronograma de sesiones (cada sesión con su menú «Acciones»: tomar asistencia, QR/PIN, detalles, ajustar horario y cancelar) con atajos de teclado y resolución de reclamos justificados con soportes. Es el único rol con acceso a `/app/asistencia`.
    - `ESTUDIANTE`: Consulta de horarios, seguimiento de materias inscritas con porcentaje acumulado de fallas, radicación de reclamos categorizados (`SALUD`, `CALAMIDAD`, `ACADEMICA`, `LABORAL`, `OTRA`) con adjuntos y solicitud de inscripción a cupos extemporáneos.
 
 3. **Experiencia de Usuario Institucional y Alta Densidad**:
    - **Navegación a Pantalla Completa**: Eliminación de modales invasivos; las vistas secundarias, formularios y detalles se cargan en vistas completas con botones explícitos de retorno (`← Volver`).
    - **Avatares Deterministas**: Generación automática de avatares con la letra inicial del nombre y paleta cromática armónica de la UCO (sin URLs externas ni fotos de prueba).
-   - **Búsqueda y Paginación Modular (`app-pagination`)**: Búsqueda predictiva instantánea con selector de registros por página (5, 10, 20, 50) y elipsis numérica.
+   - **Tablas y paginación**: los listados usan `app-tabla-datos` con paginación en el servidor (`pagina`/`tamano`, `ApiPageResponse`). `paginarEnCliente` existe solo dentro de `tabla-datos` y no debe usarse desde las vistas.
    - **Estandarización de Ancho**: Diseño fluido y responsivo en todas las pantallas (`space-y-6 animate-fade-in`), adaptado tanto a monitores de escritorio como a dispositivos móviles.
 
 4. **Identidad visual UCO (Manual de diseño institucional UCO v8.0, incorporado el 2026-11-19)**:
-   - **Origen:** `src/styles/uco-tokens.css` copia tal cual los tokens oficiales del manual (`--uco-verde #008b50`, `--uco-amarillo #ffca00`, `--uco-azul #1d3475`, `--uco-verde-oscuro #024426`, `--uco-turquesa #04b5ac`, `--uco-naranja #e28210` y sus colores de texto). `src/styles.css` (`@theme`) sigue siendo la única fuente de verdad de las clases y referencia esos tokens con `var()`.
+   - **Origen (diseño UCO, no "Aurora"):** `src/styles/uco-tokens.css` copia tal cual los tokens oficiales del manual (`--uco-verde #008b50`, `--uco-amarillo #ffca00`, `--uco-azul #1d3475`, `--uco-verde-oscuro #024426`, `--uco-turquesa #04b5ac`, `--uco-naranja #e28210` y sus colores de texto). `src/styles.css` (`@theme`) sigue siendo la única fuente de verdad de las clases y referencia esos tokens con `var()`.
    - **Escalas:** `primary` = verde (500 oficial; texto blanco solo desde 600), `accent`/`warning` = amarillo (con texto negro), `danger` = naranja (sin rojo; sobre naranja sólido el texto es negro), `info` = azul, `category` = turquesa. Asistencia: presente verde, ausente naranja, excusa azul, riesgo amarillo, inactivo gris.
    - **Tipografía autoalojada:** Montserrat para títulos (`font-serif` / `font-titulos`) y Poppins para el texto (`font-sans`), con `@fontsource` (sin CDN).
    - **Foco visible:** anillo de 2px en verde con separación de 2px; amarillo sobre superficies verde oscuro (`foco-sobre-oscuro`).
@@ -96,12 +96,14 @@ src/app/
 
 ## 🗺️ Mapa de Rutas del Sistema
 
+La tabla es orientativa. La fuente vigente de rutas y roles es `AsistenciasUCO-Infra/docs/architecture/rutas-por-rol.md` (verificada por `infra.ps1 verify`) y `src/app/app.routes.ts`.
+
 | Ruta | Roles Autorizados | Descripción |
 | :--- | :--- | :--- |
 | `/login` | Público | Autenticación institucional con credenciales UCO. |
 | `/app/dashboard` | Todos | Panel principal bento personalizado según el rol del usuario. |
 | `/app/perfil` | Todos | Consulta y edición de datos personales (nombre, teléfono, correo alternativo). |
-| `/app/asistencia` | Docente, Decano, Admin | Control de asistencia en aula física con atajos de teclado y estados. |
+| `/app/asistencia` | Docente | Control de asistencia en aula física con atajos de teclado y estados. |
 | `/app/admin/decanos` | Administrador | Asignación y activación de decanos por facultad. |
 | `/app/admin/catalogos`| Administrador | Gestión de sedes (Rionegro, Medellín, La Ceja), aulas, laboratorios y áreas temáticas. |
 | `/app/admin/sistema` | Administrador | Parámetros de fallas, logs de auditoría por IP y simulador de cierre semestral. |
@@ -120,18 +122,18 @@ src/app/
 
 ## 🛠️ Tecnologías Utilizadas
 
-- **Framework**: Angular 22.2.4 (TypeScript 6.0, Standalone Components, builder `@angular/build`).
+- **Framework**: Angular con Standalone Components y builder `@angular/build` (versiones exactas en `package.json`).
 - **Gestión de Estado**: Signals (`signal`, `computed`, `effect`) nativas de Angular.
 - **Estilos y Maquetación**: TailwindCSS + Paleta Institucional UCO (tonos verdes `primary`, acentos dorados `accent` y neutros cálidos `warm`).
 - **Iconografía**: SVG puro embebido sin dependencias pesadas de terceros.
-- **Pruebas Unitarias**: Karma + Jasmine (Chrome Headless).
+- **Pruebas Unitarias**: Karma + Jasmine (`ChromeHeadlessCI`); E2E con Playwright.
 
 ---
 
 ## ⚙️ Configuración y Ejecución
 
 ### Prerrequisitos
-- **Node.js**: v22.22.3+ o v24.15.0+ (lo exige Angular 22; el CI y el Dockerfile usan 22.23.4).
+- **Node.js**: la versión que exige Angular está en la documentación de Angular para la versión de `package.json`; el `Dockerfile` y el CI indican la usada.
 - **npm**: v10.0.0 o superior.
 
 ### 1. Instalación de dependencias
@@ -139,14 +141,14 @@ src/app/
 npm install
 ```
 
-### 2. Ejecución en Modo Desarrollo (Simulador Mock)
-Por defecto, la aplicación corre con `useMocks: true` en [`src/environments/environment.ts`](file:///c:/Proyectos/GestioAsistencia/GestioAsistenciaFrontend/src/environments/environment.ts), lo que permite navegar, crear materias, matricular alumnos, registrar inasistencias y simular cierres semestrales sin necesidad de encender el backend ni la base de datos:
+### 2. Ejecución en Modo Desarrollo (Simulador Mock opcional)
+Por defecto `useMocks` es `false` (ver [`src/environments/environment.base.ts`](src/environments/environment.base.ts)) y la app usa el backend real. Para trabajar con el simulador, fija `window.env['USE_MOCKS'] = 'true'` en `public/assets/env.js` (el mock nunca se activa en producción). Con mocks se puede navegar, crear materias, matricular alumnos, registrar inasistencias y simular cierres semestrales sin encender el backend ni la base de datos:
 ```bash
 npm start
 # O alternativamente:
 ng serve
 ```
-Abre tu navegador en `http://localhost:4200/`. Con el backend simulado (`useMocks: true`), el rol se elige al iniciar sesión: escribe el correo de una cuenta de prueba (o el nombre del rol) en el formulario de ingreso. Para cambiar de rol, cierra la sesión y vuelve a entrar.
+Abre tu navegador en `http://localhost:4200/`. Con el backend simulado (`USE_MOCKS=true`), el rol se elige al iniciar sesión: escribe el correo de una cuenta de prueba (o el nombre del rol) en el formulario de ingreso. Para cambiar de rol, cierra la sesión y vuelve a entrar.
 
 ### 3. Compilación para Producción
 ```bash
@@ -156,5 +158,14 @@ Genera los bundles optimizados en la carpeta `dist/gestio-asistencia-frontend/`.
 
 ### 4. Ejecución de Pruebas Automatizadas
 ```bash
-npm test -- --watch=false --browsers=ChromeHeadless
+npm run test:ci      # Karma + Jasmine con ChromeHeadlessCI y cobertura
+npm run verify       # lint de tokens, test:ci, gate realtime, checks de contrato/mensajes/matriz y build de producción
+npm run e2e          # Playwright sobre el build e2e (backend simulado); ver playwright.config.ts
 ```
+
+**Cobertura.** `karma.conf.js` aplica un gate global (sentencias 90, ramas 78, funciones 90, líneas 90) y `npm run coverage:realtime:check` aplica el gate propio de `src/app/core/realtime/**`. La meta del proyecto es 100 % en código nuevo (regla 18A); los gates son el mínimo.
+
+### 5. Reglas de implementación
+- **Textos de usuario:** el mensaje del backend (`mensajeUsuario`/`message`) manda cuando viene. Los textos locales de contingencia se obtienen solo con `mensajeUi('CODIGO')` (gate `npm run check:mensajes-ui`); no se escriben cadenas libres en componentes (regla 15A).
+- **Autenticación:** el access token vive solo en memoria con Authorization Code + PKCE (`SECURITY_PROVIDER=baseline`, el predeterminado). El modo `legacy` es solo de laboratorio. Las cookies `HttpOnly` con CSRF son trabajo futuro (TD-110).
+- **Tiempo real:** reactividad por SSE y Signals; no se sondea la red (ver 8A arriba).

@@ -1365,6 +1365,17 @@ function responderListadosAdminPaginadosMock(req: HttpRequest<unknown>): Observa
     const valor = req.params.get(clave);
     return valor === null ? null : valor === 'true' ? 'ACTIVO' : 'INACTIVO';
   };
+  // E2E P3 F5: indicadores de la cabecera de Facultades (total, activas, inactivas y con decano).
+  if (req.url.endsWith('/admin/facultades/indicadores')) {
+    const todas = mockStore.facultades;
+    const conDecano = todas.filter((f) => !!f.decanoId || (!!f.decanoNombre && f.decanoNombre !== 'Sin asignar')).length;
+    return of(okResponse({
+      total: todas.length,
+      activas: todas.filter((f) => f.estado === 'ACTIVO').length,
+      inactivas: todas.filter((f) => f.estado === 'INACTIVO').length,
+      conDecano,
+    })).pipe(delay(200));
+  }
   if (req.url.endsWith('/admin/facultades/paginadas')) {
     const estado = estadoPedido('estaActiva');
     const filas = mockStore.facultades.filter(

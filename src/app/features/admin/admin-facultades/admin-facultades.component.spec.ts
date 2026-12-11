@@ -82,6 +82,14 @@ describe('AdminFacultadesComponent', () => {
     },
   ];
 
+  /** E2E P3 F5: los indicadores que entrega `GET /admin/facultades/indicadores` para un conjunto de facultades de prueba. */
+  const indicadoresDe = (facultades: { estaActivaFacultad?: boolean; idDecano?: string; nombreCompletoDecano?: string }[]) => ({
+    total: facultades.length,
+    activas: facultades.filter((f) => f.estaActivaFacultad ?? true).length,
+    inactivas: facultades.filter((f) => !(f.estaActivaFacultad ?? true)).length,
+    conDecano: facultades.filter((f) => !!f.idDecano || !!f.nombreCompletoDecano).length,
+  });
+
   beforeEach(() => {
     const toastSpy = jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'warning']);
 
@@ -122,20 +130,25 @@ describe('AdminFacultadesComponent', () => {
     http.expectNone(`${environment.apiUrl}/coordinador/planes-estudio`);
     http.expectNone(`${environment.apiUrl}/coordinador/periodos-academicos`);
     http.expectNone(`${environment.apiUrl}/decano/programas`);
-    // Los totales vienen en el mismo listado de facultades: no hay una segunda consulta de indicadores.
+    // Los indicadores de la cabecera vienen de /admin/facultades/indicadores; la lista completa ya no se pide (E2E P3 F5).
+    http.expectNone(`${environment.apiUrl}/admin/facultades`);
     http.expectNone(`${environment.apiUrl}/admin/comparativa-facultades`);
   };
 
   afterEach(() => {
     flushPaginaFacultades();
+    // Tras crear, editar o cambiar estado/decano la pantalla vuelve a pedir los indicadores (E2E P3 F5).
+    http.match(`${environment.apiUrl}/admin/facultades/indicadores`).forEach((r) =>
+      r.flush({ exitoso: true, datos: { total: 0, activas: 0, inactivas: 0, conDecano: 0 } })
+    );
     http.verify();
   });
 
   it('debe inicializarse correctamente y cargar facultades y decanos', () => {
     fixture.detectChanges();
 
-    const reqFac = http.expectOne(`${environment.apiUrl}/admin/facultades`);
-    reqFac.flush({ exitoso: true, datos: mockFacultadesApi });
+    const reqFac = http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`);
+    reqFac.flush({ exitoso: true, datos: indicadoresDe(mockFacultadesApi) });
 
     const reqDec = http.expectOne(`${environment.apiUrl}/admin/decanos`);
     reqDec.flush({ exitoso: true, datos: mockDecanos });
@@ -145,12 +158,12 @@ describe('AdminFacultadesComponent', () => {
     flushCoordinatorCatalogs();
 
     expect(component).toBeTruthy();
-    expect(component.facultades()).toHaveSize(2);
+    expect(component.indicadores()?.total).toBe(2);
   });
 
   it('E2E N9/N4: si la página de la tabla falla (503) muestra error con Reintentar, no «No se encontraron facultades» junto a un total de facultades', () => {
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultadesApi });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe(mockFacultadesApi) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
     http.match((r) => r.url === URL_FACULTADES_PAGINA).forEach((r) => r.flush(null, { status: 503, statusText: 'Service Unavailable' }));
@@ -168,9 +181,9 @@ describe('AdminFacultadesComponent', () => {
       { id: 'fac-x', nombreFacultad: 'Sin conteos', estaActivaFacultad: false },
     ];
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({
       exitoso: true,
-      datos: sinConteos,
+      datos: indicadoresDe(sinConteos),
     });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
@@ -192,9 +205,9 @@ describe('AdminFacultadesComponent', () => {
   it('los totales de programas y estudiantes llegan en la página de facultades, sin consultar indicadores aparte', () => {
     const conTotales = { id: 'fac-1', nombreFacultad: 'Ingeniería', estaActivaFacultad: true, totalProgramas: 5, totalEstudiantes: 120 };
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({
       exitoso: true,
-      datos: [conTotales],
+      datos: indicadoresDe([conTotales]),
     });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
@@ -210,12 +223,12 @@ describe('AdminFacultadesComponent', () => {
 
   it('"Ver Programas" lista los programas de la facultad desde /admin/programas, no desde rutas de decano o coordinador', () => {
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultadesApi });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe(mockFacultadesApi) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
     flushCoordinatorCatalogs();
 
-    component.verProgramasFacultad(component.facultades()[0]);
+    component.verProgramasFacultad(component.listado.filas()[0]);
     const req = http.expectOne((r) => r.url === `${environment.apiUrl}/admin/programas`);
     expect(req.request.params.get('idFacultad')).toBe('fac-1');
     req.flush({
@@ -234,12 +247,12 @@ describe('AdminFacultadesComponent', () => {
 
   it('si /admin/programas falla, el modal muestra el mensaje en lugar de quedar vacío', () => {
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultadesApi });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe(mockFacultadesApi) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
     flushCoordinatorCatalogs();
 
-    component.verProgramasFacultad(component.facultades()[0]);
+    component.verProgramasFacultad(component.listado.filas()[0]);
     http.expectOne((r) => r.url === `${environment.apiUrl}/admin/programas`).flush({ message: 'x' }, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
 
@@ -250,7 +263,7 @@ describe('AdminFacultadesComponent', () => {
   it('calcula métricas Bento Grid correctamente (Totales, Activas, Inactivas, Con Decano)', () => {
     fixture.detectChanges();
 
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultadesApi });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe(mockFacultadesApi) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
     flushCoordinatorCatalogs();
@@ -263,7 +276,7 @@ describe('AdminFacultadesComponent', () => {
   it('el formulario de creación de facultad exige decano titular obligatorio (HU116)', () => {
     fixture.detectChanges();
 
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [] });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe([]) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [{ id: 'inst-1', nombre: 'UCO' }] });
     flushCoordinatorCatalogs();
@@ -282,7 +295,7 @@ describe('AdminFacultadesComponent', () => {
 
   it('crear sin elegir decano no llama al backend y pide seleccionarlo', () => {
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [] });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe([]) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [{ id: 'inst-1', nombre: 'UCO' }] });
     flushCoordinatorCatalogs();
@@ -298,7 +311,7 @@ describe('AdminFacultadesComponent', () => {
 
   it('editar carga la institución y el decano reales de la facultad, no la primera institución', async () => {
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [] });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe([]) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({
       exitoso: true,
@@ -317,20 +330,20 @@ describe('AdminFacultadesComponent', () => {
 
   it('el listado conserva la institución de cada facultad que entrega el backend', () => {
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({
       exitoso: true,
-      datos: [{ ...mockFacultadesApi[0], idInstitucion: 'inst-9' }],
+      datos: indicadoresDe([mockFacultadesApi[0]]),
     });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
-    flushCoordinatorCatalogs();
-    expect(component.facultades()[0].idInstitucion).toBe('inst-9');
+    flushPaginaFacultades([{ ...mockFacultadesApi[0], idInstitucion: 'inst-9' }]);
+    expect(component.listado.filas()[0].idInstitucion).toBe('inst-9');
   });
 
   it('guarda una nueva facultad invocando el endpoint con nombre e idDecano', () => {
     fixture.detectChanges();
 
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [] });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe([]) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [{ id: 'inst-1', nombre: 'UCO' }] });
     flushCoordinatorCatalogs();
@@ -355,28 +368,30 @@ describe('AdminFacultadesComponent', () => {
     expect(component.vista()).toBe('LISTA');
   });
 
-  it('detecta nombre duplicado e impide el envío del formulario', () => {
+  it('E2E P3 F5: la unicidad del nombre la decide el servidor; el formulario ya no la pre-valida con la lista completa', () => {
     fixture.detectChanges();
-
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultadesApi });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe(mockFacultadesApi) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
     flushCoordinatorCatalogs();
 
     component.abrirFormularioCrear();
-    component.formFacultad.nombre = 'facultad de ingeniería'; // case-insensitive duplicate
+    component.formFacultad.nombre = 'facultad de ingeniería';
     component.formFacultad.idDecano = 'dec-1';
+    component.formFacultad.idInstitucion = 'inst-uco';
+    spyOn(adminService, 'crearFacultad').and.returnValue(
+      throwError(() => ({ status: 409, error: { message: 'Ya existe una facultad con ese nombre.' } }))
+    );
 
-    expect(component.nombreDuplicado()).toBeTrue();
-
-    spyOn(adminService, 'crearFacultad');
     component.guardar();
-    expect(adminService.crearFacultad).not.toHaveBeenCalled();
+
+    expect(adminService.crearFacultad).toHaveBeenCalled();
+    expect(toastService.error).toHaveBeenCalledWith('Ya existe una facultad con ese nombre.');
   });
 
   const inicializar = () => {
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultadesApi });
+    http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe(mockFacultadesApi) });
     http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
     flushCoordinatorCatalogs();
@@ -492,14 +507,6 @@ describe('AdminFacultadesComponent', () => {
     expect(toastService.success).not.toHaveBeenCalled();
     expect(component.vista()).toBe('FORM');
     expect(component.guardando()).toBeFalse();
-  });
-
-  it('editar facultad: conservar el nombre propio no cuenta como duplicado', () => {
-    inicializar();
-    component.editarFacultad(mockFacultades[0]);
-    component.formFacultad.nombre = mockFacultades[0].nombre;
-
-    expect(component.nombreDuplicado()).toBeFalse();
   });
 
   it('alternar estado (HU111) envia el estado deseado y confirma solo tras la respuesta', () => {
@@ -728,7 +735,7 @@ describe('AdminFacultadesComponent', () => {
   describe('UX densidad: tarjeta de facultad con una accion primaria', () => {
     function iniciar(): HTMLElement {
       fixture.detectChanges();
-      http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultadesApi });
+      http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true, datos: indicadoresDe(mockFacultadesApi) });
       http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
       http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [{ id: 'inst-uco', nombre: 'UCO' }] });
       flushCoordinatorCatalogs();

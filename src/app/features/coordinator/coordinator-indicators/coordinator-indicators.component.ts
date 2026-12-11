@@ -32,6 +32,18 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
           @if (service.kpis(); as k) {
             <p class="text-sm text-neutral-600">{{ k.nombrePrograma }} · {{ k.nombrePeriodoAcademico ?? 'Sin período' }}</p>
           }
+          @if (service.periodos().length > 0) {
+            <label class="flex items-center gap-2 text-sm text-neutral-600" for="indicadores-periodo">
+              Período
+              <select id="indicadores-periodo" class="rounded-lg border border-neutral-200 px-3 py-2 text-sm" data-testid="selector-periodo"
+                      aria-label="Período de los indicadores" (change)="cambiarPeriodo($any($event.target).value)">
+                <option value="" [selected]="periodoId() === null">Período vigente</option>
+                @for (p of service.periodos(); track p.id) {
+                  <option [value]="p.id" [selected]="periodoId() === p.id">{{ p.codigo }} · {{ p.nombre }}</option>
+                }
+              </select>
+            </label>
+          }
         </header>
       }
 
@@ -144,6 +156,8 @@ export class CoordinatorIndicatorsComponent implements OnInit {
 
   readonly tamano = 10;
   readonly pagina = signal(1);
+  /** V2B-228: período elegido; null deja que el servidor resuelva el vigente del programa. */
+  readonly periodoId = signal<string | null>(null);
   readonly filtroNombre = signal('');
   readonly filtroSemaforo = signal<SemaforoAlerta | null>(null);
   readonly estudianteFicha = signal<AlertaTemprana | null>(null);
@@ -154,9 +168,19 @@ export class CoordinatorIndicatorsComponent implements OnInit {
   ngOnInit(): void {
     // S4: se conocen los programas del coordinador antes de pedir cifras, para enviar siempre programaId.
     this.programa.cargar().subscribe({
-      next: () => this.cargar(),
+      next: () => {
+        this.cargar();
+        // V2B-228: lista de períodos para el selector; si falla, los indicadores siguen con el período vigente.
+        this.service.consultarPeriodos().subscribe({ error: () => this.service.periodos.set([]) });
+      },
       error: this.fallo,
     });
+  }
+
+  cambiarPeriodo(id: string): void {
+    this.periodoId.set(id === '' ? null : id);
+    this.pagina.set(1);
+    this.cargar();
   }
 
   cambiarPrograma(): void {
@@ -167,7 +191,7 @@ export class CoordinatorIndicatorsComponent implements OnInit {
 
   cargar(): void {
     if (this.parte() !== 'alertas') {
-      this.service.consultarKpis().subscribe({ error: this.fallo });
+      this.service.consultarKpis(this.periodoId() ?? undefined).subscribe({ error: this.fallo });
     }
     if (this.parte() !== 'kpis') {
       this.cargarAlertas();
@@ -205,6 +229,7 @@ export class CoordinatorIndicatorsComponent implements OnInit {
         tamano: this.tamano,
         semaforo: this.filtroSemaforo() ?? undefined,
         nombre: this.filtroNombre() || undefined,
+        idPeriodoAcademico: this.periodoId() ?? undefined,
       })
       .subscribe({
         next: () => this.cargandoAlertas.set(false),
