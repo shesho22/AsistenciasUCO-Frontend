@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, delay, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { codigoMatriculaMock, nombreMatriculaMock } from '../mocks/mock-matricula';
 import { EstudianteDetalleApiDto } from '../api/models/estudiante-api-dto.model';
 import { EstudianteBusquedaApiDto } from '../api/models/estudiante-busqueda-api-dto.model';
 import { ApiResponse } from '../models/api-response.model';
@@ -96,8 +97,8 @@ export class StudentService {
           documento: student.documento,
           nombreCompleto: student.nombreCompleto,
           correo: student.correo,
-          codigoEstado: student.estadoMatricula,
-          nombreEstado: student.estadoMatricula,
+          codigoEstado: codigoMatriculaMock(student.estadoMatricula),
+          nombreEstado: nombreMatriculaMock(student.estadoMatricula),
         }));
       return of({
         exitoso: true,
@@ -130,8 +131,8 @@ export class StudentService {
           documento: student.documento,
           nombreCompleto: student.nombreCompleto,
           correo: student.correo,
-          codigoEstado: student.estadoMatricula,
-          nombreEstado: student.estadoMatricula,
+          codigoEstado: codigoMatriculaMock(student.estadoMatricula),
+          nombreEstado: nombreMatriculaMock(student.estadoMatricula),
         }));
       const inicio = (filtro.pagina - 1) * filtro.tamano;
       return of({
