@@ -6,7 +6,7 @@
  * - jsdom no implementa algunas API de navegador que las pruebas espían o invocan (antes las daba Chrome): se
  *   declaran como funciones vacías y configurables para poder espiarlas.
  */
-import { afterEach, vi } from 'vitest';
+import { afterAll, afterEach, vi } from 'vitest';
 
 // Las rutas perezosas y los componentes grandes se transforman la primera vez que se importan: 5 s no alcanzan en frío (app.routes importa las 49 rutas perezosas).
 vi.setConfig({ testTimeout: 90_000 });
@@ -15,6 +15,10 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
+
+// Con `isolate: false` un `@defer` cuyo chunk sigue cargando al terminar el archivo falla despues con EnvironmentTeardownError:
+// se da un respiro al final de cada archivo para que las importaciones diferidas en curso terminen.
+afterAll(() => new Promise<void>((resolver) => setTimeout(resolver, 300)));
 
 function definirSiFalta(objetivo: object, nombre: string, valor: unknown): void {
   if (!(nombre in objetivo)) {
