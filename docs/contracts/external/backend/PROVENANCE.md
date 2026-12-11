@@ -41,3 +41,7 @@ COPY: byte-for-byte (verified with cmp and sha256sum)
 ## OpenAPI golden path 2.0.0 (TD-006, 2026-12-11)
 - `openapi-golden-path.yaml`, `BACKEND_GOLDEN_PATH_CONTRACT.md` y sus `.sha256`: copia byte a byte de la rama `feat/td006-identificacion-texto` de Infra
   (version 2.0.0 sobre la 1.9.0 de A1). `numeroIdentificacion` pasa de integer a string; ver `ADDENDUM_TD006_IDENTIFICACION_TEXTO.md` en Infra.
+
+## OpenAPI golden path 2.1.0 (TD-006B, 2026-12-11)
+- `openapi-golden-path.yaml`, `BACKEND_GOLDEN_PATH_CONTRACT.md` y sus `.sha256`: copia byte a byte de la rama `docs/td006b-identificacion-por-tipo`
+  de Infra (version 2.1.0, solo descripciones: regla del numero de identificacion por tipo); ver `ADDENDUM_TD006B_IDENTIFICACION_POR_TIPO.md` en Infra.

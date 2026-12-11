@@ -31,7 +31,7 @@ import { AttendanceMapper } from '../../../core/mappers/attendance.mapper';
 import { RegistrarAsistenciasSesionRequest } from '../../../core/api/models/registrar-asistencias-sesion-request.model';
 import { environment } from '../../../../environments/environment';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
-import { parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
+import { parseIdentificationNumber, reglaDeTipo } from '../../../core/validation/request-form-validation.util';
 
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -1200,7 +1200,10 @@ export class AttendanceControlComponent {
 
   onRegisterStudentSubmit(data: MatriculaEstudianteSolicitud): void {
     this.studentFieldErrors.set({});
-    const identificationResult = parseIdentificationNumber(data.numeroIdentificacion);
+    const identificationResult = parseIdentificationNumber(
+      data.numeroIdentificacion,
+      reglaDeTipo(this.docTypes(), data.tipoIdentificacionId),
+    );
     const fieldErrors: Partial<Record<StudentEnrollmentField, string>> = {};
 
     if (!identificationResult.valid) {

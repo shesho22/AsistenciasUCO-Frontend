@@ -21,7 +21,7 @@ import { UserPickerModalComponent, UserPickerItem } from '../../../shared/compon
 import { datosDePersonaSeleccionada } from '../../../shared/components/user-picker-modal/datos-persona-seleccionada';
 import { AccountAccessStatusComponent } from '../../../shared/components/account-access-status/account-access-status.component';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
-import { normalizarNumeroIdentificacion, parseIdentificationNumber, validateInstitutionalEmail } from '../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber, validateInstitutionalEmail, reglaDeTipo } from '../../../core/validation/request-form-validation.util';
 import { getPersonNameError, getPersonNamesError, getSafeTextError, getStaffEmailError, NAME_MAX_LENGTH } from '../../../core/validation/form-fields.util';
 import { StudentRegistrationConfigService } from '../../../core/services/student-registration-config.service';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
@@ -700,12 +700,17 @@ export class AdminDecanosComponent implements OnInit {
     return (this.formData.correo || '').trim() ? getStaffEmailError(this.formData.correo, this.dominioCorreo()) ?? '' : '';
   }
 
+  /** TD-006B: regla de formato del número según el tipo elegido en el alta de decano (ayuda; la BD decide). */
+  private reglaTipoDecano() {
+    return reglaDeTipo(this.tiposIdentificacion(), this.formData.tipoIdentificacionId);
+  }
+
   /** Habilita Guardar solo cuando datos personales, acceso y facultad son válidos. */
   formularioValido(): boolean {
     const f = this.formData;
     return (
       !!f.tipoIdentificacionId &&
-      parseIdentificationNumber(f.numeroIdentificacion).valid &&
+      parseIdentificationNumber(f.numeroIdentificacion, this.reglaTipoDecano()).valid &&
       !!(f.primerNombre || '').trim() &&
       !!(f.primerApellido || '').trim() &&
       getPersonNamesError(f) === null &&
@@ -743,7 +748,7 @@ export class AdminDecanosComponent implements OnInit {
       return;
     }
 
-    const idResult = parseIdentificationNumber(this.formData.numeroIdentificacion);
+    const idResult = parseIdentificationNumber(this.formData.numeroIdentificacion, this.reglaTipoDecano());
     if (!idResult.valid) {
       this.toast.warning(idResult.error);
       return;

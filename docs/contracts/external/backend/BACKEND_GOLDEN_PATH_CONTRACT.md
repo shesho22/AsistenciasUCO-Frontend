@@ -55,6 +55,8 @@ Historial golden path: 1.9.0 (A1 Reglas, N5): `CancelacionSesion.tipo` agrega `C
 
 Historial golden path: 2.0.0 (TD-006): `numeroIdentificacion` pasa de `integer` a `string` (4 a 20 caracteres, solo A-Z y 0-9, sin espacios, en mayúsculas) en el parámetro de consulta de `GET /api/v1/estudiantes` y en `EstudianteResumen`. Cambio incompatible de tipo; ver `ADDENDUM_TD006_IDENTIFICACION_TEXTO.md`.
 
+Historial golden path: 2.1.0 (TD-006B): solo descripciones. La base de datos valida `numeroIdentificacion` con la regla de su tipo de documento (catálogo `TipoIdentificacion`: `admiteLetras`, `longitudMinima`, `longitudMaxima`) y rechaza con `ERR_NUMERO_IDENTIFICACION_INVALIDO`; `GET /api/v1/tipos-identificacion` (fuera del golden path) expone esos tres campos. Cambio aditivo; ver `ADDENDUM_TD006B_IDENTIFICACION_POR_TIPO.md`.
+
 ## D. AttendanceStatus
 
 Dominio cerrado `AN | SJC | EX` (`RegistroAsistenciaSesionDomain.ESTADOS_VALIDOS`; DB: `RC_001` para códigos inexistentes). Escritura: otro valor → 400 `VALIDATION_ERROR`/`ERR_ESTADO_ASISTENCIA_INVALIDO` sin escrituras. Lectura: `AsistenciaConsultadaEntity` **falla cerrado** ante estado legacy/desconocido/ausente (DR-006, Opción A); no se traduce ni se oculta. Riesgo registrado: `RazonCausa` conserva códigos históricos (`CPI`, `CPVP`) que harían fallar el listado completo ([TD-045](../baseline/TECHNICAL_DEBT.md#td-045)).

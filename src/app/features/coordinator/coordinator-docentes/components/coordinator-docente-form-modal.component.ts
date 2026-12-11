@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { getPersonNamesError, getStaffEmailError } from '../../../../core/validation/form-fields.util';
-import { normalizarNumeroIdentificacion, parseIdentificationNumber } from '../../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber, reglaDeTipo } from '../../../../core/validation/request-form-validation.util';
 import { StudentRegistrationConfigService } from '../../../../core/services/student-registration-config.service';
 import { FormsModule } from '@angular/forms';
 import { TipoIdentificacionItem } from '../../../../core/services/catalog.service';
@@ -160,7 +160,7 @@ export class CoordinatorDocenteFormModalComponent {
       return;
     }
     // DEC-073: formato de nombres, documento numerico y correo institucional antes de enviar.
-    const documento = parseIdentificationNumber(f.numeroIdentificacion);
+    const documento = parseIdentificationNumber(f.numeroIdentificacion, reglaDeTipo(this.tiposIdentificacion(), tipoId));
     const problema =
       getPersonNamesError(f) ??
       (documento.valid ? null : documento.error) ??
