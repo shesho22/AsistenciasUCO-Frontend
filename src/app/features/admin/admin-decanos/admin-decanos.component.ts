@@ -700,12 +700,17 @@ export class AdminDecanosComponent implements OnInit {
     return (this.formData.correo || '').trim() ? getStaffEmailError(this.formData.correo, this.dominioCorreo()) ?? '' : '';
   }
 
+  /** TD-006B: regla de formato del número según el tipo elegido en el alta de decano (ayuda; la BD decide). */
+  private reglaTipoDecano() {
+    return reglaDeTipo(this.tiposIdentificacion(), this.formData.tipoIdentificacionId);
+  }
+
   /** Habilita Guardar solo cuando datos personales, acceso y facultad son válidos. */
   formularioValido(): boolean {
     const f = this.formData;
     return (
       !!f.tipoIdentificacionId &&
-      parseIdentificationNumber(f.numeroIdentificacion, reglaDeTipo(this.tiposIdentificacion(), f.tipoIdentificacionId)).valid &&
+      parseIdentificationNumber(f.numeroIdentificacion, this.reglaTipoDecano()).valid &&
       !!(f.primerNombre || '').trim() &&
       !!(f.primerApellido || '').trim() &&
       getPersonNamesError(f) === null &&
@@ -743,10 +748,7 @@ export class AdminDecanosComponent implements OnInit {
       return;
     }
 
-    const idResult = parseIdentificationNumber(
-      this.formData.numeroIdentificacion,
-      reglaDeTipo(this.tiposIdentificacion(), this.formData.tipoIdentificacionId),
-    );
+    const idResult = parseIdentificationNumber(this.formData.numeroIdentificacion, this.reglaTipoDecano());
     if (!idResult.valid) {
       this.toast.warning(idResult.error);
       return;

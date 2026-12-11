@@ -729,7 +729,7 @@ export class DeanCoordinadoresComponent implements OnInit {
       case 'tipoIdentificacionId':
         return vacio(f.tipoIdentificacionId) ? 'Seleccione el tipo de documento.' : '';
       case 'numeroIdentificacion': {
-        const r = parseIdentificationNumber(f.numeroIdentificacion, reglaDeTipo(this.tiposIdentificacion(), f.tipoIdentificacionId));
+        const r = parseIdentificationNumber(f.numeroIdentificacion, this.reglaTipoCoordinador());
         return r.valid ? '' : r.error;
       }
       case 'programaAcademico':
@@ -770,12 +770,17 @@ export class DeanCoordinadoresComponent implements OnInit {
     }
   }
 
+  /** TD-006B: regla de formato del número según el tipo elegido en el alta de coordinador (ayuda; la BD decide). */
+  private reglaTipoCoordinador() {
+    return reglaDeTipo(this.tiposIdentificacion(), this.formData.tipoIdentificacionId);
+  }
+
   /** Habilita Guardar solo cuando datos personales y programa son válidos (IDENT-002: sin contraseña). */
   formularioValido(): boolean {
     const f = this.formData;
     return (
       !!f.tipoIdentificacionId &&
-      parseIdentificationNumber(f.numeroIdentificacion, reglaDeTipo(this.tiposIdentificacion(), f.tipoIdentificacionId)).valid &&
+      parseIdentificationNumber(f.numeroIdentificacion, this.reglaTipoCoordinador()).valid &&
       !!(f.primerNombre ?? '').trim() &&
       !!(f.primerApellido ?? '').trim() &&
       getPersonNamesError(f) === null &&
@@ -823,10 +828,7 @@ export class DeanCoordinadoresComponent implements OnInit {
       return;
     }
 
-    const idResult = parseIdentificationNumber(
-      this.formData.numeroIdentificacion,
-      reglaDeTipo(this.tiposIdentificacion(), this.formData.tipoIdentificacionId),
-    );
+    const idResult = parseIdentificationNumber(this.formData.numeroIdentificacion, this.reglaTipoCoordinador());
     if (!idResult.valid) {
       this.toast.warning(idResult.error);
       return;
