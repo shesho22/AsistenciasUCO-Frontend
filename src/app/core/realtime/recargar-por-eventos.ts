@@ -1,8 +1,9 @@
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { debounceTime, filter } from 'rxjs';
+import { EMPTY, debounceTime, filter, merge } from 'rxjs';
 import { REALTIME_EVENT_TYPE } from './model/realtime-event.model';
 import { RealtimeService } from './realtime.service';
+import { onRealtimeReconnect } from './realtime-reconnect-trigger';
 
 /** Eventos que cambian la lista de solicitudes de sesión extraordinaria (ATA D6; la aprobación llega como SESION_MANUAL_CREADA). */
 export const EVENTOS_SOLICITUDES_SESION: readonly string[] = [
@@ -32,7 +33,8 @@ const AGRUPAR_RAFAGA_MS = 250;
 
 /**
  * H-39: recarga una pantalla cuando el servidor avisa por SSE (canales del grupo y del usuario, sin duplicados) de un evento de los
- * `tipos` dados. `recargar` vuelve a pedir al servidor la página vigente; la pantalla no calcula nada con el evento. Sin polling.
+ * `tipos` dados, y también al reconectarse un canal caído (E2E ola 3 F-05). `recargar` vuelve a pedir al servidor la página vigente;
+ * la pantalla no calcula nada con el evento. Sin polling.
  */
 export function recargarPorEventos(
   realtime: RealtimeService | null,
@@ -41,12 +43,16 @@ export function recargarPorEventos(
   recargar: () => void
 ): void {
   if (!realtime) return;
-  realtime
-    .allEvents()
-    .pipe(
-      filter((evento) => !!evento && tipos.includes(evento.type)),
-      debounceTime(AGRUPAR_RAFAGA_MS),
-      takeUntilDestroyed(destroyRef)
-    )
+  // E2E ola 3 F-05: lo que pasó mientras la red estaba caída no se reenvía; al reconectarse cualquiera de los dos canales
+  // se vuelve a pedir la página vigente, igual que tras un evento.
+  const reconexiones$ = merge(
+    realtime.connectionState$ ? onRealtimeReconnect(realtime.connectionState$) : EMPTY,
+    realtime.userConnectionState$ ? onRealtimeReconnect(realtime.userConnectionState$) : EMPTY
+  );
+  merge(
+    realtime.allEvents().pipe(filter((evento) => !!evento && tipos.includes(evento.type))),
+    reconexiones$
+  )
+    .pipe(debounceTime(AGRUPAR_RAFAGA_MS), takeUntilDestroyed(destroyRef))
     .subscribe(() => recargar());
 }
