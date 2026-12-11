@@ -59,7 +59,7 @@ export interface ActualizarCoordinadorPayload {
   correo: string;
   /** HU159: corrección del documento (opcional; si viene, exige motivo). */
   idTipoIdentificacion?: string;
-  numeroIdentificacion?: number;
+  numeroIdentificacion?: string;
   motivo?: string;
 }
 
@@ -623,7 +623,7 @@ export interface AdmisionEstudianteDto {
 
 export interface AdmisionEstudianteRequest {
   tipoIdentificacionId: string;
-  numeroIdentificacion: number | string;
+  numeroIdentificacion: string;
   primerNombre: string;
   segundoNombre?: string;
   primerApellido: string;

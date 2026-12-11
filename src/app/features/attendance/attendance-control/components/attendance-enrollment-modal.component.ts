@@ -9,6 +9,7 @@ import { FormSelectComponent, SelectOption } from '../../../../shared/components
 import { StudentService } from '../../../../core/services/student.service';
 import { GroupService } from '../../../../core/services/group.service';
 import { ProgramaResumen } from '../../../../core/models/role-management.model';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber } from '../../../../core/validation/request-form-validation.util';
 import { getApiErrorMessage, getApiErrorCode, API_ERROR_CODE } from '../../../../core/api/errors/api-error.util';
 import { CambioDatoPersona, DatosPersonaComponent } from '../../../../shared/components/datos-persona/datos-persona.component';
 
@@ -68,8 +69,8 @@ export interface MatriculaEstudianteSolicitud {
               <div class="relative flex items-center">
                 <input
                   type="text"
-                  inputmode="numeric"
-                  maxlength="10"
+                  maxlength="20"
+                  autocapitalize="characters"
                   [ngModel]="code()"
                   (ngModelChange)="onCodeChange($event)"
                   (blur)="onCodeBlur()"
@@ -328,7 +329,7 @@ export class AttendanceEnrollmentModalComponent {
   }
 
   onCodeChange(newCode: string): void {
-    this.code.set(newCode);
+    this.code.set(newCode.toUpperCase());
     this.searchError.set('');
     this.clearFieldError.emit('numeroIdentificacion');
     if (this.isExistingStudent() || this.searchStatus() !== 'IDLE') {
@@ -358,15 +359,11 @@ export class AttendanceEnrollmentModalComponent {
 
   buscarEstudiante(): void {
     const tipo = this.docType();
-    const documento = this.code().trim();
-    if (!tipo || !documento || documento.length < 5) {
+    const parsed = parseIdentificationNumber(this.code());
+    if (!tipo || !parsed.valid) {
       return;
     }
-
-    const numDoc = Number(documento);
-    if (Number.isNaN(numDoc) || numDoc <= 0) {
-      return;
-    }
+    const numDoc = parsed.value;
 
     this.isSearching.set(true);
     this.searchError.set('');
@@ -454,7 +451,7 @@ export class AttendanceEnrollmentModalComponent {
     // de error en rojo debajo de todos los campos obligatorios o inválidos (primerNombre, correo, etc.)
     this.submitted.emit({
       tipoIdentificacionId: this.docType(),
-      numeroIdentificacion: this.code().trim(),
+      numeroIdentificacion: normalizarNumeroIdentificacion(this.code()),
       primerNombre: this.firstName().trim(),
       segundoNombre: this.secondName().trim() || undefined,
       primerApellido: this.lastName().trim(),

@@ -112,7 +112,7 @@ describe('CoordinatorManagementService', () => {
       idDocente: 'doc-1',
       idUsuario: 'usr-1',
       codigoTipoIdentificacion: 'CC',
-      numeroIdentificacion: 1017555444,
+      numeroIdentificacion: '1017555444',
       primerNombre: 'Jorge',
       segundoNombre: null,
       primerApellido: 'Henao',
@@ -197,7 +197,7 @@ describe('CoordinatorManagementService', () => {
       req.flush({
         exitoso: true,
         total: 1,
-        datos: [{ idDocente: 'doc-9', idUsuario: 'u-9', codigoTipoIdentificacion: 'CC', numeroIdentificacion: 1, nombreCompleto: 'Maria' }],
+        datos: [{ idDocente: 'doc-9', idUsuario: 'u-9', codigoTipoIdentificacion: 'CC', numeroIdentificacion: '1', nombreCompleto: 'Maria' }],
       });
     });
 

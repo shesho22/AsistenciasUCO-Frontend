@@ -27,7 +27,7 @@ describe('CorreccionIdentidadModalComponent (HU159)', () => {
       segundoNombre: null,
       primerApellido: 'Gomes',
       segundoApellido: 'Ruiz',
-      numeroIdentificacion: 1001,
+      numeroIdentificacion: '1001',
       codigoTipoIdentificacion: 'CC',
     });
     fixture.componentRef.setInput('error', 'Documento duplicado');
@@ -60,12 +60,12 @@ describe('CorreccionIdentidadModalComponent (HU159)', () => {
     const emitidos: CorregirIdentidadPayload[] = [];
     component.guardar.subscribe((p) => emitidos.push(p));
     component.primerApellido.set(' Gomez ');
-    component.documento.set({ valido: true, documento: { idTipoIdentificacion: 't-cc', numeroIdentificacion: 2002 }, motivo: 'Digitación' });
+    component.documento.set({ valido: true, documento: { idTipoIdentificacion: 't-cc', numeroIdentificacion: '2002' }, motivo: 'Digitación' });
 
     component.onGuardar();
 
     expect(emitidos).toEqual([
-      { primerNombre: 'Ana', segundoNombre: '', primerApellido: 'Gomez', segundoApellido: 'Ruiz', idTipoIdentificacion: 't-cc', numeroIdentificacion: 2002, motivo: 'Digitación' },
+      { primerNombre: 'Ana', segundoNombre: '', primerApellido: 'Gomez', segundoApellido: 'Ruiz', idTipoIdentificacion: 't-cc', numeroIdentificacion: '2002', motivo: 'Digitación' },
     ]);
   });
 

@@ -1,53 +1,40 @@
-const BACKEND_INTEGER_MAX = 2_147_483_647;
 const ALLOWED_SPECIAL_CHARS = '!@#$%^&*()_+-=%';
 
+/** TD-006: el número de identificación es texto de 4 a 20 caracteres (solo A-Z y 0-9), igual que en BD y backend. */
+export const IDENTIFICACION_MIN_LENGTH = 4;
+export const IDENTIFICACION_MAX_LENGTH = 20;
+const IDENTIFICACION_FORMATO = /^[A-Za-z0-9]{4,20}$/;
+
 export type IdentificationNumberResult =
-  | { valid: true; value: number }
+  | { valid: true; value: string }
   | { valid: false; error: string };
+
+/** Quita espacios de los extremos y pasa a mayúsculas: la forma en que se envía y se guarda. */
+export function normalizarNumeroIdentificacion(input: string | null | undefined): string {
+  return (input ?? '').trim().toUpperCase();
+}
 
 export function parseIdentificationNumber(
   input: string
 ): IdentificationNumberResult {
-  const normalized = input.trim();
+  const recortado = (input ?? '').trim();
 
-  if (!normalized) {
+  if (!recortado) {
     return {
       valid: false,
       error: 'El campo Número de Identificación es obligatorio.',
     };
   }
 
-  if (!/^\d+$/.test(normalized)) {
+  // Se valida antes de subir a mayúsculas para no aceptar caracteres que cambian al normalizar (p. ej. "ß").
+  if (!IDENTIFICACION_FORMATO.test(recortado)) {
     return {
       valid: false,
-      error: 'El campo Número de Identificación debe ser un número entero positivo (solo dígitos numéricos).',
+      error: 'El número de identificación debe tener entre 4 y 20 caracteres, solo letras y números, sin espacios.',
     };
   }
 
-  if (normalized.startsWith('0')) {
-    return {
-      valid: false,
-      error: 'El campo Número de Identificación debe ser positivo y no comenzar con cero.',
-    };
-  }
-
-  if (normalized.length < 6 || normalized.length > 10) {
-    return {
-      valid: false,
-      error: 'El campo Número de Identificación debe contener entre 6 y 10 dígitos numéricos.',
-    };
-  }
-
-  const value = Number(normalized);
-
-  if (!Number.isInteger(value) || value > BACKEND_INTEGER_MAX) {
-    return {
-      valid: false,
-      error: 'El campo Número de Identificación excede el rango numérico permitido por el sistema.',
-    };
-  }
-
-  return { valid: true, value };
+  return { valid: true, value: recortado.toUpperCase() };
 }
 
 export function getPasswordValidationError(

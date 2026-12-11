@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { getPersonNamesError, getStaffEmailError } from '../../../../core/validation/form-fields.util';
-import { parseIdentificationNumber } from '../../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber } from '../../../../core/validation/request-form-validation.util';
 import { StudentRegistrationConfigService } from '../../../../core/services/student-registration-config.service';
 import { FormsModule } from '@angular/forms';
 import { TipoIdentificacionItem } from '../../../../core/services/catalog.service';
@@ -173,7 +173,7 @@ export class CoordinatorDocenteFormModalComponent {
     this.error.set(null);
     const payload: VincularDocenteNuevoPayload = {
       idTipoIdentificacion: tipoId,
-      numeroIdentificacion: f.numeroIdentificacion.trim(),
+      numeroIdentificacion: normalizarNumeroIdentificacion(f.numeroIdentificacion),
       primerNombre: f.primerNombre.trim(),
       primerApellido: f.primerApellido.trim(),
       correo: f.correo.trim(),

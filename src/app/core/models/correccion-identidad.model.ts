@@ -8,7 +8,7 @@
 /** Documento corregido (tipo y número van juntos). */
 export interface DocumentoCorregido {
   idTipoIdentificacion: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
 }
 
 /** Estado del bloque de documento y motivo que emite `app-correccion-documento`. */
@@ -25,7 +25,7 @@ export interface CorregirIdentidadPayload {
   primerApellido: string;
   segundoApellido: string;
   idTipoIdentificacion?: string;
-  numeroIdentificacion?: number;
+  numeroIdentificacion?: string;
   motivo: string;
 }
 
@@ -45,7 +45,7 @@ export interface IdentidadActual {
   segundoNombre: string | null;
   primerApellido: string;
   segundoApellido: string | null;
-  numeroIdentificacion: string | number | null;
+  numeroIdentificacion: string | null;
   codigoTipoIdentificacion: string | null;
   idTipoIdentificacion?: string | null;
 }

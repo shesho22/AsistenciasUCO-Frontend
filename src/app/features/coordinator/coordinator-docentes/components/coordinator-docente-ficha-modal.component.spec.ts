@@ -16,7 +16,7 @@ describe('CoordinatorDocenteFichaModalComponent', () => {
     idDocente: 'doc-1',
     idUsuario: 'u-1',
     codigoTipoIdentificacion: 'CC',
-    numeroIdentificacion: 1017000001,
+    numeroIdentificacion: '1017000001',
     primerNombre: 'Roberto',
     segundoNombre: null,
     primerApellido: 'Prueba',

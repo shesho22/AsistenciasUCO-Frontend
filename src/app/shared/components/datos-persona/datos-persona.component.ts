@@ -3,7 +3,7 @@ import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { FormFieldComponent } from '../form-field/form-field.component';
 import { TipoIdentificacionItem } from '../../../core/services/catalog.service';
 import { NAME_MAX_LENGTH } from '../../../core/validation/form-fields.util';
-import { parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
+import { IDENTIFICACION_MAX_LENGTH, parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
 
 /** Campos de la identidad de una persona que comparten todos los formularios de alta. */
 export type CampoPersona =
@@ -30,8 +30,8 @@ export interface CambioDatoPersona {
   valor: string;
 }
 
-/** El documento viaja como entero en el backend (INT): como maximo 10 digitos. */
-export const DOCUMENTO_MAX_LENGTH = 10;
+/** TD-006: el documento es texto (letras A-Z y digitos): como maximo 20 caracteres. */
+export const DOCUMENTO_MAX_LENGTH = IDENTIFICACION_MAX_LENGTH;
 export const CORREO_MAX_LENGTH = 100;
 
 const CLASE_CONTROL =
@@ -69,7 +69,6 @@ const CLASE_CONTROL =
           <input
             type="text"
             name="numeroIdentificacion"
-            inputmode="numeric"
             autocomplete="off"
             placeholder="Ej. 1017000000"
             [class]="claseControl"
@@ -156,16 +155,16 @@ export class DatosPersonaComponent {
   }
 
   /**
-   * Solo digitos y como maximo 10: lo que no sea numero se descarta en el mismo control. El limite se aplica sobre los
-   * digitos (no con maxlength), para que pegar "1.017.555.444" no pierda cifras al truncar los puntos.
+   * Solo letras A-Z y digitos, en mayusculas y como maximo 20: lo demas se descarta en el mismo control. El limite se
+   * aplica sobre los caracteres validos (no con maxlength), para que pegar "1.017.555.444" no pierda cifras.
    */
   alEscribirDocumento(event: Event): void {
     const control = event.target as HTMLInputElement;
-    const digitos = control.value.replace(/\D/g, '').slice(0, DOCUMENTO_MAX_LENGTH);
-    if (control.value !== digitos) {
-      control.value = digitos;
+    const limpio = control.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, DOCUMENTO_MAX_LENGTH);
+    if (control.value !== limpio) {
+      control.value = limpio;
     }
-    this.emitir('numeroIdentificacion', digitos);
+    this.emitir('numeroIdentificacion', limpio);
   }
 }
 

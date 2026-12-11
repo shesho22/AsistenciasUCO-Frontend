@@ -8,7 +8,7 @@ export const REGISTRO_NO_LISTADO_WARNING =
 
 /** Indica si la lista devuelta incluye a la persona recién registrada (por documento o correo). */
 export function listaIncluyeIdentidad(
-  items: ReadonlyArray<{ numeroIdentificacion?: string | number | null; correo?: string | null }>,
+  items: ReadonlyArray<{ numeroIdentificacion?: string | null; correo?: string | null }>,
   esperada: IdentidadEsperada,
 ): boolean {
   const correoEsperado = esperada.correo.toLowerCase();
@@ -32,7 +32,7 @@ export class UltimaPeticion {
 
 /** Avisa cuando el backend confirmó el alta pero la lista recargada todavía no incluye a la persona. */
 export function advertirRegistroNoListado(
-  items: ReadonlyArray<{ numeroIdentificacion?: string | number | null; correo?: string | null }>,
+  items: ReadonlyArray<{ numeroIdentificacion?: string | null; correo?: string | null }>,
   esperada: IdentidadEsperada | undefined,
   advertir: (mensaje: string) => void,
 ): void {

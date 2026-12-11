@@ -4,7 +4,7 @@ describe('registro-confirmado.util', () => {
   const esperada = { numeroIdentificacion: '1020304050', correo: 'Nuevo@uco.edu.co' };
 
   it('encuentra a la persona por documento', () => {
-    expect(listaIncluyeIdentidad([{ numeroIdentificacion: 1020304050, correo: 'otro@uco.edu.co' }], esperada)).toBeTrue();
+    expect(listaIncluyeIdentidad([{ numeroIdentificacion: '1020304050', correo: 'otro@uco.edu.co' }], esperada)).toBeTrue();
   });
 
   it('encuentra a la persona por correo sin distinguir mayúsculas ni espacios', () => {

@@ -8,7 +8,7 @@ import { ActualizarCoordinadorPayload, CoordinadorItem, ResultadoGestionCoordina
 
 /** Fila de GET /decano/coordinadores (CoordinadorItemDTO) o una ya normalizada. */
 type CoordinadorApiDto = Partial<Omit<CoordinadorItem, 'numeroIdentificacion'>> & {
-  numeroIdentificacion?: string | number | null;
+  numeroIdentificacion?: string | null;
   nombreFacultad?: string;
 };
 

@@ -104,7 +104,7 @@ describe('MatriculaQrService (HU176B)', () => {
     const payload: RegistroMatriculaQrPayload = {
       token: TOKEN,
       idTipoIdentificacion: 'cc',
-      numeroIdentificacion: 1017555444,
+      numeroIdentificacion: '1017555444',
       primerNombre: 'Ana',
       primerApellido: 'Gómez',
       correo: 'ana@uco.edu.co',

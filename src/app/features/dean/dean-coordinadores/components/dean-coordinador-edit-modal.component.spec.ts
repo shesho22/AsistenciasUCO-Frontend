@@ -156,9 +156,9 @@ describe('DeanCoordinadorEditModalComponent (HU121)', () => {
 
   it('HU159: envia el documento corregido y su motivo solo si el documento cambia', async () => {
     await render();
-    component.documento.set({ valido: true, documento: { idTipoIdentificacion: 't-cc', numeroIdentificacion: 2002 }, motivo: 'Digitación' });
+    component.documento.set({ valido: true, documento: { idTipoIdentificacion: 't-cc', numeroIdentificacion: '2002' }, motivo: 'Digitación' });
     component.onGuardar();
-    expect(guardados[guardados.length - 1]).toEqual(jasmine.objectContaining({ idTipoIdentificacion: 't-cc', numeroIdentificacion: 2002, motivo: 'Digitación' }));
+    expect(guardados[guardados.length - 1]).toEqual(jasmine.objectContaining({ idTipoIdentificacion: 't-cc', numeroIdentificacion: '2002', motivo: 'Digitación' }));
 
     component.documento.set({ valido: false, documento: null, motivo: '' });
     expect(component.esValido()).toBeFalse();

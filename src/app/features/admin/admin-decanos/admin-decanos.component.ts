@@ -21,7 +21,7 @@ import { UserPickerModalComponent, UserPickerItem } from '../../../shared/compon
 import { datosDePersonaSeleccionada } from '../../../shared/components/user-picker-modal/datos-persona-seleccionada';
 import { AccountAccessStatusComponent } from '../../../shared/components/account-access-status/account-access-status.component';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
-import { parseIdentificationNumber, validateInstitutionalEmail } from '../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber, validateInstitutionalEmail } from '../../../core/validation/request-form-validation.util';
 import { getPersonNameError, getPersonNamesError, getSafeTextError, getStaffEmailError, NAME_MAX_LENGTH } from '../../../core/validation/form-fields.util';
 import { StudentRegistrationConfigService } from '../../../core/services/student-registration-config.service';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
@@ -788,7 +788,7 @@ export class AdminDecanosComponent implements OnInit {
 
     const payload = {
       tipoIdentificacionId: this.formData.tipoIdentificacionId,
-      numeroIdentificacion: Number(this.formData.numeroIdentificacion),
+      numeroIdentificacion: normalizarNumeroIdentificacion(this.formData.numeroIdentificacion),
       primerNombre: pn,
       segundoNombre: (this.formData.segundoNombre || '').trim(),
       primerApellido: pa,
@@ -803,7 +803,7 @@ export class AdminDecanosComponent implements OnInit {
         if (res.exitoso) {
           this.toast.success(res.mensajeUsuario || mensajeUi('UI_ADMIN_DECANOS_009'));
           this.ultimaCuentaRegistrada.set(payload.correo);
-          this.cargarDecanos({ numeroIdentificacion: String(payload.numeroIdentificacion), correo: payload.correo });
+          this.cargarDecanos({ numeroIdentificacion: payload.numeroIdentificacion, correo: payload.correo });
           this.cargarFacultades();
           this.volverALista();
         }

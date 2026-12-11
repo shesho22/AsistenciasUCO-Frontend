@@ -9,7 +9,7 @@ export interface EstudianteBusquedaApiDto {
   primerApellido: string;
   segundoApellido: string | null;
   nombreCompleto: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   correoEnmascarado: string;
   /** Código del estado de su matrícula en ese grupo (`A` activa, `I` retirada) o `null` si no tiene. */
   codigoEstadoMatriculaGrupo: string | null;

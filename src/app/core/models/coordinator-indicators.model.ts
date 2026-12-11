@@ -33,7 +33,7 @@ export interface KpisCoordinador {
 export interface AlertaTemprana {
   idEstudiante: string;
   nombreCompleto: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   correo: string;
   totalMatriculasActivas: number;
   porcentajeInasistencia: number | null;
@@ -83,7 +83,7 @@ export interface ResumenAsignaturaEstudiante {
 export interface FichaEstudiante {
   idEstudiante: string;
   tipoIdentificacion: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   primerNombre: string;
   segundoNombre: string | null;
   primerApellido: string;

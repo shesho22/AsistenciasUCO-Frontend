@@ -30,7 +30,7 @@ describe('StudentService', () => {
       .enrollStudentInGroup({
         grupo: 'grupo-1',
         tipoDocumento: 'tipo-1',
-        numeroIdentificacion: 123456,
+        numeroIdentificacion: '123456',
         primerNombre: 'Ada',
         primerApellido: 'Lovelace',
         correoElectronico: ' ada@uco.edu.co ',
@@ -48,7 +48,7 @@ describe('StudentService', () => {
       .enrollStudentInGroup({
         grupo: 'grupo-1',
         tipoDocumento: 'tipo-cc',
-        numeroIdentificacion: 1017123456,
+        numeroIdentificacion: '1017123456',
         primerNombre: 'Ana',
         segundoNombre: 'María',
         primerApellido: 'Gómez',
@@ -61,7 +61,7 @@ describe('StudentService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       tipoIdentificacionId: 'tipo-cc',
-      numeroIdentificacion: 1017123456,
+      numeroIdentificacion: '1017123456',
       primerNombre: 'Ana',
       segundoNombre: 'María',
       primerApellido: 'Gómez',
@@ -118,9 +118,16 @@ describe('StudentService', () => {
     req.flush({ id: 'est-999', primerNombre: 'Test' });
   });
 
+  it('TD-006: la búsqueda por documento envía el texto tal cual, con ceros a la izquierda y letras', () => {
+    service.searchStudentByIdentification('grupo-9', 'tipo-pa', 'AB001234').subscribe();
+    const req = http.expectOne((r) => r.url === `${environment.apiUrl}/grupos/grupo-9/estudiantes/busqueda`);
+    expect(req.request.params.get('documento')).toBe('AB001234');
+    req.flush({ exitoso: true, datos: null });
+  });
+
   it('A2-F-06 busca por documento exacto en el endpoint del grupo y no en /estudiantes', () => {
     let respuesta: unknown;
-    service.searchStudentByIdentification('grupo-9', 'tipo-cc', 1017000111).subscribe((r) => (respuesta = r));
+    service.searchStudentByIdentification('grupo-9', 'tipo-cc', '1017000111').subscribe((r) => (respuesta = r));
 
     const req = http.expectOne(
       (r) =>
@@ -139,7 +146,7 @@ describe('StudentService', () => {
         primerApellido: 'Gómez',
         segundoApellido: null,
         nombreCompleto: 'Ana Gómez',
-        numeroIdentificacion: 1017000111,
+        numeroIdentificacion: '1017000111',
         correoEnmascarado: 'a***@uco.edu.co',
         codigoEstadoMatriculaGrupo: 'I',
       },
@@ -152,7 +159,7 @@ describe('StudentService', () => {
       .enrollStudentInGroup({
         grupo: 'grupo-1',
         tipoDocumento: 'tipo-cc',
-        numeroIdentificacion: 1017123456,
+        numeroIdentificacion: '1017123456',
         primerNombre: 'Ana',
         primerApellido: 'Gómez',
       })
@@ -162,7 +169,7 @@ describe('StudentService', () => {
     expect(req.request.method).toBe('POST');
     expect('correo' in req.request.body).toBeFalse();
     expect('password' in req.request.body).toBeFalse();
-    expect(req.request.body.numeroIdentificacion).toBe(1017123456);
+    expect(req.request.body.numeroIdentificacion).toBe('1017123456');
     req.flush({ exitoso: true, mensajeUsuario: 'ok' });
   });
 });

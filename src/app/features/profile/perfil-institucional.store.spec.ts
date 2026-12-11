@@ -9,7 +9,7 @@ const perfil = (extra: Partial<PerfilUsuario> = {}): PerfilUsuario => ({
   idUsuario: 'usr-1',
   codigoTipoIdentificacion: 'TI',
   nombreTipoIdentificacion: 'Tarjeta de identidad',
-  numeroIdentificacion: 1001002003,
+  numeroIdentificacion: '1001002003',
   primerNombre: 'Ana',
   segundoNombre: null,
   primerApellido: 'Pérez',

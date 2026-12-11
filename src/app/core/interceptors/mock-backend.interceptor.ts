@@ -528,7 +528,7 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
   }
   if (url.endsWith('/coordinador/estudiantes') && method === 'GET') {
     const estudiantes = mockStore.estudiantesDirectorio.map((e) => ({
-      id: e.id, idUsuario: e.id, numeroIdentificacion: Number(e.documento) || 0, nombreCompleto: e.nombreCompleto, correo: e.correo,
+      id: e.id, idUsuario: e.id, numeroIdentificacion: e.documento ?? '', nombreCompleto: e.nombreCompleto, correo: e.correo,
       idPrograma: 'PRG-MOCK-1', nombrePrograma: e.programa, semestreActual: e.semestreActual ?? null,
       estaActivoUsuario: e.estadoMatricula === 'ACTIVO',
     }));
@@ -1102,7 +1102,7 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
   if (url.endsWith('/usuarios/perfil') && method === 'GET') {
     return of(okResponse({
       idUsuario: 'usr-mock', codigoTipoIdentificacion: 'CC', nombreTipoIdentificacion: 'Cédula de ciudadanía',
-      numeroIdentificacion: 1017000000, primerNombre: 'Usuario', segundoNombre: null, primerApellido: 'Mock', segundoApellido: null,
+      numeroIdentificacion: '1017000000', primerNombre: 'Usuario', segundoNombre: null, primerApellido: 'Mock', segundoApellido: null,
       nombreCompleto: 'Usuario Mock', correo: 'usuario.mock@uco.edu.co', correoConfirmado: true, estaActivo: true,
       vinculos: [
         { rol: 'DOCENTE', idEntidad: 'prog-mock', nombreEntidad: 'Ingeniería de Sistemas', detalle: 'Cátedra', estaActivo: true },

@@ -13,7 +13,7 @@ describe('CoordinatorDocenteFormModalComponent', () => {
     { id: 'tipo-2', tipoIdentificacion: 'CE', nombre: 'Extranjería' },
   ];
   const candidato: DocenteCandidato = {
-    idDocente: 'doc-9', idUsuario: 'u-9', codigoTipoIdentificacion: 'CC', numeroIdentificacion: 123, nombreCompleto: 'Maria Rostagno',
+    idDocente: 'doc-9', idUsuario: 'u-9', codigoTipoIdentificacion: 'CC', numeroIdentificacion: '123', nombreCompleto: 'Maria Rostagno',
   };
 
   beforeEach(() => {
@@ -82,7 +82,7 @@ describe('CoordinatorDocenteFormModalComponent', () => {
   });
 
   // DEC-073: formato de nombres, documento numérico y correo institucional.
-  it('DEC-073: no emite con nombres con números, documento con letras o correo no institucional', () => {
+  it('DEC-073: no emite con nombres con números, documento inválido o correo no institucional', () => {
     const emisiones: VincularDocenteNuevoPayload[] = [];
     component.guardarNuevo.subscribe((p) => emisiones.push(p));
 
@@ -92,9 +92,9 @@ describe('CoordinatorDocenteFormModalComponent', () => {
     expect(component.error()).toBe('El campo Primer Nombre solo admite letras, espacios, apóstrofo y guion (sin números ni otros signos).');
 
     llenarNuevo();
-    component.form.numeroIdentificacion = '0123456';
+    component.form.numeroIdentificacion = '12 3';
     component.enviarNuevo();
-    expect(component.error()).toBe('El campo Número de Identificación debe ser positivo y no comenzar con cero.');
+    expect(component.error()).toBe('El número de identificación debe tener entre 4 y 20 caracteres, solo letras y números, sin espacios.');
 
     llenarNuevo();
     component.form.correo = 'jorge.henao@gmail.com';
@@ -118,7 +118,7 @@ describe('CoordinatorDocenteFormModalComponent', () => {
     expect(emisiones).toHaveSize(0);
   });
 
-  it('los datos personales se editan con el bloque compartido (el documento solo admite dígitos)', () => {
+  it('los datos personales se editan con el bloque compartido (el documento solo admite letras y números, en mayúsculas)', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('app-datos-persona')).not.toBeNull();
     const documento = host.querySelector('input[name="numeroIdentificacion"]') as HTMLInputElement;
@@ -128,7 +128,7 @@ describe('CoordinatorDocenteFormModalComponent', () => {
     nombre.value = 'Jorge';
     nombre.dispatchEvent(new Event('input'));
 
-    expect(component.form.numeroIdentificacion).toBe('1234');
+    expect(component.form.numeroIdentificacion).toBe('12AB34');
     expect(component.form.primerNombre).toBe('Jorge');
   });
 

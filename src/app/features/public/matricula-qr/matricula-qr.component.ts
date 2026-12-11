@@ -12,7 +12,7 @@ import {
   RegistroMatriculaQrPayload,
 } from '../../../core/models/matricula-qr.model';
 import { getPersonNameError } from '../../../core/validation/form-fields.util';
-import { getPasswordValidationError, parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
+import { getPasswordValidationError, normalizarNumeroIdentificacion, parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
 import {
   CambioDatoPersona,
   CampoPersona,
@@ -287,7 +287,7 @@ export class MatriculaQrComponent implements OnInit {
     );
   }
 
-  /** DEC-073: el documento es un entero de 6 a 10 dígitos sin cero inicial (viaja como número). */
+  /** TD-006: el documento es texto de 4 a 20 caracteres (letras A-Z y dígitos); viaja normalizado (recortado y en mayúsculas). */
   errorDocumento(): string | null {
     const r = parseIdentificationNumber(this.numero());
     return r.valid ? null : r.error;
@@ -320,7 +320,7 @@ export class MatriculaQrComponent implements OnInit {
     const payload: RegistroMatriculaQrPayload = {
       ...this.credencial,
       idTipoIdentificacion: this.tipoId(),
-      numeroIdentificacion: Number(this.numero().trim()),
+      numeroIdentificacion: normalizarNumeroIdentificacion(this.numero()),
       primerNombre: this.primerNombre().trim(),
       segundoNombre: this.segundoNombre().trim() || undefined,
       primerApellido: this.primerApellido().trim(),

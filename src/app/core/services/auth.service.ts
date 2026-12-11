@@ -69,7 +69,7 @@ interface JwtTokenPayload {
   given_name?: string;
   family_name?: string;
   name?: string;
-  numeroIdentificacion?: string | number;
+  numeroIdentificacion?: string;
   exp?: number;
   iat?: number;
   realm_access?: {

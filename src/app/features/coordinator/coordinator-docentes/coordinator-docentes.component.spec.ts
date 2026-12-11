@@ -37,7 +37,7 @@ describe('CoordinatorDocentesComponent', () => {
     idDocente: id,
     idUsuario: `u-${id}`,
     codigoTipoIdentificacion: 'CC',
-    numeroIdentificacion: 1017000000 + Number(id.replace(/\D/g, '') || 0),
+    numeroIdentificacion: '1017000000' + Number(id.replace(/\D/g, '') || 0),
     primerNombre: nombre,
     segundoNombre: null,
     primerApellido: 'Prueba',
@@ -77,7 +77,7 @@ describe('CoordinatorDocentesComponent', () => {
         return of({ exitoso: true, datos: docentesSignal(), total: 12 });
       }),
       getCandidatosDocente: jasmine.createSpy('getCandidatosDocente').and.returnValue(
-        of({ exitoso: true, total: 1, datos: [{ idDocente: 'doc-9', idUsuario: 'u-9', codigoTipoIdentificacion: 'CC', numeroIdentificacion: 5, nombreCompleto: 'Maria Rostagno' } as DocenteCandidato] })
+        of({ exitoso: true, total: 1, datos: [{ idDocente: 'doc-9', idUsuario: 'u-9', codigoTipoIdentificacion: 'CC', numeroIdentificacion: '5', nombreCompleto: 'Maria Rostagno' } as DocenteCandidato] })
       ),
       vincularDocente: jasmine.createSpy('vincularDocente').and.returnValue(of({ exitoso: true, mensajeUsuario: 'ok', datos: fila('doc-3', 'Nuevo') })),
       actualizarDocente: jasmine.createSpy('actualizarDocente').and.returnValue(of({ exitoso: true, mensajeUsuario: 'Docente actualizado.', datos: fila('doc-1', 'Roberto') })),

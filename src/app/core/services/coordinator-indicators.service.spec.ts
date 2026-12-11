@@ -19,7 +19,7 @@ describe('CoordinatorIndicatorsService', () => {
     totalDocentes: 4, gruposActivos: 3, cupoTotal: 90, matriculadosActivos: 60, tasaAforo: 66.67, estudiantesRegistrados: 120,
   };
   const alerta: AlertaTemprana = {
-    idEstudiante: 'e-1', nombreCompleto: 'Ana Pérez', numeroIdentificacion: 1017000001, correo: 'ana@uco.edu.co',
+    idEstudiante: 'e-1', nombreCompleto: 'Ana Pérez', numeroIdentificacion: '1017000001', correo: 'ana@uco.edu.co',
     totalMatriculasActivas: 2, porcentajeInasistencia: 66.67, faltasSinJustaCausa: 2, codigoPermanencia: 'PERDIDA', semaforo: 'ROJO',
   };
 
@@ -107,7 +107,7 @@ describe('CoordinatorIndicatorsService', () => {
 
   it('consultarFicha lee la ficha y propaga un 404 sin convertirlo en éxito', () => {
     const ficha: FichaEstudiante = {
-      idEstudiante: 'e-1', tipoIdentificacion: 'CC', numeroIdentificacion: 1017000001, primerNombre: 'Ana', segundoNombre: 'Maria', primerApellido: 'Pérez',
+      idEstudiante: 'e-1', tipoIdentificacion: 'CC', numeroIdentificacion: '1017000001', primerNombre: 'Ana', segundoNombre: 'Maria', primerApellido: 'Pérez',
       segundoApellido: 'Gómez', nombreCompleto: 'Ana Maria Pérez Gómez', correo: 'ana@uco.edu.co', estaActivoUsuario: true, idPrograma: 'p-1',
       nombrePrograma: 'Sistemas', resumenPorAsignatura: [],
     };

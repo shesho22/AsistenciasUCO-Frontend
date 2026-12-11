@@ -235,7 +235,7 @@ describe('AttendanceControlComponent public workflows', () => {
 
     expect(studentService.enrollStudentInGroup).toHaveBeenCalledWith(jasmine.objectContaining({
       grupo: 'group-1',
-      numeroIdentificacion: 123456,
+      numeroIdentificacion: '123456',
       primerNombre: 'Ada',
     }));
     expect('password' in (studentService.enrollStudentInGroup.calls.mostRecent().args[0] as object)).toBeFalse();
@@ -258,7 +258,7 @@ describe('AttendanceControlComponent public workflows', () => {
 
     expect(studentService.enrollStudentInGroup).toHaveBeenCalledWith(jasmine.objectContaining({
       grupo: 'group-1',
-      numeroIdentificacion: 1017123456,
+      numeroIdentificacion: '1017123456',
       primerNombre: 'Carlos',
       primerApellido: 'Perez',
       correoElectronico: 'carlos.perez@uco.edu.co',

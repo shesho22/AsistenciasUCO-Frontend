@@ -13,7 +13,7 @@ export interface EstudianteGrupoItem {
   apellidos?: string;
   nombreCompleto?: string;
   documento?: string;
-  numeroIdentificacion?: string | number;
+  numeroIdentificacion?: string;
   correo?: string;
   codigoEstado?: string;
   codigoEstadoEstudiante?: string;

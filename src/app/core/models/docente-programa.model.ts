@@ -4,7 +4,7 @@ export interface DocentePrograma {
   idDocente: string;
   idUsuario: string;
   codigoTipoIdentificacion: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   primerNombre: string;
   segundoNombre: string | null;
   primerApellido: string;
@@ -21,7 +21,7 @@ export interface DocenteCandidato {
   idDocente: string;
   idUsuario: string;
   codigoTipoIdentificacion: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   nombreCompleto: string;
 }
 
@@ -57,7 +57,7 @@ export interface ActualizarDocentePayload {
   segundoApellido?: string;
   /** HU159: corrección del documento (opcional; si viene, exige motivo). */
   idTipoIdentificacion?: string;
-  numeroIdentificacion?: number;
+  numeroIdentificacion?: string;
   motivo?: string;
 }
 
