@@ -1,3 +1,5 @@
+import { ErrorCargaComponent } from '../../../shared/components/error-carga/error-carga.component';
+import { LoadErrorState, classifyLoadError } from '../../../core/api/errors/load-error.util';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { FechaHoraCortaPipe } from '../../../shared/pipes/fecha-hora.pipes';
 import { SemaforoAsistenciaComponent } from '../../../shared/components/semaforo-asistencia/semaforo-asistencia.component';
@@ -57,7 +59,7 @@ export function agruparFaltasPorSesion(filas: readonly FaltaReclamable[]): Falta
 
 @Component({
     selector: 'app-student-alerts',
-    imports: [PageHeaderComponent, EmptyStateComponent, FechaHoraCortaPipe, FormsModule, BadgeComponent, SemaforoAsistenciaComponent, TablaDatosComponent],
+    imports: [PageHeaderComponent, ErrorCargaComponent, EmptyStateComponent, FechaHoraCortaPipe, FormsModule, BadgeComponent, SemaforoAsistenciaComponent, TablaDatosComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="space-y-4 animate-fade-in max-w-4xl mx-auto">
@@ -146,7 +148,9 @@ export function agruparFaltasPorSesion(filas: readonly FaltaReclamable[]): Falta
         </section>
       }
 
-      @if (!cargando() && alertas().length === 0 && faltasSesiones().length > 0) {
+      @if (errorAlertas(); as falla) {
+        <app-error-carga [error]="falla" (reintentar)="cargar()" />
+      } @else if (!cargando() && alertas().length === 0 && faltasSesiones().length > 0) {
         <p class="text-sm text-warm-600" data-testid="sin-alertas-porcentaje">
           No tienes alertas vigentes por porcentaje de inasistencia.
         </p>
@@ -241,6 +245,8 @@ export class StudentAlertsComponent implements OnInit {
 
   alertas = signal<AlertaInasistencia[]>([]);
   cargando = signal<boolean>(false);
+  /** N4: un fallo de la consulta no se muestra como «no tienes alertas». */
+  errorAlertas = signal<LoadErrorState | null>(null);
   grupoFiltro = signal<string>('');
   totalElementos = signal<number>(0);
 
@@ -283,11 +289,13 @@ export class StudentAlertsComponent implements OnInit {
 
     this.alertaService.consultar(filtro).subscribe({
       next: (res) => {
+        this.errorAlertas.set(null);
         this.alertas.set(res.elementos ?? []);
         this.totalElementos.set(Number(res.totalElementos ?? 0));
         this.cargando.set(false);
       },
-      error: () => {
+      error: (err: unknown) => {
+        this.errorAlertas.set(classifyLoadError(err));
         this.alertas.set([]);
         this.totalElementos.set(0);
         this.cargando.set(false);

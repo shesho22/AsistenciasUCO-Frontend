@@ -1,14 +1,17 @@
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, input } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject } from 'rxjs';
+import { debounceTime } from 'rxjs/operators';
 
 import { FormsModule } from '@angular/forms';
 import { AdminManagementService } from '../../../core/services/admin-management.service';
+import { AreaConocimientoItem } from '../../../core/models/role-management.model';
 import { BadgeComponent } from '../../../shared/components/badge/badge.component';
 import { TEXTO_CARGANDO } from '../../../core/utils/cifra-indicador';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import {
   TablaDatosComponent,
   TAMANO_PAGINA_TABLA,
-  paginarEnCliente,
 } from '../../../shared/components/tabla-datos/tabla-datos.component';
 
 @Component({
@@ -61,7 +64,7 @@ import {
         <input aria-label="Buscar área de conocimiento"
           type="text"
           [ngModel]="filtroTexto()"
-          (ngModelChange)="filtroTexto.set($event); pagina.set(1)"
+          (ngModelChange)="filtroTexto.set($event); busqueda$.next()"
           placeholder="Filtrar áreas por nombre o código..."
           class="w-full pl-10 pr-4 py-2.5 bg-white border border-warm-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20"
         />
@@ -86,13 +89,13 @@ import {
             etiqueta="Áreas de conocimiento"
             [columnas]="3"
             anchoMinimo="36rem"
-            [vacio]="areasFiltradas().length === 0"
+            [vacio]="areas().length === 0"
             mensajeVacio="No se encontraron áreas de conocimiento."
             [paginada]="true"
-            [totalItems]="areasFiltradas().length"
+            [totalItems]="totalFiltradas()"
             [pagina]="pagina()"
             [tamanoPagina]="tamanoPagina()"
-            (paginaChange)="pagina.set($event)"
+            (paginaChange)="irAPagina($event)"
             (tamanoPaginaChange)="cambiarTamano($event)"
           >
             <thead>
@@ -103,7 +106,7 @@ import {
               </tr>
             </thead>
             <tbody>
-              @for (a of areasPagina(); track a.id) {
+              @for (a of areas(); track a.id) {
                 <tr data-testid="area-fila">
                   <td class="font-mono text-xs font-bold text-warm-700 whitespace-nowrap">{{ a.codigo }}</td>
                   <td class="font-semibold text-warm-900">{{ a.nombre }}</td>
@@ -127,7 +130,15 @@ export class DeanAreasComponent implements OnInit {
   readonly embebido = input(false);
   private readonly adminService = inject(AdminManagementService);
 
-  areas = this.adminService.areas;
+  /**
+   * PAG-SERVIDOR lote 3: `areas` es la página visible que entrega el servidor (`GET /admin/areas/paginadas`) con la búsqueda por
+   * código o nombre (espera de 300 ms). El indicador muestra el total del catálogo (consulta sin búsqueda).
+   */
+  readonly areas = signal<AreaConocimientoItem[]>([]);
+  /** Total de áreas que cumplen la búsqueda actual (paginación). */
+  readonly totalFiltradas = signal(0);
+  /** Total del catálogo: se actualiza con cada respuesta sin búsqueda. */
+  private readonly totalAreas = signal(0);
 
   /** Un error HTTP (403/500) no es «0 registros»: se conserva aparte para mostrar «—» y un aviso. */
   errorAreas = signal(false);
@@ -135,34 +146,45 @@ export class DeanAreasComponent implements OnInit {
   cargandoAreas = signal(true);
   areasTotal = computed(() => {
     if (this.cargandoAreas()) return TEXTO_CARGANDO;
-    return this.errorAreas() ? '—' : String(this.areas().length);
+    return this.errorAreas() ? '—' : String(this.totalAreas());
   });
 
   filtroTexto = signal('');
 
-  areasFiltradas = computed(() => {
-    const q = this.filtroTexto().toLowerCase().trim();
-    if (!q) return this.areas();
-    return this.areas().filter(
-      (a) =>
-        a.codigo.toLowerCase().includes(q) ||
-        a.nombre.toLowerCase().includes(q)
-    );
-  });
-
   pagina = signal(1);
   tamanoPagina = signal(TAMANO_PAGINA_TABLA);
-  areasPagina = computed(() => paginarEnCliente(this.areasFiltradas(), this.pagina(), this.tamanoPagina()));
+
+  readonly busqueda$ = new Subject<void>();
+  private readonly busquedaSub = this.busqueda$.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(() => this.irAPagina(1));
 
   cambiarTamano(tamano: number): void {
     this.tamanoPagina.set(tamano);
-    this.pagina.set(1);
+    this.irAPagina(1);
+  }
+
+  irAPagina(pagina: number): void {
+    this.pagina.set(pagina);
+    this.cargar();
   }
 
   ngOnInit(): void {
-    this.adminService.cargarAreas().subscribe({
-      next: () => this.cargandoAreas.set(false),
+    this.cargar();
+  }
+
+  private cargar(): void {
+    const busqueda = this.filtroTexto().trim() || null;
+    this.adminService.getAreasPagina({ busqueda, pagina: this.pagina(), tamano: this.tamanoPagina() }).subscribe({
+      next: (res) => {
+        const total = Number(res.totalElementos ?? 0);
+        this.areas.set(res.elementos ?? []);
+        this.totalFiltradas.set(total);
+        if (!busqueda) this.totalAreas.set(total);
+        this.errorAreas.set(false);
+        this.cargandoAreas.set(false);
+      },
       error: () => {
+        this.areas.set([]);
+        this.totalFiltradas.set(0);
         this.errorAreas.set(true);
         this.cargandoAreas.set(false);
       },

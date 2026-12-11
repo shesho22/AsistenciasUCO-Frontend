@@ -10,6 +10,15 @@ import { CoordinatorProgramService } from '../../../core/services/coordinator-pr
 
 const planDe = (idPrograma: string, nombrePrograma: string) => ({ id: `plan-${idPrograma}`, idPrograma, nombrePrograma, inp: '2024' });
 
+/** V2B-228: el selector de período pide la lista de períodos tras cargar los programas. */
+const PERIODOS = [
+  { id: 'per-1', codigo: '2026-2', nombre: 'Segundo semestre 2026' },
+  { id: 'per-2', codigo: '2026-1', nombre: 'Primer semestre 2026' },
+];
+function flushPeriodos(http: HttpTestingController, base: string): void {
+  http.match((r) => r.url === `${base}/periodos-academicos`).forEach((r) => r.flush({ exitoso: true, datos: PERIODOS }));
+}
+
 describe('CoordinatorIndicatorsComponent', () => {
   let fixture: ComponentFixture<CoordinatorIndicatorsComponent>;
   let component: CoordinatorIndicatorsComponent;
@@ -42,6 +51,7 @@ describe('CoordinatorIndicatorsComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     http.expectOne(porUrl(`${base}/planes-estudio`)).flush(paginaApi(planes));
+    flushPeriodos(http, base);
   }
 
   beforeEach(() => {
@@ -55,6 +65,34 @@ describe('CoordinatorIndicatorsComponent', () => {
     // La selección de programa vive en sessionStorage: no debe filtrarse a los demás specs.
     try { sessionStorage.removeItem('coordinador.programaId'); } catch { /* sin almacenamiento de sesión */ }
     http.verify();
+  });
+
+  it('V2B-228 muestra el selector de período y al elegir uno pide KPIs y alertas con idPeriodoAcademico', () => {
+    const selector = fixture.nativeElement.querySelector('[data-testid="selector-periodo"]') as HTMLSelectElement;
+    expect(selector).not.toBeNull();
+    expect(selector.options.length).toBe(3);
+
+    selector.value = 'per-2';
+    selector.dispatchEvent(new Event('change'));
+
+    const kpisReq = http.expectOne((r) => r.url === `${base}/indicadores`);
+    expect(kpisReq.request.params.get('idPeriodoAcademico')).toBe('per-2');
+    kpisReq.flush({ exitoso: true, datos: kpis });
+    const alertasPer = http.expectOne((r) => r.url === `${base}/alertas-tempranas`);
+    expect(alertasPer.request.params.get('idPeriodoAcademico')).toBe('per-2');
+    alertasPer.flush({ exitoso: true, datos: [], total: 0 });
+  });
+
+  it('V2B-228 volver a «Período vigente» deja de enviar idPeriodoAcademico', () => {
+    component.cambiarPeriodo('per-2');
+    http.expectOne((r) => r.url === `${base}/indicadores`).flush({ exitoso: true, datos: kpis });
+    http.expectOne((r) => r.url === `${base}/alertas-tempranas`).flush({ exitoso: true, datos: [], total: 0 });
+
+    component.cambiarPeriodo('');
+    const kpisReq = http.expectOne((r) => r.url === `${base}/indicadores`);
+    expect(kpisReq.request.params.has('idPeriodoAcademico')).toBe(false);
+    kpisReq.flush({ exitoso: true, datos: kpis });
+    http.expectOne((r) => r.url === `${base}/alertas-tempranas`).flush({ exitoso: true, datos: [], total: 0 });
   });
 
   it('S4 con un solo programa envía programaId en KPIs y alertas y no muestra el selector', () => {
@@ -181,6 +219,7 @@ describe('CoordinatorIndicatorsComponent (S4: coordinador de varios programas)',
     http
       .expectOne(porUrl(`${base}/planes-estudio`))
       .flush(paginaApi([planDe('p-1', 'Sistemas'), planDe('p-2', 'Software'), planDe('p-1', 'Sistemas')]));
+    flushPeriodos(http, base);
   });
 
   afterEach(() => {
@@ -252,6 +291,7 @@ describe('CoordinatorIndicatorsComponent (CULM-001: rótulos por persona y parte
     for (const [nombre, valor] of Object.entries(entradas)) fixture.componentRef.setInput(nombre, valor);
     fixture.detectChanges();
     http.expectOne(porUrl(`${base}/planes-estudio`)).flush(paginaApi([planDe('p-1', 'Sistemas')]));
+    flushPeriodos(http, base);
   }
 
   afterEach(() => {

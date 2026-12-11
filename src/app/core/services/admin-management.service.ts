@@ -3,9 +3,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiPageResponse, ApiResponse } from '../models/api-response.model';
+import { paramsSinVacios } from '../api/pagination.util';
+import { ApiPageResponse as PaginaServidor } from '../api/models/api-page-response.model';
 import {
   DecanoItem,
   FacultadItem,
+  IndicadoresFacultades,
   AreaConocimientoItem,
   TipoProgramaItem,
   ParametroAdminDto,
@@ -42,6 +45,13 @@ interface DecanoApiDto {
   estado?: DecanoItem['estado'];
   estaActivoDecano?: boolean | null;
   estaActivo?: boolean | null;
+}
+
+/** Filtro común de las listas paginadas del administrador (PAG-SERVIDOR lote 3). */
+export interface FiltroPaginaAdmin {
+  busqueda?: string | null;
+  pagina: number;
+  tamano: number;
 }
 
 /** FacultadItemDTO del backend (HU109-HU111, HU117). */
@@ -162,6 +172,15 @@ export class AdminManagementService {
     };
   }
 
+  /** PAG-SERVIDOR lote 3: una página de decanos (un decano por fila) buscada, filtrada por estado y paginada en el servidor. */
+  getDecanosPagina(filtro: FiltroPaginaAdmin & { estaActivo?: boolean | null }): Observable<PaginaServidor<DecanoItem>> {
+    return this.http
+      .get<PaginaServidor<DecanoApiDto>>(`${environment.apiUrl}/admin/decanos/paginados`, {
+        params: paramsSinVacios({ busqueda: filtro.busqueda, estaActivo: filtro.estaActivo, pagina: filtro.pagina, tamano: filtro.tamano }),
+      })
+      .pipe(map((res) => ({ ...res, elementos: (res.elementos ?? []).map((raw) => this.normalizarDecano(raw)) })));
+  }
+
   createDecano(nuevoDecano: Omit<DecanoItem, 'id'> | Record<string, unknown>): Observable<ApiResponse<DecanoItem>> {
     return this.http.post<ApiResponse<DecanoItem>>(`${environment.apiUrl}/admin/decanos`, nuevoDecano);
   }
@@ -184,23 +203,47 @@ export class AdminManagementService {
     return this.http.get<ApiResponse<FacultadApiDto[]>>(`${environment.apiUrl}/admin/facultades`).pipe(
       map((res) => {
         if (res.exitoso && Array.isArray(res.datos)) {
-          const items: FacultadItem[] = res.datos.map((dto) => ({
-            id: dto.id,
-            codigo: dto.codigo || (dto.nombreFacultad ? dto.nombreFacultad.substring(0, 4).toUpperCase() : 'FAC'),
-            nombre: dto.nombreFacultad || dto.nombre || '',
-            decanoId: dto.idDecano || dto.decanoId,
-            decanoNombre: dto.nombreCompletoDecano || dto.decanoNombre || 'Sin asignar',
-            idInstitucion: dto.idInstitucion,
-            estado: (dto.estaActivaFacultad ?? true) ? 'ACTIVO' : 'INACTIVO',
-            totalProgramas: typeof dto.totalProgramas === 'number' ? dto.totalProgramas : undefined,
-            totalEstudiantes: typeof dto.totalEstudiantes === 'number' ? dto.totalEstudiantes : undefined,
-          }));
+          const items: FacultadItem[] = res.datos.map((dto) => this.normalizarFacultad(dto));
           this._facultades.set(items);
           return { ...res, datos: items };
         }
         return { ...res, datos: [] };
       })
     );
+  }
+
+  /** E2E P3 F5: total, activas, inactivas y con decano de las facultades, sin traer la lista completa. */
+  getIndicadoresFacultades(): Observable<IndicadoresFacultades> {
+    return this.http
+      .get<ApiResponse<IndicadoresFacultades>>(`${environment.apiUrl}/admin/facultades/indicadores`)
+      .pipe(map((res) => res.datos ?? { total: 0, activas: 0, inactivas: 0, conDecano: 0 }));
+  }
+
+  /** Lleva el FacultadItemDTO del backend al modelo de presentación (lista completa y página del servidor). */
+  private normalizarFacultad(dto: FacultadApiDto): FacultadItem {
+    return {
+      id: dto.id,
+      codigo: dto.codigo || (dto.nombreFacultad ? dto.nombreFacultad.substring(0, 4).toUpperCase() : 'FAC'),
+      nombre: dto.nombreFacultad || dto.nombre || '',
+      decanoId: dto.idDecano || dto.decanoId,
+      decanoNombre: dto.nombreCompletoDecano || dto.decanoNombre || 'Sin asignar',
+      idInstitucion: dto.idInstitucion,
+      estado: (dto.estaActivaFacultad ?? true) ? 'ACTIVO' : 'INACTIVO',
+      totalProgramas: typeof dto.totalProgramas === 'number' ? dto.totalProgramas : undefined,
+      totalEstudiantes: typeof dto.totalEstudiantes === 'number' ? dto.totalEstudiantes : undefined,
+    };
+  }
+
+  /**
+   * PAG-SERVIDOR lote 3: una página de facultades buscada, filtrada por estado y paginada en el servidor
+   * (`GET /admin/facultades/paginadas`). La lista completa (`cargarFacultades`) se mantiene para selectores y validaciones.
+   */
+  getFacultadesPagina(filtro: FiltroPaginaAdmin & { estaActiva?: boolean | null }): Observable<PaginaServidor<FacultadItem>> {
+    return this.http
+      .get<PaginaServidor<FacultadApiDto>>(`${environment.apiUrl}/admin/facultades/paginadas`, {
+        params: paramsSinVacios({ busqueda: filtro.busqueda, estaActiva: filtro.estaActiva, pagina: filtro.pagina, tamano: filtro.tamano }),
+      })
+      .pipe(map((res) => ({ ...res, elementos: (res.elementos ?? []).map((dto) => this.normalizarFacultad(dto)) })));
   }
 
   crearFacultad(item: { nombre: string; idDecano: string; idInstitucion?: string; codigo?: string }): Observable<ApiResponse<FacultadApiDto>> {
@@ -273,6 +316,13 @@ export class AdminManagementService {
         }
       })
     );
+  }
+
+  /** PAG-SERVIDOR lote 3: una página de áreas (catálogo de solo consulta) buscada y paginada en el servidor. */
+  getAreasPagina(filtro: FiltroPaginaAdmin): Observable<PaginaServidor<AreaConocimientoItem>> {
+    return this.http.get<PaginaServidor<AreaConocimientoItem>>(`${environment.apiUrl}/admin/areas/paginadas`, {
+      params: paramsSinVacios({ busqueda: filtro.busqueda, pagina: filtro.pagina, tamano: filtro.tamano }),
+    });
   }
 
   // ================= TIPOS DE PROGRAMA (HU154, solo consulta) =================
@@ -355,6 +405,16 @@ export class AdminManagementService {
           return { ...(res ?? { exitoso: true }), exitoso: res?.exitoso ?? true, datos } as ApiResponse<CierrePeriodoReporte[]>;
         })
       );
+  }
+
+  /**
+   * PAG-SERVIDOR lote 4: una página del historial (`GET /admin/cierre-masivo/historial/paginado`), el más reciente primero; la tabla
+   * ya no descarga el historial completo.
+   */
+  getHistorialCierresPagina(pagina: number, tamano: number): Observable<PaginaServidor<CierrePeriodoReporte>> {
+    return this.http.get<PaginaServidor<CierrePeriodoReporte>>(`${environment.apiUrl}/admin/cierre-masivo/historial/paginado`, {
+      params: paramsSinVacios({ pagina, tamano }),
+    });
   }
 
   /** `POST /admin/cierre-masivo`: el contrato solo acepta `idPeriodoAcademico` (el backend rechaza campos extra). */

@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, input } from '@angular/core';
 import { DeanIndicatorsService } from '../../../core/services/dean-indicators.service';
-import { classifyLoadError, LoadErrorState } from '../../../core/api/errors/load-error.util';
 import { ErrorCargaComponent } from '../../../shared/components/error-carga/error-carga.component';
 import { BadgeComponent } from '../../../shared/components/badge/badge.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
@@ -8,11 +7,13 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { ComparativaPrograma } from '../../../core/models/dean-indicators.model';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { HorasMinutosPipe } from '../../../shared/pipes/horas-minutos.pipe';
-import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../../../shared/components/tabla-datos/tabla-datos.component';
+import { TablaDatosComponent, TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabla-datos.component';
+import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
 
 /**
  * Pestaña «Comparativa» de Seguimiento del decano: los programas de la facultad lado a lado (GET /decano/comparativa-programas).
  * Las cifras se muestran tal como las entrega el backend; en pantallas angostas cada programa es una tarjeta.
+ * PAG-SERVIDOR lote 5: la tabla y las tarjetas muestran solo la página que entrega `GET /decano/comparativa-programas/paginada`.
  */
 @Component({
   selector: 'app-dean-comparativa',
@@ -26,10 +27,10 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
       <p class="text-xs text-neutral-500" data-testid="nota-horas">Ausentismo calculado por horas dictadas.</p>
 
       @if (error(); as e) {
-        <app-error-carga [error]="e" (reintentar)="cargar()" />
+        <app-error-carga [error]="e" (reintentar)="listado.reintentar()" />
       } @else if (cargando()) {
         <p role="status" class="py-6 text-center text-sm text-neutral-600" data-testid="comparativa-cargando">Cargando programas...</p>
-      } @else if (service.comparativa().length === 0) {
+      } @else if (listado.total() === 0) {
         <p class="py-6 text-center text-sm text-neutral-500" data-testid="comparativa-vacia">No hay programas en esta facultad.</p>
       } @else {
         <div class="hidden md:block">
@@ -38,11 +39,11 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
             [columnas]="8"
             anchoMinimo="52rem"
             [paginada]="true"
-            [totalItems]="service.comparativa().length"
-            [pagina]="pagina()"
-            [tamanoPagina]="tamano()"
-            (paginaChange)="pagina.set($event)"
-            (tamanoPaginaChange)="cambiarTamano($event)"
+            [totalItems]="listado.total()"
+            [pagina]="listado.pagina()"
+            [tamanoPagina]="listado.tamano()"
+            (paginaChange)="listado.irAPagina($event)"
+            (tamanoPaginaChange)="listado.cambiarTamano($event)"
           >
             <thead>
               <tr>
@@ -57,7 +58,7 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
               </tr>
             </thead>
             <tbody>
-              @for (p of filas(); track p.idPrograma) {
+              @for (p of listado.filas(); track p.idPrograma) {
                 <tr data-testid="comparativa-fila">
                   <td class="font-medium text-warm-900">
                     {{ p.nombrePrograma }}
@@ -79,7 +80,7 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
         </div>
 
         <div class="space-y-3 md:hidden" data-testid="comparativa-tarjetas">
-          @for (p of filas(); track p.idPrograma) {
+          @for (p of listado.filas(); track p.idPrograma) {
             <article class="superficie p-4 space-y-2" data-testid="comparativa-tarjeta">
               <h3 class="text-sm font-semibold text-warm-900">
                 {{ p.nombrePrograma }}
@@ -99,11 +100,11 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA, paginarEnCliente } from '../.
             </article>
           }
           <app-pagination
-            [totalItems]="service.comparativa().length"
-            [pageSize]="tamano()"
-            [currentPage]="pagina()"
+            [totalItems]="listado.total()"
+            [pageSize]="listado.tamano()"
+            [currentPage]="listado.pagina()"
             [showPageSizeSelector]="false"
-            (pageChange)="pagina.set($event)"
+            (pageChange)="listado.irAPagina($event)"
           />
         </div>
       }
@@ -115,11 +116,12 @@ export class DeanComparativaComponent implements OnInit {
   readonly service = inject(DeanIndicatorsService);
   private readonly formato = new HorasMinutosPipe();
 
-  readonly cargando = signal(true);
-  readonly error = signal<LoadErrorState | null>(null);
-  readonly pagina = signal(1);
-  readonly tamano = signal(TAMANO_PAGINA_TABLA);
-  readonly filas = computed(() => paginarEnCliente(this.service.comparativa(), this.pagina(), this.tamano()));
+  readonly listado = new ListadoPaginado<ComparativaPrograma>(
+    (pagina, tamano) => this.service.getComparativaPagina(pagina, tamano),
+    () => undefined
+  );
+  readonly cargando = this.listado.cargando;
+  readonly error = this.listado.error;
 
   /** ATA D2: el % se calcula sobre las horas del período; sin ese dato se conserva la base anterior (horas dictadas). */
   textoHoras(p: ComparativaPrograma): string {
@@ -134,21 +136,10 @@ export class DeanComparativaComponent implements OnInit {
     this.cargar();
   }
 
+  /** Vuelve a la primera página (la de mayor ausentismo) y la pide al servidor. */
   cargar(): void {
-    this.cargando.set(true);
-    this.error.set(null);
-    this.service.consultarComparativa().subscribe({
-      next: () => this.cargando.set(false),
-      error: (e: unknown) => {
-        this.cargando.set(false);
-        this.error.set(classifyLoadError(e));
-      },
-    });
-  }
-
-  cambiarTamano(tamano: number): void {
-    this.tamano.set(tamano);
-    this.pagina.set(1);
+    this.listado.tamano.set(TAMANO_PAGINA_TABLA);
+    this.listado.buscar();
   }
 
   porcentaje(valor: number | null): string {

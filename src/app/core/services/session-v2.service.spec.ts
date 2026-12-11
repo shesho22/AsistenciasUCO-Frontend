@@ -56,6 +56,26 @@ describe('SessionV2Service', () => {
     }));
   });
 
+  it('E2E-OLA4-ZONA: con el navegador en Asia/Tokyo la hora del formulario se envia con la zona del navegador (+09:00)', () => {
+    const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+    spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').and.callFake(function (this: Intl.DateTimeFormat) {
+      return { ...original.call(this), timeZone: 'Asia/Tokyo' } as Intl.ResolvedDateTimeFormatOptions;
+    });
+    timeZone.setAutomatic();
+    expect(timeZone.zone()).toBe('Asia/Tokyo');
+
+    service.createSession('grupo-1', {
+      title: 'Desde Tokio', date: '2026-12-10', startTime: '20:00', endTime: '21:00',
+    }).subscribe();
+    const request = http.expectOne(`${environment.apiV2Url}/sesiones`);
+    expect(request.request.body).toEqual({
+      grupo: 'grupo-1', nombre: 'Desde Tokio',
+      fechaHoraInicio: '2026-12-10T20:00:00+09:00',
+      fechaHoraFin: '2026-12-10T21:00:00+09:00',
+    });
+    request.flush({ exitoso: true, mensaje: 'creada' }, { status: 201, statusText: 'Created' });
+  });
+
   it('envía POST UTC-D02 con offset explícito y sin campos extra', () => {
     service.createSession('grupo-1', {
       title: 'Sesión UTC', date: '2026-07-15', startTime: '20:00', endTime: '22:00',

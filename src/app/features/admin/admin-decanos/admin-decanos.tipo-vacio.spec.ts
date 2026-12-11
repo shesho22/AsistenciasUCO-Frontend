@@ -44,7 +44,7 @@ describe('DEUDA-001 P4a I-1 (auditoría): volver a la opción vacía limpia el t
     http.expectOne(`${environment.apiUrl}/tipos-identificacion`).flush(tipos);
     http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: [] });
     http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
-    http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: [] });
+    http.expectOne((r) => r.url === `${environment.apiUrl}/admin/decanos/paginados`).flush({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 10, totalElementos: 0, totalPaginas: 1 });
   });
 
   afterEach(() => http.verify());

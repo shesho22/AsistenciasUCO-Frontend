@@ -40,6 +40,8 @@ connect.lock
 /coverage
 # Pruebas E2E (Playwright, PRU-06)
 /playwright-report
+/playwright-report-lab
+/test-results-lab
 /test-results
 /blob-report
 /libpeerconnection.log

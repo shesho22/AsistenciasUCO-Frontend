@@ -1,10 +1,22 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { DeanPeriodosComponent } from './dean-periodos.component';
 import { environment } from '../../../../environments/environment';
 import { PeriodoAcademicoItem } from '../../../core/models/role-management.model';
+
+const URL_PERIODOS_PAGINA = `${environment.apiUrl}/coordinador/periodos-academicos/paginados`;
+const paginaPeriodos = (elementos: unknown[], numeroPagina = 1, tamanoPagina = 15, totalElementos = elementos.length) => ({
+  exitoso: true,
+  elementos,
+  numeroPagina,
+  tamanoPagina,
+  totalElementos,
+  totalPaginas: Math.max(1, Math.ceil(totalElementos / tamanoPagina)),
+});
+const esperarPaginaPeriodos = (http: HttpTestingController): TestRequest =>
+  http.expectOne((r) => r.method === 'GET' && r.url === URL_PERIODOS_PAGINA);
 
 describe('DeanPeriodosComponent', () => {
   let fixture: ComponentFixture<DeanPeriodosComponent>;
@@ -44,9 +56,13 @@ describe('DeanPeriodosComponent', () => {
     http.match(`${environment.apiUrl}/coordinador/planes-estudio`).forEach((req) =>
       req.flush({ exitoso: true, datos: [] })
     );
-    http.match(`${environment.apiUrl}/coordinador/periodos-academicos`).forEach((req) =>
-      req.flush({ exitoso: true, datos: mockPeriodos })
-    );
+    const req = esperarPaginaPeriodos(http);
+    expect(req.request.params.get('pagina')).toBe('1');
+    expect(req.request.params.get('tamano')).toBe('15');
+    expect(req.request.params.has('busqueda')).toBeFalse();
+    req.flush(paginaPeriodos(mockPeriodos));
+    // La lista completa de períodos ya no se pide.
+    http.expectNone(`${environment.apiUrl}/coordinador/periodos-academicos`);
     fixture.detectChanges();
   });
 
@@ -54,11 +70,20 @@ describe('DeanPeriodosComponent', () => {
     http.verify();
   });
 
-  it('carga explícitamente los períodos académicos y permite filtrarlos', () => {
+  it('carga la página de períodos y busca en el servidor tras 300 ms sin cambiar el total', fakeAsync(() => {
     expect(component.periodos()).toHaveSize(1);
+    expect(component.totalPeriodos()).toBe(1);
     component.filtroTexto.set('2026-2');
-    expect(component.periodosFiltrados()).toHaveSize(1);
-  });
+    component.busqueda$.next();
+    tick(300);
+    const req = esperarPaginaPeriodos(http);
+    expect(req.request.params.get('busqueda')).toBe('2026-2');
+    expect(req.request.params.get('pagina')).toBe('1');
+    req.flush(paginaPeriodos([]));
+    expect(component.periodos()).toHaveSize(0);
+    expect(component.totalFiltrados()).toBe(0);
+    expect(component.totalPeriodos()).toBe(1);
+  }));
 
   it('bloque E: muestra los períodos en una tabla (una fila por período) con estado y marca de período en curso', () => {
     const el = fixture.nativeElement as HTMLElement;
@@ -70,24 +95,30 @@ describe('DeanPeriodosComponent', () => {
     expect(filas[0].querySelector('[data-testid="periodo-en-curso"]')).not.toBeNull();
   });
 
-  it('bloque E: ordena del más reciente al más antiguo y pagina de 15 en 15', () => {
-    const muchos: PeriodoAcademicoItem[] = Array.from({ length: 17 }, (_, i) => ({
+  it('bloque E: pide la página al servidor y vuelve a la página 1 al cambiar el tamaño', () => {
+    const muchos: PeriodoAcademicoItem[] = Array.from({ length: 2 }, (_, i) => ({
       id: `per-${i}`,
-      codigo: `P-${String(i).padStart(2, '0')}`,
+      codigo: `P-${i}`,
       nombre: `Período ${i}`,
-      fechaInicio: `20${String(10 + i).padStart(2, '0')}-01-15`,
-      fechaFin: `20${String(10 + i).padStart(2, '0')}-06-15`,
+      fechaInicio: '2015-01-15',
+      fechaFin: '2015-06-15',
       estado: 'CERRADO',
       esActual: false,
     }));
-    component.periodos.set(muchos);
+    component.irAPagina(2);
+    const req2 = esperarPaginaPeriodos(http);
+    expect(req2.request.params.get('pagina')).toBe('2');
+    req2.flush(paginaPeriodos(muchos, 2, 15, 17));
     fixture.detectChanges();
-    expect(component.periodosFiltrados()[0].id).toBe('per-16');
     const filas = () => (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="periodo-fila"]');
-    expect(filas()).toHaveSize(15);
-    component.pagina.set(2);
-    fixture.detectChanges();
     expect(filas()).toHaveSize(2);
+    expect(component.totalFiltrados()).toBe(17);
+    component.cambiarTamano(30);
+    const req3 = esperarPaginaPeriodos(http);
+    expect(req3.request.params.get('pagina')).toBe('1');
+    expect(req3.request.params.get('tamano')).toBe('30');
+    req3.flush(paginaPeriodos([], 1, 30, 17));
+    expect(component.pagina()).toBe(1);
   });
 });
 
@@ -109,7 +140,7 @@ describe('DeanPeriodosComponent con errores HTTP', () => {
   it('muestra el error y permite reintentar en lugar de «No se encontraron períodos»', () => {
     const fixture = TestBed.createComponent(DeanPeriodosComponent);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush(
+    esperarPaginaPeriodos(http).flush(
       { exitoso: false, codigo: 'FORBIDDEN', mensajeUsuario: 'Acceso denegado.' },
       { status: 403, statusText: 'Forbidden' }
     );
@@ -122,7 +153,7 @@ describe('DeanPeriodosComponent con errores HTTP', () => {
     expect(text).not.toContain('0 Períodos');
 
     fixture.componentInstance.cargar();
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush({ exitoso: true, datos: [] });
+    esperarPaginaPeriodos(http).flush(paginaPeriodos([]));
     fixture.detectChanges();
     expect(fixture.componentInstance.errorPeriodos()).toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No se encontraron períodos académicos registrados.');

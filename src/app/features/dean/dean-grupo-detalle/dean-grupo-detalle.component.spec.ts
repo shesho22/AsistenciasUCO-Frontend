@@ -150,68 +150,54 @@ describe('DeanGrupoDetalleComponent', () => {
     expect(texto).toContain('08:00 - 10:00');
   });
 
-  it('MEJORAS-SERGIO 6: 39 sesiones se muestran en una tabla densa paginada de 20 en 20', () => {
-    crear();
-    const muchas = Array.from({ length: 39 }, (_, i): SesionFacultadItem => ({
-      ...sesion(`m${i + 1}`, 'crs-1', i + 1),
-      fechaHoraInicio: `2026-09-01T08:00:00`,
-      fechaHoraFin: `2026-09-01T10:00:00`,
-    }));
-    http.expectOne(peticionSesiones).flush({
-      exitoso: true, totalElementos: 39, numeroPagina: 1, tamanoPagina: 50, totalPaginas: 1, elementos: muchas,
-    });
-    fixture.detectChanges();
-
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="tabla-sesiones-grupo"]')).not.toBeNull();
-    expect(el.querySelectorAll('[data-testid^="sesion-fila-"]')).toHaveSize(20);
-    expect(el.textContent).toContain('39 sesiones');
-    component.paginaSesiones.set(2);
-    fixture.detectChanges();
-    expect(el.querySelectorAll('[data-testid^="sesion-fila-"]')).toHaveSize(19);
-    expect(el.querySelector('[data-testid="sesion-fila-m21"]')).not.toBeNull();
-  });
-
-  describe('MEJORAS-SERGIO 6: todas las sesiones y paginador siempre alcanzable', () => {
+  describe('PAG-SERVIDOR lote 5: la tabla de sesiones pide su página al servidor', () => {
     const fila = (i: number): SesionFacultadItem => ({
       ...sesion(`p${i}`, 'crs-1', i),
       fechaHoraInicio: '2026-09-01T08:00:00',
       fechaHoraFin: '2026-09-01T10:00:00',
     });
+    const paginaDe = (desde: number, cantidad: number, total: number, numeroPagina = 1, tamanoPagina = 20) => ({
+      exitoso: true, totalElementos: total, numeroPagina, tamanoPagina, totalPaginas: Math.ceil(total / tamanoPagina),
+      elementos: Array.from({ length: cantidad }, (_, i) => fila(desde + i)),
+    });
     const paginador = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="paginador-sesiones"]');
+    const pedida = (pagina: string, tamano: string) =>
+      http.expectOne((r) => peticionSesiones(r) && r.params.get('pagina') === pagina && r.params.get('tamano') === tamano);
 
-    it('pide las sesiones con el tamaño máximo del backend (100) y recorre todas las páginas', () => {
+    it('pide la primera página de 20 y muestra el total del servidor en una tabla densa', () => {
       crear();
-      const primera = http.expectOne((r) => peticionSesiones(r) && r.params.get('pagina') === '1');
-      expect(primera.request.params.get('tamano')).toBe('100');
-      primera.flush({
-        exitoso: true, totalElementos: 130, numeroPagina: 1, tamanoPagina: 100, totalPaginas: 2,
-        elementos: Array.from({ length: 100 }, (_, i) => fila(i + 1)),
-      });
-      const segunda = http.expectOne((r) => peticionSesiones(r) && r.params.get('pagina') === '2');
-      segunda.flush({
-        exitoso: true, totalElementos: 130, numeroPagina: 2, tamanoPagina: 100, totalPaginas: 2,
-        elementos: Array.from({ length: 30 }, (_, i) => fila(i + 101)),
-      });
+      pedida('1', '20').flush(paginaDe(1, 20, 39));
       fixture.detectChanges();
 
-      expect(component.sessions()).toHaveSize(130);
-      expect(component.sesionesIncompletas()).toBeFalse();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('130 sesiones');
-      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="aviso-sesiones-incompletas"]')).toBeNull();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="tabla-sesiones-grupo"]')).not.toBeNull();
+      expect(el.querySelectorAll('[data-testid^="sesion-fila-"]')).toHaveSize(20);
+      expect(el.textContent).toContain('39 sesiones');
+      expect(paginador()).not.toBeNull();
     });
 
-    it('con 50 por página y 39 sesiones el paginador sigue visible para volver a un tamaño menor', () => {
+    it('al cambiar de página pide esa página al servidor', () => {
       crear();
-      http.expectOne(peticionSesiones).flush({
-        exitoso: true, totalElementos: 39, numeroPagina: 1, tamanoPagina: 100, totalPaginas: 1,
-        elementos: Array.from({ length: 39 }, (_, i) => fila(i + 1)),
-      });
+      pedida('1', '20').flush(paginaDe(1, 20, 39));
+      component.irAPaginaSesiones(2);
+      pedida('2', '20').flush(paginaDe(21, 19, 39, 2));
       fixture.detectChanges();
-      expect(paginador()).not.toBeNull();
 
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelectorAll('[data-testid^="sesion-fila-"]')).toHaveSize(19);
+      expect(el.querySelector('[data-testid="sesion-fila-p21"]')).not.toBeNull();
+    });
+
+    it('con 50 por página vuelve a la página 1 y el paginador sigue visible para volver a un tamaño menor', () => {
+      crear();
+      pedida('1', '20').flush(paginaDe(1, 20, 39));
+      component.irAPaginaSesiones(2);
+      pedida('2', '20').flush(paginaDe(21, 19, 39, 2));
       component.cambiarTamanoSesiones(50);
+      pedida('1', '50').flush(paginaDe(1, 39, 39, 1, 50));
       fixture.detectChanges();
+
+      expect(component.paginaSesiones()).toBe(1);
       expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid^="sesion-fila-"]')).toHaveSize(39);
       expect(paginador()).not.toBeNull();
       const opciones = Array.from(paginador()!.querySelectorAll('option')).map((o) => o.textContent?.trim());
@@ -220,23 +206,22 @@ describe('DeanGrupoDetalleComponent', () => {
 
     it('con menos sesiones que el tamaño más pequeño (10) no muestra paginador', () => {
       crear();
-      http.expectOne(peticionSesiones).flush({
-        exitoso: true, totalElementos: 4, numeroPagina: 1, tamanoPagina: 100, totalPaginas: 1,
-        elementos: Array.from({ length: 4 }, (_, i) => fila(i + 1)),
-      });
+      pedida('1', '20').flush(paginaDe(1, 4, 4));
       fixture.detectChanges();
       expect(paginador()).toBeNull();
     });
 
-    it('si el servidor reporta más sesiones de las recibidas lo avisa en lugar de truncar en silencio', () => {
+    it('si una recarga deja la página fuera de rango, pide la última página con datos', () => {
       crear();
-      http.expectOne(peticionSesiones).flush({
-        exitoso: true, totalElementos: 60, numeroPagina: 1, tamanoPagina: 100, totalPaginas: 1,
-        elementos: Array.from({ length: 50 }, (_, i) => fila(i + 1)),
-      });
+      pedida('1', '20').flush(paginaDe(1, 20, 41));
+      component.irAPaginaSesiones(3);
+      pedida('3', '20').flush(paginaDe(41, 0, 39, 3));
+      pedida('2', '20').flush(paginaDe(21, 19, 39, 2));
       fixture.detectChanges();
-      const aviso = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="aviso-sesiones-incompletas"]');
-      expect(aviso?.textContent).toContain('Se muestran 50 de 60 sesiones');
+
+      expect(component.paginaSesiones()).toBe(2);
+      expect(component.sessions()).toHaveSize(19);
+      expect(component.cargandoSesiones()).toBeFalse();
     });
   });
 

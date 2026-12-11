@@ -715,4 +715,84 @@ describe('AdminManagementService', () => {
     http.expectOne(`${environment.apiUrl}/admin/cierre-masivo/historial`).flush(null);
     expect(service.reportesCierre()).toEqual([]);
   });
+  describe('PAG-SERVIDOR lote 3: listados paginados en el servidor', () => {
+    const pagina = (elementos: unknown[]) => ({ exitoso: true, elementos, numeroPagina: 2, tamanoPagina: 15, totalElementos: 17, totalPaginas: 2 });
+
+    it('getFacultadesPagina envía solo los filtros con valor y normaliza cada facultad', () => {
+      let res: { totalElementos: number; elementos: { nombre: string; estado: string }[] } | undefined;
+      service.getFacultadesPagina({ busqueda: 'ing', estaActiva: true, pagina: 2, tamano: 15 }).subscribe((r) => (res = r));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/admin/facultades/paginadas`);
+      expect(req.request.params.get('busqueda')).toBe('ing');
+      expect(req.request.params.get('estaActiva')).toBe('true');
+      expect(req.request.params.get('pagina')).toBe('2');
+      expect(req.request.params.get('tamano')).toBe('15');
+      req.flush(pagina([{ id: 'fac-1', nombreFacultad: 'Ingeniería', estaActivaFacultad: false, totalProgramas: 3 }]));
+      expect(res?.totalElementos).toBe(17);
+      expect(res?.elementos[0].nombre).toBe('Ingeniería');
+      expect(res?.elementos[0].estado).toBe('INACTIVO');
+    });
+
+    it('E2E P3 F5: getIndicadoresFacultades pide los cuatro totales y devuelve ceros si el cuerpo viene vacío', () => {
+      let res: { total: number; activas: number; inactivas: number; conDecano: number } | undefined;
+      service.getIndicadoresFacultades().subscribe((r) => (res = r));
+      http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({
+        exitoso: true,
+        datos: { total: 7, activas: 5, inactivas: 2, conDecano: 4 },
+      });
+      expect(res).toEqual({ total: 7, activas: 5, inactivas: 2, conDecano: 4 });
+
+      service.getIndicadoresFacultades().subscribe((r) => (res = r));
+      http.expectOne(`${environment.apiUrl}/admin/facultades/indicadores`).flush({ exitoso: true });
+      expect(res).toEqual({ total: 0, activas: 0, inactivas: 0, conDecano: 0 });
+    });
+
+    it('getFacultadesPagina omite búsqueda y estado vacíos y tolera una página sin elementos', () => {
+      let total = -1;
+      service.getFacultadesPagina({ busqueda: null, estaActiva: null, pagina: 1, tamano: 10 }).subscribe((r) => (total = r.elementos.length));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/admin/facultades/paginadas`);
+      expect(req.request.params.has('busqueda')).toBeFalse();
+      expect(req.request.params.has('estaActiva')).toBeFalse();
+      req.flush({ exitoso: true, numeroPagina: 1, tamanoPagina: 10, totalElementos: 0, totalPaginas: 0 });
+      expect(total).toBe(0);
+    });
+
+    it('getDecanosPagina envía el estado y normaliza cada decano', () => {
+      let elementos: { id: string }[] = [];
+      service.getDecanosPagina({ busqueda: '123', estaActivo: false, pagina: 1, tamano: 20 }).subscribe((r) => (elementos = r.elementos));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/admin/decanos/paginados`);
+      expect(req.request.params.get('estaActivo')).toBe('false');
+      expect(req.request.params.get('busqueda')).toBe('123');
+      req.flush(pagina([{ id: 'dec-1', nombres: 'Ana', apellidos: 'Ruiz', numeroIdentificacion: '123' }]));
+      expect(elementos.map((d) => d.id)).toEqual(['dec-1']);
+    });
+
+    it('getDecanosPagina tolera una página sin elementos', () => {
+      let total = -1;
+      service.getDecanosPagina({ pagina: 1, tamano: 10 }).subscribe((r) => (total = r.elementos.length));
+      http.expectOne((r) => r.url === `${environment.apiUrl}/admin/decanos/paginados`).flush({ exitoso: true });
+      expect(total).toBe(0);
+    });
+
+    it('getAreasPagina consulta la ruta paginada con la búsqueda', () => {
+      let total = 0;
+      service.getAreasPagina({ busqueda: 'mat', pagina: 1, tamano: 15 }).subscribe((r) => (total = r.totalElementos));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/admin/areas/paginadas`);
+      expect(req.request.params.get('busqueda')).toBe('mat');
+      req.flush(pagina([{ id: 'a-1', codigo: 'MAT', nombre: 'Matemáticas', activa: true }]));
+      expect(total).toBe(17);
+    });
+  });
+
+  describe('PAG-SERVIDOR lote 4: historial de cierres paginado', () => {
+    it('getHistorialCierresPagina pide la página y el tamaño a la ruta paginada', () => {
+      let total = 0;
+      service.getHistorialCierresPagina(2, 10).subscribe((r) => (total = r.totalElementos));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/admin/cierre-masivo/historial/paginado`);
+      expect(req.request.method).toBe('GET');
+      expect(req.request.params.get('pagina')).toBe('2');
+      expect(req.request.params.get('tamano')).toBe('10');
+      req.flush({ exitoso: true, elementos: [], numeroPagina: 2, tamanoPagina: 10, totalElementos: 11, totalPaginas: 2 });
+      expect(total).toBe(11);
+    });
+  });
 });

@@ -1013,12 +1013,16 @@ describe('mockBackendInterceptor', () => {
     }));
   });
 
-  it('los catálogos de administración de tipos de programa siguen sin simular', () => {
+  it('TD-112: el catálogo de tipos de programa del administrador se simula con la forma del backend (antes caía en 501)', fakeAsync(() => {
     auth.setMockMode(true);
-    let error: HttpErrorResponse | undefined;
-    httpClient.get(`${environment.apiUrl}/admin/tipos-programa`).subscribe({ error: (value) => (error = value) });
-    expect(error?.status).toBe(501);
-  });
+    let respuesta: SobreDatos<{ id: string; codigo: string; nombre: string; activo: boolean }[]> | undefined;
+    httpClient.get<SobreDatos<{ id: string; codigo: string; nombre: string; activo: boolean }[]>>(`${environment.apiUrl}/admin/tipos-programa`)
+      .subscribe((r) => (respuesta = r));
+    tick(300);
+    expect(respuesta?.exitoso).toBeTrue();
+    expect(respuesta?.datos.map((t) => t.codigo)).toEqual(['PREGRADO', 'POSGRADO']);
+  }));
+
   it('PAG-SERVIDOR lote 1: simula «Mis materias» paginado con búsqueda sin tildes', fakeAsync(() => {
     auth.setMockMode(true);
     const primera = mockStore.materiasEstudiante[0];
@@ -1041,5 +1045,64 @@ describe('mockBackendInterceptor', () => {
       .subscribe((r) => (ninguna = r));
     tick(300);
     expect(ninguna?.totalElementos).toBe(0);
+  }));
+  it('PAG-SERVIDOR lote 4: simula períodos paginados (búsqueda, estado, más reciente primero) e historial de cierres', fakeAsync(() => {
+    auth.setMockMode(true);
+    const pedir = <T>(ruta: string, params: Record<string, string>): SobrePagina<T> | undefined => {
+      let res: SobrePagina<T> | undefined;
+      httpClient.get<SobrePagina<T>>(`${environment.apiUrl}${ruta}`, { params }).subscribe((r) => (res = r));
+      tick(300);
+      return res;
+    };
+    const total = mockStore.periodosAcademicos.length;
+    const todos = pedir<{ fechaInicio: string }>('/coordinador/periodos-academicos/paginados', { pagina: '1', tamano: '100' });
+    expect(todos?.totalElementos).toBe(total);
+    const fechas = (todos?.elementos ?? []).map((p) => p.fechaInicio ?? '');
+    expect(fechas).toEqual([...fechas].sort((a, b) => b.localeCompare(a)));
+    const activos = mockStore.periodosAcademicos.filter((p) => p.estado === 'ACTIVO').length;
+    expect(pedir('/coordinador/periodos-academicos/paginados', { estado: 'activo' })?.totalElementos).toBe(activos);
+    expect(pedir('/coordinador/periodos-academicos/paginados', { busqueda: 'zzz-no-existe' })?.totalElementos).toBe(0);
+
+    expect(pedir('/admin/cierre-masivo/historial/paginado', { pagina: '1', tamano: '10' })?.totalElementos).toBe(mockStore.reportesCierre.length);
+  }));
+  it('E2E P3 F5: simula los indicadores de facultades coherentes con el almacén', fakeAsync(() => {
+    auth.setMockMode(true);
+    let res: { datos: { total: number; activas: number; inactivas: number; conDecano: number } } | undefined;
+    httpClient
+      .get<{ datos: { total: number; activas: number; inactivas: number; conDecano: number } }>(`${environment.apiUrl}/admin/facultades/indicadores`)
+      .subscribe((r) => (res = r));
+    tick(300);
+    const activas = mockStore.facultades.filter((f) => f.estado === 'ACTIVO').length;
+    expect(res?.datos.total).toBe(mockStore.facultades.length);
+    expect(res?.datos.activas).toBe(activas);
+    expect(res?.datos.inactivas).toBe(mockStore.facultades.length - activas);
+    expect(res?.datos.conDecano).toBeLessThanOrEqual(mockStore.facultades.length);
+  }));
+  it('PAG-SERVIDOR lote 3: simula facultades, decanos y áreas paginados con búsqueda y estado', fakeAsync(() => {
+    auth.setMockMode(true);
+    const pedir = <T>(ruta: string, params: Record<string, string>): SobrePagina<T> | undefined => {
+      let res: SobrePagina<T> | undefined;
+      httpClient.get<SobrePagina<T>>(`${environment.apiUrl}${ruta}`, { params }).subscribe((r) => (res = r));
+      tick(300);
+      return res;
+    };
+    const facultad = mockStore.facultades.find((f) => !!f.nombre)!;
+    const facultades = pedir<{ nombre: string }>('/admin/facultades/paginadas', { pagina: '1', tamano: '1' });
+    expect(facultades?.elementos).toHaveSize(Math.min(1, mockStore.facultades.length));
+    expect(facultades?.totalElementos).toBe(mockStore.facultades.length);
+    const busquedaFacultad = facultad.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    expect(pedir<{ nombre: string }>('/admin/facultades/paginadas', { busqueda: busquedaFacultad })?.totalElementos).toBeGreaterThan(0);
+    const activas = mockStore.facultades.filter((f) => f.estado === 'ACTIVO').length;
+    expect(pedir('/admin/facultades/paginadas', { estaActiva: 'true' })?.totalElementos).toBe(activas);
+    expect(pedir('/admin/facultades/paginadas', { estaActiva: 'false' })?.totalElementos).toBe(mockStore.facultades.length - activas);
+
+    const decano = mockStore.decanos.find((d) => !!d.numeroIdentificacion)!;
+    expect(pedir('/admin/decanos/paginados', {})?.totalElementos).toBe(mockStore.decanos.length);
+    expect(pedir('/admin/decanos/paginados', { busqueda: String(decano.numeroIdentificacion) })?.totalElementos).toBeGreaterThan(0);
+    const decanosActivos = mockStore.decanos.filter((d) => d.estado === 'ACTIVO').length;
+    expect(pedir('/admin/decanos/paginados', { estaActivo: 'true' })?.totalElementos).toBe(decanosActivos);
+
+    expect(pedir('/admin/areas/paginadas', {})?.totalElementos).toBe(mockStore.areasConocimiento.length);
+    expect(pedir('/admin/areas/paginadas', { busqueda: 'zzz-no-existe' })?.totalElementos).toBe(0);
   }));
 });

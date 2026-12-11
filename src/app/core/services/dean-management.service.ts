@@ -95,7 +95,8 @@ export class DeanManagementService {
             nombrePrograma: raw.nombrePrograma || programaResuelto,
             totalDocentes: raw.totalDocentes ?? null,
             totalGrupos: raw.totalGrupos ?? null,
-            estado: raw.estado || (raw.estaActivoCoordinador === false ? 'INACTIVO' : 'ACTIVO'),
+            // E2E F-15: el estado mostrado es el del COORDINADOR (`estaActivoCoordinador`); `estado` puede traer el del programa.
+            estado: typeof raw.estaActivoCoordinador === 'boolean' ? (raw.estaActivoCoordinador ? 'ACTIVO' : 'INACTIVO') : raw.estado || 'ACTIVO',
             estaActivoCoordinador: raw.estaActivoCoordinador ?? true,
             estaActivoRolCoordinador: raw.estaActivoRolCoordinador,
           };

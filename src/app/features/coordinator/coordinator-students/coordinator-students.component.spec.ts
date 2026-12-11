@@ -37,15 +37,12 @@ describe('CoordinatorStudentsComponent', () => {
   beforeEach(() => {
     coordinatorService = jasmine.createSpyObj<CoordinatorManagementService>(
       'CoordinatorManagementService',
-      ['getEstudiantesDirectorioPagina', 'getEstudiantesPorGrupo', 'getTotalEstudiantesPorEstado', 'actualizarSemestreEstudiante']
+      ['getEstudiantesDirectorioPagina', 'getTotalEstudiantesPorEstado', 'actualizarSemestreEstudiante']
     );
     courseService = jasmine.createSpyObj<CourseService>('CourseService', ['getTeacherCourses']);
 
     coordinatorService.getEstudiantesDirectorioPagina.and.returnValue(
       of({ items: [], totalItems: 0, totalPages: 0, page: 0, size: 6 })
-    );
-    coordinatorService.getEstudiantesPorGrupo.and.returnValue(
-      of<never>({ exitoso: true, datos: [] } as never)
     );
     // CIERRE-W2A: activos e inactivos del programa los cuenta el servidor (filtro `activo`)
     coordinatorService.getTotalEstudiantesPorEstado.and.callFake((activo: boolean) => of(activo ? 40 : 3));

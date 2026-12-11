@@ -87,7 +87,12 @@ describe('AdminFestivosComponent (CULM-001 B.1, pantalla 3.7)', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj<AdminFestivosService>('AdminFestivosService', ['consultar', 'recargar', 'sesionesConAsistencia']);
-    service.consultar.and.callFake((anio: number) => of(ok(festivosAnio(anio))));
+    // PAG-SERVIDOR lote 4: el servidor devuelve solo la página pedida y totalFestivos con el total del año.
+    service.consultar.and.callFake((anio: number, pagina = 1, tamano = 100) => {
+      const anioCompleto = festivosAnio(anio);
+      const desde = (pagina - 1) * tamano;
+      return of(ok({ ...anioCompleto, festivos: anioCompleto.festivos.slice(desde, desde + tamano) }));
+    });
     service.recargar.and.returnValue(of(ok(recarga)));
     service.sesionesConAsistencia.and.returnValue(of(pagina([sesionFestivo(1), sesionFestivo(2)])));
     TestBed.configureTestingModule({
@@ -100,7 +105,7 @@ describe('AdminFestivosComponent (CULM-001 B.1, pantalla 3.7)', () => {
     const def = (AdminFestivosComponent as unknown as { ɵcmp: { onPush: boolean } }).ɵcmp;
     expect(def.onPush).toBeTrue();
     crear();
-    expect(service.consultar).toHaveBeenCalledOnceWith(anioActual);
+    expect(service.consultar).toHaveBeenCalledOnceWith(anioActual, 1, 15);
   });
 
   it('B1-F-30 muestra la fuente, la fecha de la última carga y las diferencias con el cálculo local', () => {
@@ -126,9 +131,9 @@ describe('AdminFestivosComponent (CULM-001 B.1, pantalla 3.7)', () => {
     (q('anio-siguiente') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(service.consultar).toHaveBeenCalledOnceWith(anioActual + 1);
+    expect(service.consultar).toHaveBeenCalledOnceWith(anioActual + 1, 1, 15);
     (q('anio-actual') as HTMLButtonElement).click();
-    expect(service.consultar).toHaveBeenCalledWith(anioActual);
+    expect(service.consultar).toHaveBeenCalledWith(anioActual, 1, 15);
   });
 
   it('B1-F-31 acepta un año escrito (Enter) y no consulta valores que no son un entero de 4 dígitos', () => {
@@ -150,7 +155,22 @@ describe('AdminFestivosComponent (CULM-001 B.1, pantalla 3.7)', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     fixture.detectChanges();
 
-    expect(service.consultar).toHaveBeenCalledOnceWith(2028);
+    expect(service.consultar).toHaveBeenCalledOnceWith(2028, 1, 15);
+  });
+
+  it('E2E ola 4: un año inválido no deja visible el error de la consulta anterior', () => {
+    service.consultar.and.returnValue(throwError(() => apiError(500, 'ERR', 'Falló la consulta anterior')));
+    crear();
+    expect(el().textContent).toContain('Falló la consulta anterior');
+
+    const input = q('anio-input') as HTMLInputElement;
+    input.value = 'abc';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(el().textContent).toContain('Escriba un año de 4 dígitos.');
+    expect(el().textContent).not.toContain('Falló la consulta anterior');
   });
 
   it('B1-F-32 pagina los festivos en la tabla compartida (15 por página, 15/30/50)', () => {
@@ -161,6 +181,7 @@ describe('AdminFestivosComponent (CULM-001 B.1, pantalla 3.7)', () => {
     component.onPaginaFestivos(2);
     fixture.detectChanges();
 
+    expect(service.consultar).toHaveBeenCalledWith(anioActual, 2, 15);
     expect(qa('[data-testid^="festivo-fila-"]')).toHaveSize(4);
     component.onTamanoFestivos(30);
     fixture.detectChanges();
@@ -257,7 +278,7 @@ describe('AdminFestivosComponent (CULM-001 B.1, pantalla 3.7)', () => {
       fixture.detectChanges();
 
       expect(service.recargar).toHaveBeenCalledOnceWith(anioActual);
-      expect(service.consultar).toHaveBeenCalledOnceWith(anioActual);
+      expect(service.consultar).toHaveBeenCalledOnceWith(anioActual, 1, 15);
       const resumen = q('resumen-recarga')!.textContent!;
       expect(resumen).toContain('Insertados: 1');
       expect(resumen).toContain('Actualizados: 18');

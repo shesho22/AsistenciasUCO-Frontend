@@ -570,6 +570,13 @@ describe('CoordinatorManagementService', () => {
       expect(normalizarPeriodoAcademico({ id: 'm', codigo: '2027-1', nombre: 'Mock', estado: 'INACTIVO' }).codigo).toBe('2027-1');
     });
 
+    it('E2E P3 F-23: normalizarPeriodoAcademico conserva cierreEjecutado que informa la base y no lo inventa si falta', () => {
+      const dto = { id: 'p', idInstitucion: 'i', nombre: '2026-1', fechaInicio: '2026-02-01', fechaFin: '2026-06-30', estado: 'CERRADO' as const };
+      expect(normalizarPeriodoAcademico({ ...dto, cierreEjecutado: true }).cierreEjecutado).toBeTrue();
+      expect(normalizarPeriodoAcademico({ ...dto, cierreEjecutado: false }).cierreEjecutado).toBeFalse();
+      expect('cierreEjecutado' in normalizarPeriodoAcademico(dto)).toBeFalse();
+    });
+
     it('normalizarPeriodoAcademico no calcula un estado cuando el backend no lo envía', () => {
       const periodo = normalizarPeriodoAcademico({ id: 'p', nombre: '2030-1', fechaInicio: '2030-02-01', fechaFin: '2030-06-30' });
       expect(periodo.estado).toBeUndefined();
@@ -780,6 +787,49 @@ describe('CoordinatorManagementService', () => {
 
   });
 
+  describe('PAG-SERVIDOR lote 4: planes y períodos paginados en el servidor', () => {
+    const pagina = (elementos: unknown[]) => ({ exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 15, totalElementos: 16, totalPaginas: 2 });
+
+    it('getPlanesEstudioPagina pide una página de planes y normaliza cada plan', () => {
+      let res: { totalElementos: number; elementos: { id: string }[] } | undefined;
+      service.getPlanesEstudioPagina(1, 15).subscribe((r) => (res = r));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/planes-estudio`);
+      expect(req.request.params.get('pagina')).toBe('1');
+      expect(req.request.params.get('tamano')).toBe('15');
+      req.flush(pagina([{ id: 'plan-9', codigo: 'P9', nombre: 'Plan 9' }]));
+      expect(res?.totalElementos).toBe(16);
+      expect(res?.elementos.map((p) => p.id)).toEqual(['plan-9']);
+    });
+
+    it('getPlanesEstudioPagina tolera una página sin elementos', () => {
+      let n = -1;
+      service.getPlanesEstudioPagina(1, 15).subscribe((r) => (n = r.elementos.length));
+      http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/planes-estudio`).flush({ exitoso: true });
+      expect(n).toBe(0);
+    });
+
+    it('getPeriodosPagina envía solo los filtros con valor y normaliza cada período', () => {
+      let res: { elementos: { id: string; estado: string }[] } | undefined;
+      service.getPeriodosPagina({ busqueda: '2026', estado: 'ACTIVO', pagina: 2, tamano: 10 }).subscribe((r) => (res = r));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/periodos-academicos/paginados`);
+      expect(req.request.params.get('busqueda')).toBe('2026');
+      expect(req.request.params.get('estado')).toBe('ACTIVO');
+      expect(req.request.params.get('pagina')).toBe('2');
+      req.flush(pagina([{ id: 'per-1', codigo: '2026-1', nombre: '2026-1', fechaInicio: '2026-01-15', fechaFin: '2026-06-15', estado: 'ACTIVO' }]));
+      expect(res?.elementos[0].id).toBe('per-1');
+    });
+
+    it('getPeriodosPagina omite búsqueda y estado vacíos y tolera una página sin elementos', () => {
+      let n = -1;
+      service.getPeriodosPagina({ busqueda: null, estado: null, pagina: 1, tamano: 10 }).subscribe((r) => (n = r.elementos.length));
+      const req = http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/periodos-academicos/paginados`);
+      expect(req.request.params.has('busqueda')).toBeFalse();
+      expect(req.request.params.has('estado')).toBeFalse();
+      req.flush({ exitoso: true });
+      expect(n).toBe(0);
+    });
+  });
+
   describe('Semestres de plan y directorio', () => {
     it('agregarSemestrePlan y eliminarSemestrePlan ejecutan endpoints correspondientes', () => {
       service.agregarSemestrePlan('plan-1').subscribe((res) => {
@@ -808,7 +858,7 @@ describe('CoordinatorManagementService', () => {
       expect(items.map((i) => i.estaActivoUsuario)).toEqual([false, true, true]);
     });
 
-    it('getEstudiantesDirectorioPagina y getEstudiantesPorGrupo funcionan', () => {
+    it('getEstudiantesDirectorioPagina y getInscritosGrupoPagina funcionan', () => {
       service.getEstudiantesDirectorioPagina({ page: 0, size: 10, nombre: 'Laura', activo: true }).subscribe((res) => {
         expect(res.items).toHaveSize(1);
         expect(res.totalItems).toBe(1);
@@ -830,12 +880,15 @@ describe('CoordinatorManagementService', () => {
         totalPaginas: 1,
       });
 
-      service.getEstudiantesPorGrupo('grp-1').subscribe((res) => {
-        expect(res.exitoso).toBeTrue();
-      });
-      const reqGrp = http.expectOne(`${environment.apiUrl}/grupos/grp-1/estudiantes`);
+      // PAG-SERVIDOR lote 2: inscritos del grupo paginados en el servidor (ruta propia del coordinador).
+      let totalInscritos = -1;
+      service.getInscritosGrupoPagina('grp-1', { pagina: 2, tamano: 15 }).subscribe((res) => (totalInscritos = res.totalElementos));
+      const reqGrp = http.expectOne((r) => r.url === `${environment.apiUrl}/coordinador/grupos/grp-1/estudiantes`);
       expect(reqGrp.request.method).toBe('GET');
-      reqGrp.flush({ exitoso: true, datos: [] });
+      expect(reqGrp.request.params.get('pagina')).toBe('2');
+      expect(reqGrp.request.params.get('tamano')).toBe('15');
+      reqGrp.flush({ exitoso: true, elementos: [], numeroPagina: 2, tamanoPagina: 15, totalElementos: 16, totalPaginas: 2 });
+      expect(totalInscritos).toBe(16);
 
       expect(service.getAsignaturasPlan('plan-inexistente')).toEqual([]);
     });

@@ -53,6 +53,13 @@ describe('DeanIndicatorsComponent', () => {
     expect(component.service.kpis()).toEqual(kpis);
   });
 
+  it('E2E N9: el aforo aclara que cuenta matrículas y cupos, y los estudiantes que cuentan personas distintas', () => {
+    const t = texto().replace(/\s+/g, ' ');
+    expect(t).toContain('7 matrículas de 55 cupos');
+    expect(t).toContain('no personas');
+    expect(t).toContain('Personas distintas');
+  });
+
   it('TD-116 rotula el indicador como «Estudiantes en pérdida» y aclara que cuenta personas, no matrículas', () => {
     component.service.kpis.set({ ...kpis });
     fixture.detectChanges();

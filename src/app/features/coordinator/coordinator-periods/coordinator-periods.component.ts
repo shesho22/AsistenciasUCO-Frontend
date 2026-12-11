@@ -7,6 +7,8 @@ import { ToastService } from '../../../shared/components/toast/toast.component';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
 import { AcademicPeriodsTabComponent } from '../coordinator-study-plans/components/academic-periods-tab.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
+import { TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabla-datos.component';
 
 @Component({
     selector: 'app-coordinator-periods',
@@ -84,7 +86,12 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 
       <!-- Gestión de Períodos Académicos -->
       <app-academic-periods-tab
-        [periodos]="periodos()"
+        [periodos]="listado.filas()"
+        [totalPeriodos]="listado.total()"
+        [pagina]="listado.pagina()"
+        [tamanoPagina]="listado.tamano()"
+        (paginaChange)="listado.irAPagina($event)"
+        (tamanoPaginaChange)="listado.cambiarTamano($event)"
         [soloLectura]="true"
       />
     </div>
@@ -97,30 +104,31 @@ export class CoordinatorPeriodsComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
-  periodos = signal<PeriodoAcademicoItem[]>(this.coordService.periodos());
-
-  /** Totales del servidor (`total` de la lista y de la lista filtrada por estado ACTIVO); la pantalla no cuenta filas. */
-  totalPeriodos = signal(0);
-  totalActivos = signal(0);
-
-  periodoActual = computed(() =>
-    this.periodos().find((p) => p.esActual || p.estado === 'ACTIVO') || null
+  /** PAG-SERVIDOR lote 4: la tabla pide al servidor solo la página visible, la más reciente primero. */
+  readonly listado = new ListadoPaginado<PeriodoAcademicoItem>(
+    (pagina, tamano) => this.coordService.getPeriodosPagina({ pagina, tamano }),
+    (mensaje) => this.toast.error(mensaje)
   );
 
+  /** Totales del servidor (total de la tabla y de los períodos en estado ACTIVO); la pantalla no cuenta filas. */
+  readonly totalPeriodos = computed(() => this.listado.total());
+  totalActivos = signal(0);
+
+  /** El período en curso sale de la consulta por estado ACTIVO (no de la página visible). */
+  periodoActual = signal<PeriodoAcademicoItem | null>(null);
+
   ngOnInit(): void {
+    this.listado.tamano.set(TAMANO_PAGINA_TABLA);
     this.cargarPeriodos();
   }
 
   cargarPeriodos(): void {
-    this.coordService.getPeriodosAcademicos().subscribe({
+    this.listado.cargar();
+    this.coordService.getPeriodosPagina({ estado: 'ACTIVO', pagina: 1, tamano: 1 }).subscribe({
       next: (res) => {
-        this.periodos.set(res.datos || []);
-        this.totalPeriodos.set(Number(res.total ?? 0));
+        this.totalActivos.set(Number(res.totalElementos ?? 0));
+        this.periodoActual.set(res.elementos?.[0] ?? null);
       },
-      error: (err) => this.toast.error(getApiErrorMessage(err)),
-    });
-    this.coordService.getTotalPeriodosPorEstado('ACTIVO').subscribe({
-      next: (total) => this.totalActivos.set(total),
       error: (err) => this.toast.error(getApiErrorMessage(err)),
     });
   }

@@ -6,7 +6,7 @@ import { OverviewComponent } from './overview.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { CourseService } from '../../../core/services/course.service';
 import { AdminManagementService } from '../../../core/services/admin-management.service';
-import { DeanManagementService } from '../../../core/services/dean-management.service';
+import { DeanManagementService, SIN_PROGRAMA_ASIGNADO } from '../../../core/services/dean-management.service';
 import { DeanIndicatorsService } from '../../../core/services/dean-indicators.service';
 import { CoordinatorIndicatorsService } from '../../../core/services/coordinator-indicators.service';
 import { CoordinadorSesionesService } from '../../../core/services/coordinador-sesiones.service';
@@ -89,6 +89,14 @@ describe('OverviewComponent', () => {
     },
   ];
 
+  const paginaDecanos = (elementos: DecanoItem[]) => ({
+    exitoso: true,
+    elementos,
+    numeroPagina: 1,
+    tamanoPagina: 15,
+    totalElementos: elementos.length,
+    totalPaginas: 1,
+  });
   const mockDecanos: DecanoItem[] = [
     {
       id: 'dec-1',
@@ -188,14 +196,19 @@ describe('OverviewComponent', () => {
       of({ exitoso: true, elementos: mockCourses, numeroPagina: 1, tamanoPagina: 15, totalElementos: mockCourses.length, totalPaginas: 1 })
     );
 
-    adminServiceSpy = jasmine.createSpyObj('AdminManagementService', ['getDecanos']);
-    adminServiceSpy.getDecanos.and.returnValue(of({ exitoso: true, datos: mockDecanos }));
+    adminServiceSpy = jasmine.createSpyObj('AdminManagementService', ['getDecanosPagina']);
+    adminServiceSpy.getDecanosPagina.and.returnValue(of(paginaDecanos(mockDecanos)) as never);
 
     deanServiceSpy = jasmine.createSpyObj('DeanManagementService', ['getCoordinadores']);
-    deanServiceSpy.getCoordinadores.and.returnValue(of({
-      exitoso: true, datos: mockCoordinadores, elementos: mockCoordinadores, numeroPagina: 1, tamanoPagina: 100,
-      totalElementos: mockCoordinadores.length, totalPaginas: 1,
-    }));
+    // PAG-SERVIDOR lote 5: el servidor separa con `sinPrograma` la tabla de programas del aviso de coordinadores sin programa.
+    deanServiceSpy.getCoordinadores.and.callFake((filtro?: { pagina: number; tamano: number; sinPrograma?: boolean | null }) => {
+      const sinPrograma = filtro?.sinPrograma === true;
+      const filas = mockCoordinadores.filter((c) => (c.programaAcademico === SIN_PROGRAMA_ASIGNADO) === sinPrograma);
+      return of({
+        exitoso: true, datos: filas, elementos: filas, numeroPagina: 1, tamanoPagina: filtro?.tamano ?? 100,
+        totalElementos: filas.length, totalPaginas: 1,
+      });
+    });
 
     adminIndicatorsSpy = jasmine.createSpyObj('AdminIndicatorsService', ['consultarKpis']);
     adminIndicatorsSpy.consultarKpis.and.returnValue(
@@ -376,8 +389,8 @@ describe('OverviewComponent', () => {
 
   it('debe inicializarse correctamente para rol ADMINISTRADOR', async () => {
     await createComponentWithRole('ADMINISTRADOR');
-    expect(adminServiceSpy.getDecanos).toHaveBeenCalled();
-    expect(component.decanos()).toHaveSize(1);
+    expect(adminServiceSpy.getDecanosPagina).toHaveBeenCalledWith({ pagina: 1, tamano: 15 });
+    expect(component.listadoDecanos.filas()).toHaveSize(1);
     expect(component.adminEstado()).toBe('listo');
     expect(component.isLoading()).toBeFalse();
   });
@@ -387,7 +400,7 @@ describe('OverviewComponent', () => {
     fixture.detectChanges();
     expect(texto('decano-asignado')).toBe('2025-01-01');
 
-    adminServiceSpy.getDecanos.and.returnValue(of({ exitoso: true, datos: [{ ...component.decanos()[0], fechaAsignacion: '' }] }) as never);
+    adminServiceSpy.getDecanosPagina.and.returnValue(of(paginaDecanos([{ ...component.listadoDecanos.filas()[0], fechaAsignacion: '' }])) as never);
     await createComponentWithRole('ADMINISTRADOR');
     fixture.detectChanges();
     expect(texto('decano-asignado')).toBe('—');
@@ -410,7 +423,7 @@ describe('OverviewComponent', () => {
     // El directorio trae un solo decano; la institucion tiene 3 facultades activas (una sin decano en la lista) y 3 decanos.
     await createComponentWithRole('ADMINISTRADOR');
     expect(adminIndicatorsSpy.consultarKpis).toHaveBeenCalled();
-    expect(component.decanos()).toHaveSize(1);
+    expect(component.listadoDecanos.filas()).toHaveSize(1);
     expect(texto('facultades-activas')).toBe('3');
     expect(texto('decanos-activos')).toBe('1');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('de 3 registrados');
@@ -444,7 +457,7 @@ describe('OverviewComponent', () => {
     expect(component.adminEstado()).toBe('error');
     expect(component.adminKpis()).toBeNull();
     expect(texto('facultades-activas')).toBe('Sin datos');
-    expect(component.decanos()).toHaveSize(1);
+    expect(component.listadoDecanos.filas()).toHaveSize(1);
     expect(component.isLoading()).toBeFalse();
   });
 
@@ -464,15 +477,16 @@ describe('OverviewComponent', () => {
   });
 
   it('debe manejar error al cargar decanos para rol ADMINISTRADOR', async () => {
-    adminServiceSpy.getDecanos.and.returnValue(throwError(() => new Error('Error')));
+    adminServiceSpy.getDecanosPagina.and.returnValue(throwError(() => new Error('Error')));
     await createComponentWithRole('ADMINISTRADOR');
     expect(component.isLoading()).toBeFalse();
   });
 
   it('debe inicializarse correctamente para rol DECANO', async () => {
     await createComponentWithRole('DECANO');
-    expect(deanServiceSpy.getCoordinadores).toHaveBeenCalled();
-    expect(component.coordinadores()).toHaveSize(1);
+    expect(deanServiceSpy.getCoordinadores).toHaveBeenCalledWith({ pagina: 1, tamano: 15, sinPrograma: false });
+    expect(deanServiceSpy.getCoordinadores).toHaveBeenCalledWith({ pagina: 1, tamano: 100, sinPrograma: true });
+    expect(component.listadoCoordinadores.filas()).toHaveSize(1);
     const filas = (fixture.nativeElement as HTMLElement).querySelectorAll('app-tabla-datos tbody tr[data-testid="programa-coordinador-fila"]');
     expect(filas).toHaveSize(1);
     expect(filas[0].textContent).toContain('Sistemas');
@@ -528,7 +542,7 @@ describe('OverviewComponent', () => {
     await createComponentWithRole('DECANO');
     expect(component.deanEstado()).toBe('error');
     expect(component.deanKpis()).toBeNull();
-    expect(component.coordinadores()).toHaveSize(1);
+    expect(component.listadoCoordinadores.filas()).toHaveSize(1);
     expect(component.isLoading()).toBeFalse();
     expect(texto('grupos')).toBe('Sin datos');
     expect(texto('periodo')).toBe('Sin datos');
@@ -545,6 +559,15 @@ describe('OverviewComponent', () => {
     deanServiceSpy.getCoordinadores.and.returnValue(throwError(() => new Error('Error')));
     await createComponentWithRole('DECANO');
     expect(component.isLoading()).toBeFalse();
+    expect(component.listadoCoordinadores.filas()).toEqual([]);
+    expect(component.totalSinPrograma()).toBe(0);
+  });
+
+  it('PAG-SERVIDOR lote 5: el decano cambia de página de programas en el servidor', async () => {
+    await createComponentWithRole('DECANO');
+    deanServiceSpy.getCoordinadores.calls.reset();
+    component.listadoCoordinadores.irAPagina(2);
+    expect(deanServiceSpy.getCoordinadores).toHaveBeenCalledOnceWith({ pagina: 2, tamano: 15, sinPrograma: false });
   });
 
   describe('HU178: decano sin facultad y coordinador sin programa', () => {

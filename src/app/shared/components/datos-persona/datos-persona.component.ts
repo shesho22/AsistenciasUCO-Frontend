@@ -3,6 +3,7 @@ import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { FormFieldComponent } from '../form-field/form-field.component';
 import { TipoIdentificacionItem } from '../../../core/services/catalog.service';
 import { NAME_MAX_LENGTH } from '../../../core/validation/form-fields.util';
+import { parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
 
 /** Campos de la identidad de una persona que comparten todos los formularios de alta. */
 export type CampoPersona =
@@ -138,7 +139,16 @@ export class DatosPersonaComponent {
   readonly maxCorreo = CORREO_MAX_LENGTH;
 
   error(campo: CampoPersona): string {
-    return this.errores()[campo] ?? '';
+    const externo = this.errores()[campo];
+    if (externo) return externo;
+    // E2E F-19: un documento incompleto (p. ej. 5 dígitos) explica por qué no se puede guardar, aunque el formulario
+    // que usa el bloque no pase su propio error.
+    if (campo === 'numeroIdentificacion' && this.incluirDocumento()) {
+      const documento = this.datos().numeroIdentificacion.trim();
+      const resultado = documento ? parseIdentificationNumber(documento) : null;
+      return resultado && !resultado.valid ? resultado.error : '';
+    }
+    return '';
   }
 
   emitir(campo: CampoPersona, valor: string): void {

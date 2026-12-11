@@ -106,6 +106,17 @@ describe('DeanProgramasGestionComponent', () => {
     expect(component.service.total()).toBe(13);
   });
 
+  it('E2E F-25: un doble clic en «Crear programa» envía un solo POST', () => {
+    component.abrirCrear();
+    component.guardar(payload);
+    component.guardar(payload);
+
+    const posts = http.match((r) => r.method === 'POST');
+    expect(posts).toHaveSize(1);
+    posts[0].flush({ exitoso: true, datos: { ...programa, id: 'p-2' } }, { status: 201, statusText: 'Created' });
+    listados().forEach((r) => r.flush({ exitoso: true, datos: [programa], total: 1 }));
+  });
+
   it('un error al crear muestra el mensaje del backend y mantiene el formulario abierto', () => {
     spyOn(toast, 'error');
     component.abrirCrear();

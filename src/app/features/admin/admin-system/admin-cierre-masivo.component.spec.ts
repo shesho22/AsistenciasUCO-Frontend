@@ -4,12 +4,21 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
-import { WritableSignal, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { CierrePeriodoReporte } from '../../../core/models/role-management.model';
 import { AdminCierreMasivoComponent } from './admin-cierre-masivo.component';
 import { AdminManagementService } from '../../../core/services/admin-management.service';
 import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
 import { ToastService } from '../../../shared/components/toast/toast.component';
+
+const paginaDe = (elementos: CierrePeriodoReporte[], total = elementos.length, numeroPagina = 1, tamanoPagina = 10) => ({
+  exitoso: true,
+  elementos,
+  numeroPagina,
+  tamanoPagina,
+  totalElementos: total,
+  totalPaginas: Math.max(1, Math.ceil(total / tamanoPagina)),
+});
 
 describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
   let fixture: ComponentFixture<AdminCierreMasivoComponent>;
@@ -17,16 +26,12 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
   let adminServiceSpy: jasmine.SpyObj<AdminManagementService>;
   let coordServiceSpy: jasmine.SpyObj<CoordinatorManagementService>;
   let toastServiceSpy: jasmine.SpyObj<ToastService>;
-  let reportes: WritableSignal<CierrePeriodoReporte[]>;
   const el = () => fixture.nativeElement as HTMLElement;
 
   beforeEach(async () => {
     toastServiceSpy = jasmine.createSpyObj('ToastService', ['success', 'error', 'info', 'warning']);
-    reportes = signal<CierrePeriodoReporte[]>([]);
-    adminServiceSpy = jasmine.createSpyObj('AdminManagementService', ['ejecutarCierreMasivo', 'cargarHistorialCierres'], {
-      reportesCierre: reportes.asReadonly(),
-    });
-    adminServiceSpy.cargarHistorialCierres.and.returnValue(of({ exitoso: true, datos: [] }));
+    adminServiceSpy = jasmine.createSpyObj('AdminManagementService', ['ejecutarCierreMasivo', 'getHistorialCierresPagina']);
+    adminServiceSpy.getHistorialCierresPagina.and.returnValue(of(paginaDe([])));
     const periodosSignal = signal([
       {
         id: 'per-1',
@@ -61,8 +66,50 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
     fixture.detectChanges();
   });
 
+  it('E2E F-23: un período cuyo cierre ya consta en el historial no se ofrece en el selector', () => {
+    (coordServiceSpy as unknown as { _periodosSignal: { set(v: unknown): void } })._periodosSignal.set([
+      { id: 'p-a', codigo: '2026-1', nombre: '2026-1', fechaInicio: '', fechaFin: '', estado: 'CERRADO', esActual: false },
+      { id: 'p-b', codigo: '2026-2', nombre: '2026-2', fechaInicio: '', fechaFin: '', estado: 'ACTIVO', esActual: true },
+      { id: 'p-c', codigo: '2025-2', nombre: '2025-2', fechaInicio: '', fechaFin: '', estado: 'CERRADO', esActual: false },
+    ]);
+    adminServiceSpy.getHistorialCierresPagina.and.returnValue(of(paginaDe([
+      { id: 'r1', periodoCodigo: '2026-1', fechaEjecucion: '2026-12-10T15:00:00Z', totalEstudiantesProcesados: 1, totalMateriasAfectadas: 1, totalAprobadosAsistencia: 1, totalReprobadosFallas: 0, estado: 'COMPLETADO', ejecutadoPor: 'admin' },
+      { id: 'r2', periodoCodigo: '2025-2', fechaEjecucion: '2026-06-10T15:00:00Z', totalEstudiantesProcesados: 1, totalMateriasAfectadas: 1, totalAprobadosAsistencia: 1, totalReprobadosFallas: 0, estado: 'REVERTIDO', ejecutadoPor: 'admin' },
+    ])));
+    component.cargarHistorial();
+    fixture.detectChanges();
+
+    expect(component.periodosCerrables().map((p) => p.codigo)).toEqual(['2026-2', '2025-2']);
+    const opciones = Array.from((el().querySelector('#cierre-periodo') as HTMLSelectElement).options).map((o) => o.value);
+    expect(opciones).toEqual(['', 'p-b', 'p-c']);
+  });
+
   it('carga los períodos al abrirse', () => {
     expect(coordServiceSpy.cargarPeriodosAcademicosBase).toHaveBeenCalled();
+  });
+
+  it('E2E P3 F-23: el selector no ofrece los períodos cuyo cierre masivo ya se ejecutó', () => {
+    const base = { fechaInicio: '2026-02-01', fechaFin: '2026-06-30', estado: 'CERRADO' as const, esVigente: false };
+    (coordServiceSpy as unknown as { _periodosSignal: { set(v: unknown): void } })._periodosSignal.set([
+      { ...base, id: 'per-cerrado', codigo: '2025-2', nombre: 'Período 2025-2', cierreEjecutado: true },
+      { ...base, id: 'per-pendiente', codigo: '2026-1', nombre: 'Período 2026-1', cierreEjecutado: false },
+      { ...base, id: 'per-sin-dato', codigo: '2026-2', nombre: 'Período 2026-2' },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.periodosCerrables().map((p) => p.id)).toEqual(['per-pendiente', 'per-sin-dato']);
+    const opciones = Array.from(el().querySelectorAll('#cierre-periodo option')).map((o) => (o.getAttribute('value') ?? ''));
+    expect(opciones).toEqual(['', 'per-pendiente', 'per-sin-dato']);
+  });
+
+  it('E2E P3 F-23: si todos los períodos ya se cerraron avisa que no hay pendientes y no deja ejecutar', () => {
+    (coordServiceSpy as unknown as { _periodosSignal: { set(v: unknown): void } })._periodosSignal.set([
+      { id: 'p', codigo: '2025-2', nombre: 'Período 2025-2', fechaInicio: '2025-08-01', fechaFin: '2025-12-15', estado: 'CERRADO', cierreEjecutado: true },
+    ]);
+    fixture.detectChanges();
+
+    expect(el().textContent).toContain('No hay períodos académicos pendientes de cierre.');
+    expect(el().querySelector('#cierre-periodo')).toBeNull();
   });
 
   it('los rotulos no dicen "Simulador" porque el cierre es real e irreversible', () => {
@@ -171,7 +218,7 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
     expect(el().querySelector('[role="tablist"]')).toBeNull();
   });
 
-  describe('historial de cierres (GET /admin/cierre-masivo/historial)', () => {
+  describe('historial de cierres (GET /admin/cierre-masivo/historial/paginado)', () => {
     const reporte = (n: number): CierrePeriodoReporte => ({
       id: `rep-${n}`,
       periodoCodigo: `2026-${n}`,
@@ -184,63 +231,77 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
       ejecutadoPor: 'Admin',
     });
 
-    it('consulta el historial al abrirse', () => {
-      expect(adminServiceSpy.cargarHistorialCierres).toHaveBeenCalledTimes(1);
+    it('pide al servidor la primera página del historial al abrirse', () => {
+      expect(adminServiceSpy.getHistorialCierresPagina).toHaveBeenCalledOnceWith(1, 10);
     });
 
     it('muestra las filas del historial con porcentajes y sin el estado vacio', () => {
-      reportes.set([reporte(1), reporte(2)]);
+      adminServiceSpy.getHistorialCierresPagina.and.returnValue(of(paginaDe([reporte(1), reporte(2)])));
+      component.cargarHistorial();
       fixture.detectChanges();
       const filas = el().querySelectorAll('tbody tr');
       expect(filas.length).toBe(2);
       expect(filas[0].textContent).toContain('2026-1');
       expect(filas[0].textContent).toContain('90 (90.0%)');
       expect(el().textContent).not.toContain('Aún no hay cierres masivos');
+      expect(el().querySelector('app-pagination')).toBeNull();
     });
 
-    it('pagina el historial en el cliente', () => {
-      reportes.set(Array.from({ length: 12 }, (_, i) => reporte(i + 1)));
+    it('pagina el historial en el servidor', () => {
+      adminServiceSpy.getHistorialCierresPagina.and.returnValue(
+        of(paginaDe(Array.from({ length: 10 }, (_, i) => reporte(i + 1)), 12))
+      );
+      component.cargarHistorial();
       fixture.detectChanges();
       expect(el().querySelectorAll('tbody tr').length).toBe(10);
       expect(el().querySelector('app-pagination')).toBeTruthy();
-      component.pagina.set(2);
+
+      adminServiceSpy.getHistorialCierresPagina.and.returnValue(of(paginaDe([reporte(11), reporte(12)], 12, 2)));
+      component.listado.irAPagina(2);
       fixture.detectChanges();
+      expect(adminServiceSpy.getHistorialCierresPagina).toHaveBeenCalledWith(2, 10);
       expect(el().querySelectorAll('tbody tr').length).toBe(2);
-      component.cambiarTamano(20);
+
+      adminServiceSpy.getHistorialCierresPagina.and.returnValue(
+        of(paginaDe(Array.from({ length: 12 }, (_, i) => reporte(i + 1)), 12, 1, 20))
+      );
+      component.listado.cambiarTamano(20);
       fixture.detectChanges();
-      expect(component.pagina()).toBe(1);
+      expect(adminServiceSpy.getHistorialCierresPagina).toHaveBeenCalledWith(1, 20);
+      expect(component.listado.pagina()).toBe(1);
       expect(el().querySelectorAll('tbody tr').length).toBe(12);
       expect(el().querySelector('app-pagination')).toBeNull();
     });
 
     it('un error al consultar el historial se muestra como alerta de carga y permite reintentar', () => {
-      adminServiceSpy.cargarHistorialCierres.and.returnValue(
+      adminServiceSpy.getHistorialCierresPagina.and.returnValue(
         throwError(() => new HttpErrorResponse({ status: 500 }))
       );
       component.cargarHistorial();
       fixture.detectChanges();
       expect(el().querySelector('[data-testid="error-carga"]')).toBeTruthy();
-      adminServiceSpy.cargarHistorialCierres.and.returnValue(of({ exitoso: true, datos: [] }));
-      component.cargarHistorial();
+      adminServiceSpy.getHistorialCierresPagina.and.returnValue(of(paginaDe([])));
+      component.listado.reintentar();
       fixture.detectChanges();
       expect(el().querySelector('[data-testid="error-carga"]')).toBeNull();
     });
 
-    it('recarga el historial tras un cierre exitoso', () => {
+    it('recarga el historial desde la primera página tras un cierre exitoso', () => {
       adminServiceSpy.ejecutarCierreMasivo.and.returnValue(of({ exitoso: true, datos: undefined, mensajeUsuario: 'Listo' }));
-      adminServiceSpy.cargarHistorialCierres.calls.reset();
+      component.listado.pagina.set(3);
+      adminServiceSpy.getHistorialCierresPagina.calls.reset();
       component.periodoSeleccionadoCierre = 'per-1';
       component.confirmarCierre();
-      expect(adminServiceSpy.cargarHistorialCierres).toHaveBeenCalledTimes(1);
+      expect(adminServiceSpy.getHistorialCierresPagina).toHaveBeenCalledOnceWith(1, 10);
       expect(toastServiceSpy.success).toHaveBeenCalledWith('Listo');
     });
 
     it('no recarga el historial si el cierre falla', () => {
       adminServiceSpy.ejecutarCierreMasivo.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
-      adminServiceSpy.cargarHistorialCierres.calls.reset();
+      adminServiceSpy.getHistorialCierresPagina.calls.reset();
       component.periodoSeleccionadoCierre = 'per-1';
       component.confirmarCierre();
-      expect(adminServiceSpy.cargarHistorialCierres).not.toHaveBeenCalled();
+      expect(adminServiceSpy.getHistorialCierresPagina).not.toHaveBeenCalled();
       expect(toastServiceSpy.error).toHaveBeenCalled();
     });
   });

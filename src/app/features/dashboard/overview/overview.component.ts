@@ -93,7 +93,16 @@ import { SessionTimeZoneService } from '../../../core/services/session-timezone.
       @switch (userRole()) {
         @case ('ADMINISTRADOR') {
           @defer (on immediate) {
-            <app-overview-admin [decanos]="decanos()" [kpis]="adminKpis()" [estado]="adminEstado()" />
+            <app-overview-admin
+              [decanos]="listadoDecanos.filas()"
+              [totalDecanos]="listadoDecanos.total()"
+              [pagina]="listadoDecanos.pagina()"
+              [tamanoPagina]="listadoDecanos.tamano()"
+              (paginaChange)="listadoDecanos.irAPagina($event)"
+              (tamanoPaginaChange)="listadoDecanos.cambiarTamano($event)"
+              [kpis]="adminKpis()"
+              [estado]="adminEstado()"
+            />
           } @placeholder {
             <div class="min-h-56 rounded-2xl bg-white animate-pulse" aria-hidden="true"></div>
           }
@@ -103,7 +112,18 @@ import { SessionTimeZoneService } from '../../../core/services/session-timezone.
             <app-sin-entidad-asignada rol="DECANO" />
           } @else {
             @defer (on immediate) {
-              <app-overview-dean [coordinadores]="coordinadores()" [kpis]="deanKpis()" [estado]="deanEstado()" />
+              <app-overview-dean
+                [coordinadores]="listadoCoordinadores.filas()"
+                [totalCoordinadores]="listadoCoordinadores.total()"
+                [pagina]="listadoCoordinadores.pagina()"
+                [tamanoPagina]="listadoCoordinadores.tamano()"
+                (paginaChange)="listadoCoordinadores.irAPagina($event)"
+                (tamanoPaginaChange)="listadoCoordinadores.cambiarTamano($event)"
+                [coordinadoresSinPrograma]="coordinadoresSinPrograma()"
+                [totalSinPrograma]="totalSinPrograma()"
+                [kpis]="deanKpis()"
+                [estado]="deanEstado()"
+              />
             } @placeholder {
               <div class="min-h-56 rounded-2xl bg-white animate-pulse" aria-hidden="true"></div>
             }
@@ -216,12 +236,25 @@ export class OverviewComponent implements OnInit {
   totalStudentsCount = signal<number | null>(null);
 
   // Datos Administrador (CIERRE-W3I: las cifras las calcula la base; solo el directorio de decanos se lista)
-  decanos = signal<DecanoItem[]>([]);
+  /** PAG-SERVIDOR lote 3: el directorio de decanos del inicio es una página del servidor (GET /admin/decanos/paginados). */
+  readonly listadoDecanos = new ListadoPaginado<DecanoItem>(
+    (pagina, tamano) => this.adminService.getDecanosPagina({ pagina, tamano }),
+    () => undefined
+  );
   adminKpis = signal<KpisInstitucion | null>(null);
   adminEstado = signal<EstadoIndicadores>('cargando');
 
   // Datos Decano (CIERRE-W3I: coordinadores, docentes, grupos y periodo salen de GET /decano/indicadores)
-  coordinadores = signal<CoordinadorItem[]>([]);
+  /**
+   * PAG-SERVIDOR lote 5: la tabla de programas es una página del servidor (`GET /decano/coordinadores?sinPrograma=false`); los
+   * coordinadores sin programa se piden aparte (`sinPrograma=true`, hasta 100) para el aviso de abajo.
+   */
+  readonly listadoCoordinadores = new ListadoPaginado<CoordinadorItem>(
+    (pagina, tamano) => this.deanService.getCoordinadores({ pagina, tamano, sinPrograma: false }),
+    () => undefined
+  );
+  coordinadoresSinPrograma = signal<CoordinadorItem[]>([]);
+  totalSinPrograma = signal(0);
   deanKpis = signal<KpisDecano | null>(null);
   deanEstado = signal<EstadoIndicadores>('cargando');
 
@@ -266,15 +299,9 @@ export class OverviewComponent implements OnInit {
             this.adminEstado.set('error');
           },
         });
-        this.adminService.getDecanos().subscribe({
-          next: (res) => {
-            if (res.exitoso && res.datos) {
-              this.decanos.set(res.datos);
-            }
-            this.isLoading.set(false);
-          },
-          error: () => this.isLoading.set(false),
-        });
+        this.listadoDecanos.tamano.set(TAMANO_PAGINA_TABLA);
+        this.listadoDecanos.cargar();
+        this.isLoading.set(false);
         break;
 
       case 'DECANO':
@@ -293,15 +320,19 @@ export class OverviewComponent implements OnInit {
             this.deanEstado.set('error');
           },
         });
-        this.deanService.getCoordinadores().subscribe({
+        this.listadoCoordinadores.tamano.set(TAMANO_PAGINA_TABLA);
+        this.listadoCoordinadores.cargar();
+        this.deanService.getCoordinadores({ pagina: 1, tamano: 100, sinPrograma: true }).subscribe({
           next: (res) => {
-            if (res.exitoso && res.datos) {
-              this.coordinadores.set(res.datos);
-            }
-            this.isLoading.set(false);
+            this.coordinadoresSinPrograma.set(res.datos ?? []);
+            this.totalSinPrograma.set(res.totalElementos ?? res.datos?.length ?? 0);
           },
-          error: () => this.isLoading.set(false),
+          error: () => {
+            this.coordinadoresSinPrograma.set([]);
+            this.totalSinPrograma.set(0);
+          },
         });
+        this.isLoading.set(false);
         break;
 
       case 'COORDINADOR':

@@ -41,6 +41,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
           <textarea
             aria-label="Observación"
             rows="3"
+            [attr.maxlength]="max"
             [value]="observacion()"
             (input)="observacion.set($any($event.target).value)"
             class="w-full p-3 bg-warm-50 border border-warm-200 rounded-xl text-sm font-normal text-warm-900"

@@ -11,6 +11,14 @@ export const DIAS_SEMANA: ReadonlyArray<{ codigo: string; nombre: string }> = [
   { codigo: 'DO', nombre: 'Domingo' },
 ];
 
+/**
+ * Nombre visible del día: sale del código (`MI` -> «Miércoles», con tilde) porque el catálogo del servidor guarda
+ * «Miercoles» sin tilde; si el código no es conocido se usa el nombre recibido o el propio código.
+ */
+export function nombreDiaVisible(codigo: string, nombre?: string | null): string {
+  return DIAS_SEMANA.find((d) => d.codigo === codigo)?.nombre ?? nombre ?? codigo;
+}
+
 /** Franja nueva con valores por defecto (lunes 08:00-10:00). */
 export function franjaNueva(): FranjaHorario {
   return { dia: 'LU', horaInicio: '08:00', horaFin: '10:00' };

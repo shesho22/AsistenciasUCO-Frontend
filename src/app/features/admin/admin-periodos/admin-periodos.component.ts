@@ -1,4 +1,6 @@
 import { Component, OnInit, computed, inject, signal, viewChild, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { ListadoPaginado } from '../../../shared/utils/listado-paginado';
+import { TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabla-datos.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { CoordinatorManagementService } from '../../../core/services/coordinator-management.service';
@@ -32,7 +34,7 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
         descripcion="El período es único para toda la institución. Un período solo puede eliminarse si no tiene grupos ni sesiones."
       >
         <span cabecera-acciones class="px-3.5 py-2 rounded-xl bg-warm-100 text-xs font-bold text-warm-800 border border-warm-200 self-start sm:self-auto">
-          {{ periodos().length }} Períodos
+          {{ listado.total() }} Períodos
         </span>
       </app-page-header>
 
@@ -62,7 +64,12 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
       }
 
       <app-academic-periods-tab
-        [periodos]="periodos()"
+        [periodos]="listado.filas()"
+        [totalPeriodos]="listado.total()"
+        [pagina]="listado.pagina()"
+        [tamanoPagina]="listado.tamano()"
+        (paginaChange)="listado.irAPagina($event)"
+        (tamanoPaginaChange)="listado.cambiarTamano($event)"
         [guardando]="guardando()"
         [errorGuardado]="errorGuardado()"
         (savePeriodo)="guardarPeriodo($event)"
@@ -88,7 +95,11 @@ export class AdminPeriodosComponent implements OnInit {
 
   private readonly tab = viewChild(AcademicPeriodsTabComponent);
 
-  periodos = signal<PeriodoAcademicoItem[]>(this.coordService.periodos());
+  /** PAG-SERVIDOR lote 4: la tabla pide al servidor solo la página visible, la más reciente primero. */
+  readonly listado = new ListadoPaginado<PeriodoAcademicoItem>(
+    (pagina, tamano) => this.coordService.getPeriodosPagina({ pagina, tamano }),
+    (mensaje) => this.toast.error(mensaje)
+  );
   guardando = signal(false);
   errorGuardado = signal('');
   /** DEC-081: resultado de cada día de receso registrado tras crear el período (solo se muestra si alguno falló). */
@@ -100,14 +111,12 @@ export class AdminPeriodosComponent implements OnInit {
   mensajeEliminar = computed(() => mensajeUi('UI_ADMIN_PERIODOS_006', { codigo: this.periodoPorEliminar()?.codigo ?? '' }));
 
   ngOnInit(): void {
+    this.listado.tamano.set(TAMANO_PAGINA_TABLA);
     this.cargarPeriodos();
   }
 
   cargarPeriodos(): void {
-    this.coordService.getPeriodosAcademicos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (res) => this.periodos.set(res.datos || []),
-      error: (err) => this.toast.error(getApiErrorMessage(err)),
-    });
+    this.listado.cargar();
   }
 
   guardarPeriodo(event: { modo: 'CREAR' | 'EDITAR'; id?: string; datos: PeriodoFormDatos; recesos?: RecesoPendiente[] }): void {

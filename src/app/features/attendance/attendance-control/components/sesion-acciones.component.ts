@@ -1,14 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { forkJoin } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 
 import { ClassSession } from '../../../../core/models/attendance.model';
 import { Course } from '../../../../core/models/course.model';
 import { CancelacionSesion } from '../../../../core/models/sesion-estado.model';
-import { AttendanceMapper } from '../../../../core/mappers/attendance.mapper';
 import { SessionService } from '../../../../core/services/session.service';
-import { StudentService } from '../../../../core/services/student.service';
-import { AttendanceService } from '../../../../core/services/attendance.service';
 import { getApiErrorMessage } from '../../../../core/api/errors/api-error.util';
 import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import { environment } from '../../../../../environments/environment';
@@ -37,6 +33,7 @@ export interface SesionCanceladaEvento {
       [course]="course()"
       [sesion]="sesionAjuste()"
       [isCreating]="guardandoAjuste()"
+      [errorMensaje]="errorAjuste()"
       (submitted)="guardarAjuste($event)"
       (closed)="cerrarAjuste()"
     />
@@ -59,8 +56,6 @@ export interface SesionCanceladaEvento {
 })
 export class SesionAccionesComponent {
   private readonly sessionService = inject(SessionService);
-  private readonly studentService = inject(StudentService);
-  private readonly attendanceService = inject(AttendanceService);
 
   /** HU047 (B.1): la cancelación con motivo solo se ofrece con la bandera activa. */
   readonly cancelacionHabilitada = environment.features.sessionCancelEnabled;
@@ -77,31 +72,19 @@ export class SesionAccionesComponent {
   readonly sesionDetalle = signal<ClassSession | null>(null);
   readonly sesionAjuste = signal<ClassSession | null>(null);
   readonly guardandoAjuste = signal(false);
+  /** Rechazo del servidor al ajustar el horario: se muestra dentro del diálogo (V2B-132). */
+  readonly errorAjuste = signal<string | null>(null);
   readonly sesionACancelar = signal<ClassSession | null>(null);
   /** Mensaje del backend (SES_011/012/013/016) mostrado dentro del modal; el modal sigue abierto. */
   readonly errorCancelar = signal<string | null>(null);
   readonly enviandoCancelacion = signal(false);
 
   /**
-   * Detalle de UNA sesión: la lista de estudiantes y su marca se piden solo para esa sesión (acotada al cupo).
-   * Sin registro del backend la marca queda en null: nunca se inventa.
+   * Detalle de UNA sesión: el modal pide al servidor, página a página, las matrículas activas y su última marca
+   * (PAG-SERVIDOR lote 6). Sin registro del backend la marca queda en null: nunca se inventa.
    */
   abrirDetalle(sesion: ClassSession): void {
-    this.sesionDetalle.set({ ...sesion, records: [] });
-    forkJoin({
-      estudiantes: this.studentService.getStudentsByGroup(sesion.courseId),
-      asistencias: this.attendanceService.getAttendancesByGroup(sesion.courseId, sesion.id),
-    }).subscribe({
-      next: ({ estudiantes, asistencias }) => {
-        if (this.sesionDetalle()?.id !== sesion.id) return;
-        const activos = (estudiantes?.datos ?? []).filter((e) => e.codigoEstado === 'A');
-        this.sesionDetalle.set({
-          ...sesion,
-          records: AttendanceMapper.fromGroupStudentsAndAttendances(activos, asistencias?.datos ?? []),
-        });
-      },
-      error: (err: unknown) => this.avisar('error', getApiErrorMessage(err)),
-    });
+    this.sesionDetalle.set(sesion);
   }
 
   cerrarDetalle(): void {
@@ -109,11 +92,13 @@ export class SesionAccionesComponent {
   }
 
   abrirAjuste(sesion: ClassSession): void {
+    this.errorAjuste.set(null);
     this.guardandoAjuste.set(false);
     this.sesionAjuste.set(sesion);
   }
 
   cerrarAjuste(): void {
+    this.errorAjuste.set(null);
     this.sesionAjuste.set(null);
     this.guardandoAjuste.set(false);
   }
@@ -122,6 +107,7 @@ export class SesionAccionesComponent {
     const sesion = this.sesionAjuste();
     const grupoId = this.course()?.id ?? sesion?.courseId;
     if (!sesion || !grupoId || this.guardandoAjuste()) return;
+    this.errorAjuste.set(null);
     this.guardandoAjuste.set(true);
     this.sessionService
       .updateSession(grupoId, sesion.id, {
@@ -140,7 +126,11 @@ export class SesionAccionesComponent {
           this.cerrarAjuste();
           this.sesionActualizada.emit();
         },
-        error: (err: unknown) => this.avisar('error', getApiErrorMessage(err)),
+        error: (err: unknown) => {
+          const mensaje = getApiErrorMessage(err);
+          this.errorAjuste.set(mensaje);
+          this.avisar('error', mensaje);
+        },
       });
   }
 

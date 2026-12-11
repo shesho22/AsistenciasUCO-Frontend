@@ -20,6 +20,12 @@ describe('respuestaSeguimiento (simulador de alertas, comparativa y aforo)', () 
     expect((r?.datos as unknown[]).length).toBe(2);
   });
 
+  it('PAG-SERVIDOR lote 5: atiende la comparativa paginada con el total para que el interceptor corte la página', () => {
+    const r = respuestaSeguimiento(get('/x'), '/api/v1/decano/comparativa-programas/paginada');
+    expect(r?.esPaginada).toBeTrue();
+    expect(r?.total).toBe(2);
+  });
+
   it('atiende el aforo de grupos y lo filtra por programa', () => {
     expect(respuestaSeguimiento(get('/x'), '/api/v1/decano/aforo-grupos')?.total).toBe(2);
     expect(respuestaSeguimiento(get('/x', new HttpParams().set('idPrograma', 'PRG-2')), '/api/v1/decano/aforo-grupos')?.total).toBe(1);

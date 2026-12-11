@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { StudentAlertsComponent } from './student-alerts.component';
 import { AlertaInasistenciaService } from '../../../core/services/alerta-inasistencia.service';
@@ -86,6 +87,23 @@ describe('StudentAlertsComponent (CULM-001 C.1 §4.3, §4.8)', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid="semaforo-nivel"]')?.getAttribute('data-nivel')).toBe('ambar');
+  });
+
+  it('E2E N4: con un 503 muestra el error con Reintentar y no «No tienes alertas»; al reintentar con éxito lo quita', () => {
+    serviceMock.consultar.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    fixture = TestBed.createComponent(StudentAlertsComponent);
+    fixture.detectChanges();
+    const html: HTMLElement = fixture.nativeElement;
+    expect(html.querySelector('[data-testid="error-carga"]')).not.toBeNull();
+    expect(html.textContent).toContain('Reintentar');
+    expect(html.textContent).not.toContain('No tienes alertas vigentes');
+
+    serviceMock.consultar.and.returnValue(
+      of({ exitoso: true, elementos: [mockAlerta], numeroPagina: 1, tamanoPagina: 20, totalElementos: 1, totalPaginas: 1 })
+    );
+    fixture.componentInstance.cargar();
+    fixture.detectChanges();
+    expect(html.querySelector('[data-testid="error-carga"]')).toBeNull();
   });
 
   it('C-F-43 diseño móvil primero con objetivos táctiles >= 44x44px', () => {

@@ -64,6 +64,13 @@ describe('CoordinatorCancelarSesionModalComponent (DEC-064)', () => {
     expect(el().querySelector('[data-testid="contador-observacion"]')?.textContent).toContain('250/250');
   });
 
+  it('E2E V2B-143: el textarea limita a 250 como el servidor y el contador sigue lo que se escribe', async () => {
+    const area = el().querySelector('textarea') as HTMLTextAreaElement;
+    expect(area.getAttribute('maxlength')).toBe('250');
+    await escribir('abc');
+    expect(el().querySelector('[data-testid="contador-observacion"]')?.textContent).toContain('3/250');
+  });
+
   it('emite codigoMotivo con la observación recortada, u omite la observación vacía', async () => {
     const emitido: unknown[] = [];
     component.confirmado.subscribe((v) => emitido.push(v));

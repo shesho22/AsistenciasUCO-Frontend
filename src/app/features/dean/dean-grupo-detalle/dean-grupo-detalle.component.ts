@@ -109,7 +109,7 @@ function adaptarGrupoACurso(dto: GrupoDetalleDecanoApiDto): Course {
             <p class="text-xs text-warm-500">Cronograma de clases del grupo y asistencias consolidadas.</p>
           </div>
           <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-warm-100 text-warm-700">
-            {{ sessions().length }} sesiones
+            {{ totalSesionesServidor() }} sesiones
           </span>
         </div>
 
@@ -166,20 +166,15 @@ function adaptarGrupoACurso(dto: GrupoDetalleDecanoApiDto): Course {
               </tbody>
             </table>
           </div>
-          @if (sesionesIncompletas()) {
-            <p class="px-4 py-2 text-xs text-warning-800 bg-warning-50 border-t border-warning-200" role="status" data-testid="aviso-sesiones-incompletas">
-              Se muestran {{ sessions().length }} de {{ totalSesionesServidor() }} sesiones: el servidor no entregó el resto. Recarga la página para intentarlo de nuevo.
-            </p>
-          }
           <!-- El paginador se ve siempre que haya más sesiones que el tamaño de página más pequeño, para poder volver de «50» a «10». -->
-          @if (sessions().length > tamanosSesiones[0]) {
+          @if (totalSesionesServidor() > tamanosSesiones[0]) {
             <div class="p-3 border-t border-warm-100" data-testid="paginador-sesiones">
               <app-pagination
-                [totalItems]="sessions().length"
+                [totalItems]="totalSesionesServidor()"
                 [pageSize]="tamanoSesiones()"
                 [pageSizeOptions]="tamanosSesiones"
                 [currentPage]="paginaSesiones()"
-                (pageChange)="paginaSesiones.set($event)"
+                (pageChange)="irAPaginaSesiones($event)"
                 (pageSizeChange)="cambiarTamanoSesiones($event)"
               />
             </div>
@@ -206,24 +201,25 @@ export class DeanGrupoDetalleComponent implements OnInit, OnDestroy {
   /** Mensaje del último error al cargar sesiones; `null` si la última carga terminó bien (aunque sea vacía). */
   errorSesiones = signal<string | null>(null);
   /**
-   * MEJORAS-SERGIO 6: paginación local de la tabla de sesiones. Se traen TODAS las sesiones del grupo (recorriendo las
-   * páginas del servidor de 100 en 100) y la tabla las pagina en el cliente.
+   * PAG-SERVIDOR lote 5: la tabla de sesiones pide al servidor solo la página visible (`GET /decano/sesiones?idGrupo&pagina&tamano`);
+   * `sessions` es esa página y `totalSesionesServidor` el `totalElementos` del grupo.
    */
   readonly tamanosSesiones = [10, 20, 50];
   paginaSesiones = signal(1);
   tamanoSesiones = signal(20);
-  /** `totalElementos` del servidor; si lo recibido no lo alcanza se avisa en lugar de truncar en silencio. */
   totalSesionesServidor = signal(0);
-  sesionesIncompletas = computed(() => this.totalSesionesServidor() > this.sessions().length);
   private subSesiones?: Subscription;
-  sesionesPagina = computed(() => {
-    const inicio = (this.paginaSesiones() - 1) * this.tamanoSesiones();
-    return this.sessions().slice(inicio, inicio + this.tamanoSesiones());
-  });
+  sesionesPagina = computed(() => this.sessions());
+
+  irAPaginaSesiones(pagina: number): void {
+    this.paginaSesiones.set(pagina);
+    this.cargarSesiones();
+  }
 
   cambiarTamanoSesiones(tamano: number): void {
     this.tamanoSesiones.set(tamano);
     this.paginaSesiones.set(1);
+    this.cargarSesiones();
   }
   /** Mensaje del backend si falla la carga de la ficha del grupo (403/500). */
   errorGrupo = signal<string | null>(null);
@@ -273,6 +269,9 @@ export class DeanGrupoDetalleComponent implements OnInit, OnDestroy {
             tipo === REALTIME_EVENT_TYPE.REVISION_CANCELACION_RESOLUCION ||
             tipo === REALTIME_EVENT_TYPE.REVISION_CANCELACION_RESUELTA ||
             tipo === REALTIME_EVENT_TYPE.ASISTENCIAS_SESION_ACTUALIZADAS ||
+            // E2E ola 3: una sesión cancelada o creada a mano cambia la lista de sesiones del grupo.
+            tipo === REALTIME_EVENT_TYPE.SESION_CANCELADA ||
+            tipo === REALTIME_EVENT_TYPE.SESION_MANUAL_CREADA ||
             tipo === 'REVISION_CANCELACION_PROPUESTA' ||
             tipo === 'REVISION_CANCELACION_RESOLUCION'
           ) {
@@ -320,22 +319,31 @@ export class DeanGrupoDetalleComponent implements OnInit, OnDestroy {
     this.errorSesiones.set(null);
     // Una recarga (reconexión o evento en tiempo real) reemplaza a la anterior: su respuesta tardía no pisa la nueva.
     this.subSesiones?.unsubscribe();
-    this.subSesiones = this.deanService.getTodasLasSesionesGrupo(id).subscribe({
-      next: (res) => {
-        this.sessions.set(res.elementos ?? []);
-        this.totalSesionesServidor.set(res.total ?? 0);
-        this.paginaSesiones.set(1);
-        this.cargandoSesiones.set(false);
-      },
-      error: (error: unknown) => {
-        const mensaje = getApiErrorMessage(error);
-        this.sessions.set([]);
-        this.totalSesionesServidor.set(0);
-        this.errorSesiones.set(mensaje);
-        this.cargandoSesiones.set(false);
-        this.toast.error(mensaje);
-      },
-    });
+    this.subSesiones = this.deanService
+      .getSesiones({ idGrupo: id, pagina: this.paginaSesiones(), tamano: this.tamanoSesiones() })
+      .subscribe({
+        next: (res) => {
+          const elementos = res.elementos ?? [];
+          const total = res.totalElementos ?? 0;
+          // Una recarga en tiempo real puede dejar la página actual fuera de rango (se borraron sesiones): va a la última.
+          if (elementos.length === 0 && total > 0 && this.paginaSesiones() > 1) {
+            this.paginaSesiones.set(Math.max(1, Math.ceil(total / this.tamanoSesiones())));
+            this.cargarSesiones(id);
+            return;
+          }
+          this.sessions.set(elementos);
+          this.totalSesionesServidor.set(total);
+          this.cargandoSesiones.set(false);
+        },
+        error: (error: unknown) => {
+          const mensaje = getApiErrorMessage(error);
+          this.sessions.set([]);
+          this.totalSesionesServidor.set(0);
+          this.errorSesiones.set(mensaje);
+          this.cargandoSesiones.set(false);
+          this.toast.error(mensaje);
+        },
+      });
   }
 
   volverAGrupos(): void {

@@ -39,10 +39,15 @@ describe('AdminIndicatorsComponent', () => {
 
   const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const tendenciaReq = () => http.expectOne((r) => r.url === `${base}/tendencia-ausentismo`);
+  /** PAG-SERVIDOR lote 5: la tabla pide su página a `GET /admin/comparativa-facultades/paginada`. */
+  const comparativaReq = () => http.expectOne((r) => r.url === `${base}/comparativa-facultades/paginada`);
+  const paginaFacultades = (elementos: ComparativaFacultad[], total = elementos.length, numeroPagina = 1, tamanoPagina = 15) => ({
+    exitoso: true, elementos, numeroPagina, tamanoPagina, totalElementos: total, totalPaginas: Math.max(1, Math.ceil(total / tamanoPagina)),
+  });
 
   function cargarTodo(): void {
     http.expectOne((r) => r.url === `${base}/indicadores`).flush({ exitoso: true, datos: kpis });
-    http.expectOne((r) => r.url === `${base}/comparativa-facultades`).flush({ exitoso: true, datos: [f1, f3] });
+    comparativaReq().flush(paginaFacultades([f1, f3]));
     tendenciaReq().flush({ exitoso: true, datos: puntos });
     fixture.detectChanges();
   }
@@ -106,20 +111,43 @@ describe('AdminIndicatorsComponent', () => {
   });
 
 
-  it('T-FE-03 la tabla de facultades pagina en el cliente de 15 en 15', () => {
-    const muchas = Array.from({ length: 17 }, (_, n) => ({ ...f1, idFacultad: `f-${n}`, nombreFacultad: `Facultad ${n}` }));
-    component.service.comparativa.set(muchas);
-    fixture.detectChanges();
+  it('T-FE-03 PAG-SERVIDOR lote 5: la tabla de facultades pide cada página al servidor (15 por página)', () => {
+    const facultad = (n: number) => ({ ...f1, idFacultad: `f-${n}`, nombreFacultad: `Facultad ${n}` });
     const filas = () => (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="tarjeta-facultad"]');
+    component.irAPaginaComparativa(1);
+    const primera = comparativaReq();
+    expect(primera.request.params.get('pagina')).toBe('1');
+    expect(primera.request.params.get('tamano')).toBe('15');
+    primera.flush(paginaFacultades(Array.from({ length: 15 }, (_, n) => facultad(n)), 17));
+    fixture.detectChanges();
     expect(filas()).toHaveSize(15);
-    component.paginaComparativa.set(2);
+    expect(component.totalComparativa()).toBe(17);
+
+    component.irAPaginaComparativa(2);
+    comparativaReq().flush(paginaFacultades([facultad(15), facultad(16)], 17, 2));
     fixture.detectChanges();
     expect(filas()).toHaveSize(2);
+
     component.cambiarTamanoComparativa(30);
+    const todas = comparativaReq();
+    expect(todas.request.params.get('pagina')).toBe('1');
+    expect(todas.request.params.get('tamano')).toBe('30');
+    todas.flush(paginaFacultades(Array.from({ length: 17 }, (_, n) => facultad(n)), 17, 1, 30));
     fixture.detectChanges();
     expect(component.paginaComparativa()).toBe(1);
     expect(filas()).toHaveSize(17);
   });
+
+  it('PAG-SERVIDOR lote 5: un error en la página de la comparativa la deja vacía y avisa', () => {
+    spyOn(toast, 'error');
+    component.irAPaginaComparativa(2);
+    comparativaReq().flush({ message: 'Falla' }, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(component.comparativaPagina()).toEqual([]);
+    expect(component.totalComparativa()).toBe(0);
+    expect(toast.error).toHaveBeenCalled();
+  });
+
   it('T-FE-04 la gráfica dibuja un punto por intervalo con dato, proporcional al valor recibido, y deja hueco donde es nulo', () => {
     const circulos = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="punto-tendencia"]')) as SVGElement[];
     expect(circulos).toHaveSize(2);
@@ -160,7 +188,7 @@ describe('AdminIndicatorsComponent', () => {
     component.cargar();
     const mensaje = { message: 'No tiene una institución a su cargo.' };
     http.expectOne((r) => r.url === `${base}/indicadores`).flush(mensaje, { status: 403, statusText: 'Forbidden' });
-    http.expectOne((r) => r.url === `${base}/comparativa-facultades`).flush(mensaje, { status: 403, statusText: 'Forbidden' });
+    comparativaReq().flush(mensaje, { status: 403, statusText: 'Forbidden' });
     tendenciaReq().flush(mensaje, { status: 403, statusText: 'Forbidden' });
     expect(toast.error).toHaveBeenCalledTimes(3);
   });
@@ -170,7 +198,7 @@ describe('AdminIndicatorsComponent', () => {
     component.cargar();
     const sinInstitucion = { timestamp: '2026-11-16T07:00:00Z', status: 403, error: 'Forbidden', code: 'KPI_004', message: 'texto que no se analiza', path: '/api/v1/x', correlationId: null };
     http.expectOne((r) => r.url === `${base}/indicadores`).flush(sinInstitucion, { status: 403, statusText: 'Forbidden' });
-    http.expectOne((r) => r.url === `${base}/comparativa-facultades`).flush(sinInstitucion, { status: 403, statusText: 'Forbidden' });
+    comparativaReq().flush(sinInstitucion, { status: 403, statusText: 'Forbidden' });
     tendenciaReq().flush(sinInstitucion, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
 
@@ -180,7 +208,8 @@ describe('AdminIndicatorsComponent', () => {
   });
 
   it('sin facultades se muestra el estado vacío', () => {
-    component.service.comparativa.set([]);
+    component.comparativaPagina.set([]);
+    component.totalComparativa.set(0);
     fixture.detectChanges();
     expect(texto()).toContain('No hay facultades');
   });

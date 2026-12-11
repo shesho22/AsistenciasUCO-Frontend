@@ -84,6 +84,46 @@ describe('TomaAsistenciaService (CULM-001 B.2, CONTRACT 3.2.5)', () => {
       expect(error?.error.message).toBe('Mensaje del backend');
     });
   }
+  describe('PAG-SERVIDOR lote 6', () => {
+    it('consultarAsistenciasFiltradas envia estado, pagina y tamano, y la busqueda solo si no esta vacia', () => {
+      service.consultarAsistenciasFiltradas('t-1', { estado: 'SIN', busqueda: '  ' }, 2, 15).subscribe();
+      const sin = http.expectOne((r) => r.url === `${api()}/tomas/t-1/asistencias/filtradas`);
+      expect(sin.request.method).toBe('GET');
+      expect(sin.request.params.get('estado')).toBe('SIN');
+      expect(sin.request.params.get('pagina')).toBe('2');
+      expect(sin.request.params.get('tamano')).toBe('15');
+      expect(sin.request.params.has('busqueda')).toBeFalse();
+      sin.flush({});
+
+      service.consultarAsistenciasFiltradas('t-1', { estado: 'TODOS', busqueda: ' ana ' }, 1, 15).subscribe();
+      const con = http.expectOne((r) => r.url === `${api()}/tomas/t-1/asistencias/filtradas`);
+      expect(con.request.params.get('busqueda')).toBe('ana');
+      con.flush({});
+    });
+
+    it('marcarMasivo hace POST { accion } a /tomas/{id}/asistencias/masivas', () => {
+      service.marcarMasivo('t-1', 'FALTANTES').subscribe();
+      const req = http.expectOne(`${api()}/tomas/t-1/asistencias/masivas`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ accion: 'FALTANTES' });
+      req.flush({ exitoso: true, datos: { idToma: 't-1', idSesion: 's-1', totalRegistros: 2 } });
+    });
+
+    it('consultarResumenSesionPaginado y consultarRegistrosSesion son GET paginados con busqueda', () => {
+      service.consultarResumenSesionPaginado('s-1', 'luis', 3, 30).subscribe();
+      const resumen = http.expectOne((r) => r.url === `${api()}/sesiones/s-1/tomas/resumen/paginado`);
+      expect(resumen.request.params.get('busqueda')).toBe('luis');
+      expect(resumen.request.params.get('pagina')).toBe('3');
+      expect(resumen.request.params.get('tamano')).toBe('30');
+      resumen.flush({});
+
+      service.consultarRegistrosSesion('s-1', '', 1, 15).subscribe();
+      const registros = http.expectOne((r) => r.url === `${api()}/sesiones/s-1/registros/paginados`);
+      expect(registros.request.method).toBe('GET');
+      expect(registros.request.params.has('busqueda')).toBeFalse();
+      registros.flush({});
+    });
+  });
 });
 
 describe('TomaAsistenciaService: resumen de la sesión (puntos de control)', () => {

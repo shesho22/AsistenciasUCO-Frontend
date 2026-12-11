@@ -14,6 +14,11 @@ import { Course } from '../../../core/models/course.model';
 import { AsignaturaPlanItem } from '../../../core/models/role-management.model';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 
+/** PAG-SERVIDOR lote 2: página de GET /coordinador/grupos/{id}/estudiantes. */
+function paginaInscritos<T>(elementos: T[], total = elementos.length) {
+  return { exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 15, totalElementos: total, totalPaginas: Math.max(1, Math.ceil(total / 15)) };
+}
+
 describe('CoordinatorSubjectsComponent', () => {
   let fixture: ComponentFixture<CoordinatorSubjectsComponent>;
   let component: CoordinatorSubjectsComponent;
@@ -72,7 +77,7 @@ describe('CoordinatorSubjectsComponent', () => {
   beforeEach(async () => {
     coordinatorService = jasmine.createSpyObj<CoordinatorManagementService>(
       'CoordinatorManagementService',
-      ['getPlanesEstudio', 'getAsignaturasPrograma', 'getCaracteresAsignatura', 'getEstudiantesPorGrupo', 'getPeriodosAcademicos']
+      ['getPlanesEstudio', 'getAsignaturasPrograma', 'getCaracteresAsignatura', 'getInscritosGrupoPagina', 'getPeriodosAcademicos']
     );
     courseService = jasmine.createSpyObj<CourseService>('CourseService', ['getCoordinatorCoursesPage']);
     indicadores = jasmine.createSpyObj<CoordinatorIndicatorsService>('CoordinatorIndicatorsService', ['consultarKpis']);
@@ -99,11 +104,15 @@ describe('CoordinatorSubjectsComponent', () => {
     coordinatorService.getCaracteresAsignatura.and.returnValue(
       of({ exitoso: true, datos: [{ codigo: 'OBL', nombre: 'Obligatoria', orden: 1 }, { codigo: 'OPT', nombre: 'Optativa', orden: 2 }] })
     );
-    coordinatorService.getEstudiantesPorGrupo.and.returnValue(
+    coordinatorService.getInscritosGrupoPagina.and.returnValue(
       of<never>({
         exitoso: true,
-        datos: [
-          // Forma real de EstudianteGrupoDTO (GET /grupos/{id}/estudiantes): el estado viaja en codigoEstado/nombreEstado.
+        numeroPagina: 1,
+        tamanoPagina: 15,
+        totalElementos: 1,
+        totalPaginas: 1,
+        elementos: [
+          // Forma real de EstudianteGrupoDTO (GET /coordinador/grupos/{id}/estudiantes): el estado viaja en codigoEstado/nombreEstado.
           {
             id: 'mat-1',
             idEstudiante: 'est-1',
@@ -139,7 +148,7 @@ describe('CoordinatorSubjectsComponent', () => {
     expect(component.courses()).toHaveSize(1);
     expect(component.listadoAsignaturas.filas()).toHaveSize(1);
     expect(component.enrolledStudents()).toHaveSize(0);
-    expect(coordinatorService.getEstudiantesPorGrupo).not.toHaveBeenCalled();
+    expect(coordinatorService.getInscritosGrupoPagina).not.toHaveBeenCalled();
   });
 
   describe('MEJORAS-SERGIO 11: subpestañas y nómina en ventana emergente', () => {
@@ -165,7 +174,7 @@ describe('CoordinatorSubjectsComponent', () => {
       const deferBlocks = await fixture.getDeferBlocks();
       await Promise.all(deferBlocks.map((block) => block.render(DeferBlockState.Complete)));
       fixture.detectChanges();
-      expect(coordinatorService.getEstudiantesPorGrupo).toHaveBeenCalled();
+      expect(coordinatorService.getInscritosGrupoPagina).toHaveBeenCalled();
       expect(component.enrolledStudents()).toHaveSize(1);
       const modal = el().querySelector('[data-testid="modal-inscritos"]');
       expect(modal).not.toBeNull();
@@ -207,7 +216,7 @@ describe('CoordinatorSubjectsComponent', () => {
     });
 
     it('mientras la nómina carga muestra «Cargando…» y no «No hay estudiantes»', async () => {
-      coordinatorService.getEstudiantesPorGrupo.and.returnValue(new Subject<never>());
+      coordinatorService.getInscritosGrupoPagina.and.returnValue(new Subject<never>());
       await abrir();
       expect(component.cargandoInscritos()).toBeTrue();
       expect(modal()!.querySelector('[data-testid="inscritos-cargando"]')?.getAttribute('role')).toBe('status');
@@ -215,7 +224,7 @@ describe('CoordinatorSubjectsComponent', () => {
     });
 
     it('un 403/500 de la nómina se muestra como error (con Reintentar si aplica) y no como grupo vacío', async () => {
-      coordinatorService.getEstudiantesPorGrupo.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      coordinatorService.getInscritosGrupoPagina.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
       await abrir();
       expect(component.cargandoInscritos()).toBeFalse();
       expect(modal()!.querySelector('[role="alert"]')).not.toBeNull();
@@ -223,13 +232,13 @@ describe('CoordinatorSubjectsComponent', () => {
       const reintentar = Array.from(modal()!.querySelectorAll('button')).find((b) => /Reintentar/.test(b.textContent ?? ''));
       expect(reintentar).toBeTruthy();
 
-      coordinatorService.getEstudiantesPorGrupo.and.returnValue(of({ exitoso: true, datos: [fila('Ana', 'A', 'activo')] }));
+      coordinatorService.getInscritosGrupoPagina.and.returnValue(of(paginaInscritos([fila('Ana', 'A', 'activo')])));
       reintentar!.click();
       fixture.detectChanges();
       expect(modal()!.querySelector('[role="alert"]')).toBeNull();
       expect(component.enrolledStudents()).toHaveSize(1);
 
-      coordinatorService.getEstudiantesPorGrupo.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+      coordinatorService.getInscritosGrupoPagina.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
       component.cargarInscritos('crs-1');
       fixture.detectChanges();
       expect(modal()!.querySelector('[role="alert"]')).not.toBeNull();
@@ -244,12 +253,12 @@ describe('CoordinatorSubjectsComponent', () => {
 
       const respuestaA = new Subject<never>();
       const respuestaB = new Subject<never>();
-      coordinatorService.getEstudiantesPorGrupo.and.callFake(((id: string) => (id === 'crs-1' ? respuestaA : respuestaB)) as never);
+      coordinatorService.getInscritosGrupoPagina.and.callFake(((id: string) => (id === 'crs-1' ? respuestaA : respuestaB)) as never);
       await abrir('crs-1');
       await abrir('crs-2');
 
-      respuestaB.next({ exitoso: true, datos: [fila('Bruno', 'A', 'activo')] } as never);
-      respuestaA.next({ exitoso: true, datos: [fila('Alicia', 'A', 'activo')] } as never);
+      respuestaB.next(paginaInscritos([fila('Bruno', 'A', 'activo')]) as never);
+      respuestaA.next(paginaInscritos([fila('Alicia', 'A', 'activo')]) as never);
       fixture.detectChanges();
 
       expect(component.selectedCourse()?.id).toBe('crs-2');
@@ -259,7 +268,7 @@ describe('CoordinatorSubjectsComponent', () => {
 
     it('cerrar la ventana cancela la consulta pendiente', async () => {
       const pendiente = new Subject<never>();
-      coordinatorService.getEstudiantesPorGrupo.and.returnValue(pendiente);
+      coordinatorService.getInscritosGrupoPagina.and.returnValue(pendiente);
       await abrir();
       component.cerrarInscritos();
       expect(pendiente.observed).toBeFalse();
@@ -462,22 +471,31 @@ describe('CoordinatorSubjectsComponent', () => {
       expect(filas[0].textContent).toContain('Ver Plan de Estudio');
     });
 
-    it('la nómina del grupo es una tabla paginada de a 15 en el cliente', async () => {
-      const estudiantes = Array.from({ length: 20 }, (_, i) => ({
+    it('PAG-SERVIDOR lote 2: la nómina pide páginas de 15 al servidor y muestra el total real del grupo', async () => {
+      const estudiantes = Array.from({ length: 15 }, (_, i) => ({
         id: `mat-${i}`, idEstudiante: `est-${i}`, documento: `${1000 + i}`, nombreCompleto: `Estudiante ${i}`, correo: '',
         codigoEstado: 'A', nombreEstado: 'activo',
       }));
-      coordinatorService.getEstudiantesPorGrupo.and.returnValue(of<never>({ exitoso: true, datos: estudiantes } as never));
+      coordinatorService.getInscritosGrupoPagina.and.returnValue(of<never>(paginaInscritos(estudiantes, 20) as never));
       component.onSelectCourse('crs-1');
       fixture.detectChanges();
       const deferBlocks = await fixture.getDeferBlocks();
       await Promise.all(deferBlocks.map((block) => block.render(DeferBlockState.Complete)));
       fixture.detectChanges();
       const modal = el().querySelector('[data-testid="modal-inscritos"]') as HTMLElement;
+      expect(coordinatorService.getInscritosGrupoPagina).toHaveBeenCalledWith('crs-1', { pagina: 1, tamano: 15 });
       expect(modal.querySelectorAll('tr[data-testid="inscrito-fila"]')).toHaveSize(15);
-      component.paginaInscritos.set(2);
+      expect(modal.textContent).toContain('20 / 35 estudiantes');
+
+      coordinatorService.getInscritosGrupoPagina.and.returnValue(of<never>(paginaInscritos(estudiantes.slice(0, 5), 20) as never));
+      component.cargarInscritos('crs-1', 2);
       fixture.detectChanges();
+      expect(coordinatorService.getInscritosGrupoPagina).toHaveBeenCalledWith('crs-1', { pagina: 2, tamano: 15 });
+      expect(component.paginaInscritos()).toBe(2);
       expect(modal.querySelectorAll('tr[data-testid="inscrito-fila"]')).toHaveSize(5);
+
+      component.cambiarTamanoInscritos(30);
+      expect(coordinatorService.getInscritosGrupoPagina).toHaveBeenCalledWith('crs-1', { pagina: 1, tamano: 30 });
     });
   });
 

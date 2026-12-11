@@ -455,6 +455,8 @@ export interface PeriodoAcademicoItem {
   fechaLimiteNotas?: string;
   estado: 'ACTIVO' | 'PLANEACION' | 'CERRADO' | 'INACTIVO';
   esActual?: boolean;
+  /** E2E P3 F-23: la base ya ejecutó el cierre masivo de este período (tiene `fechaCierreUtc`); no se vuelve a ofrecer para cerrar. */
+  cierreEjecutado?: boolean;
 }
 
 // ================= FASE 5: CATÁLOGOS INSTITUCIONALES =================
@@ -484,6 +486,14 @@ export interface FacultadItem {
   estado: 'ACTIVO' | 'INACTIVO';
   totalProgramas?: number;
   totalEstudiantes?: number;
+}
+
+/** E2E P3 F5: indicadores de la cabecera de Admin > Facultades, calculados en la base (`GET /admin/facultades/indicadores`). */
+export interface IndicadoresFacultades {
+  total: number;
+  activas: number;
+  inactivas: number;
+  conDecano: number;
 }
 
 export interface TipoProgramaItem {

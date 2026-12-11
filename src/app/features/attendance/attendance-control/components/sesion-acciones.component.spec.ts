@@ -1,12 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, Subject, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { SesionAccionesComponent, SesionCanceladaEvento } from './sesion-acciones.component';
 import { NotificacionToma } from './toma-asistencias.component';
 import { SessionService } from '../../../../core/services/session.service';
-import { StudentService } from '../../../../core/services/student.service';
-import { AttendanceService } from '../../../../core/services/attendance.service';
+import { TomaAsistenciaService } from '../../../../core/services/toma-asistencia.service';
 import { ClassSession } from '../../../../core/models/attendance.model';
 import { Course } from '../../../../core/models/course.model';
 import { apiHttpError } from '../../../../core/testing/api-error.fixture';
@@ -18,8 +17,7 @@ describe('SesionAccionesComponent', () => {
   let fixture: ComponentFixture<SesionAccionesComponent>;
   let component: SesionAccionesComponent;
   let sessionService: jasmine.SpyObj<SessionService>;
-  let studentService: jasmine.SpyObj<StudentService>;
-  let attendanceService: jasmine.SpyObj<AttendanceService>;
+  let tomas: jasmine.SpyObj<TomaAsistenciaService>;
   let avisos: NotificacionToma[];
   let actualizadas: number;
   let canceladas: SesionCanceladaEvento[];
@@ -33,17 +31,16 @@ describe('SesionAccionesComponent', () => {
 
   beforeEach(() => {
     sessionService = jasmine.createSpyObj<SessionService>('SessionService', ['updateSession', 'cancelarSesion']);
-    studentService = jasmine.createSpyObj<StudentService>('StudentService', ['getStudentsByGroup']);
-    attendanceService = jasmine.createSpyObj<AttendanceService>('AttendanceService', ['getAttendancesByGroup']);
-    studentService.getStudentsByGroup.and.returnValue(of({ exitoso: true, datos: [] }) as never);
-    attendanceService.getAttendancesByGroup.and.returnValue(of({ exitoso: true, datos: [] }) as never);
+    tomas = jasmine.createSpyObj<TomaAsistenciaService>('TomaAsistenciaService', ['consultarRegistrosSesion']);
+    tomas.consultarRegistrosSesion.and.returnValue(of({
+      exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 15, totalElementos: 0, totalPaginas: 0,
+    }));
 
     TestBed.configureTestingModule({
       imports: [SesionAccionesComponent],
       providers: [
         { provide: SessionService, useValue: sessionService },
-        { provide: StudentService, useValue: studentService },
-        { provide: AttendanceService, useValue: attendanceService },
+        { provide: TomaAsistenciaService, useValue: tomas },
       ],
     });
     fixture = TestBed.createComponent(SesionAccionesComponent);
@@ -60,45 +57,24 @@ describe('SesionAccionesComponent', () => {
   });
 
   describe('Ver detalles', () => {
-    it('pide solo la lista de esa sesión, deja fuera a los retirados y no sintetiza marcas', () => {
-      studentService.getStudentsByGroup.and.returnValue(of({
+    it('PAG-SERVIDOR lote 6: abre el modal de esa sesión y el modal pide su primera página al servidor', () => {
+      tomas.consultarRegistrosSesion.and.returnValue(of({
         exitoso: true,
-        datos: [
-          { idEstudiante: 'est-2', nombreCompleto: 'Estudiante Dos', documento: '002', codigoEstado: 'A' },
-          { idEstudiante: 'est-3', nombreCompleto: 'Estudiante Tres', documento: '003', codigoEstado: 'A' },
-          { idEstudiante: 'est-4', nombreCompleto: 'Retirado', documento: '004', codigoEstado: 'R' },
-        ],
-      }) as never);
-      attendanceService.getAttendancesByGroup.and.returnValue(of({
-        exitoso: true,
-        datos: [{ asistencia: 'a1', estudiante: 'est-2', grupo: 'crs-1', sesion: 'ses-1', presente: true, estado: 'AN', observacion: null }],
-      }) as never);
-
-      component.abrirDetalle(sesion());
-
-      expect(attendanceService.getAttendancesByGroup).toHaveBeenCalledWith('crs-1', 'ses-1');
-      expect(component.sesionDetalle()?.records.map((r) => [r.studentId, r.status])).toEqual([['est-2', 'AN'], ['est-3', null]]);
-    });
-
-    it('abre el modal sin registros mientras llegan y avisa con el mensaje del backend si la consulta falla', () => {
-      studentService.getStudentsByGroup.and.returnValue(throwError(() => apiHttpError(409, 'No se pudo consultar el padron.', 'CONFLICT')) as never);
+        elementos: [{ estudianteId: 'est-2', documento: '002', nombreCompleto: 'Estudiante Dos', estado: 'AN' as const }],
+        numeroPagina: 1, tamanoPagina: 15, totalElementos: 1, totalPaginas: 1,
+      }));
 
       component.abrirDetalle(sesion());
       fixture.detectChanges();
 
-      expect(component.sesionDetalle()?.records).toEqual([]);
-      expect(avisos).toEqual([{ tipo: 'error', texto: 'No se pudo consultar el padron.' }]);
+      expect(component.sesionDetalle()?.id).toBe('ses-1');
+      expect(tomas.consultarRegistrosSesion).toHaveBeenCalledOnceWith('ses-1', '', 1, 15);
+      expect(document.body.textContent).toContain('Estudiante Dos');
     });
 
-    it('descarta la respuesta de una sesión que ya no es la abierta', () => {
-      const lento = new Subject<never>();
-      studentService.getStudentsByGroup.and.returnValue(lento as never);
-
+    it('cerrar el detalle quita la sesión abierta', () => {
       component.abrirDetalle(sesion());
       component.cerrarDetalle();
-      lento.next({ exitoso: true, datos: [{ idEstudiante: 'est-1', nombreCompleto: 'Ana', documento: '1', codigoEstado: 'A' }] } as never);
-      lento.complete();
-
       expect(component.sesionDetalle()).toBeNull();
     });
   });
@@ -126,6 +102,7 @@ describe('SesionAccionesComponent', () => {
       component.guardarAjuste(cambios);
 
       expect(avisos).toEqual([{ tipo: 'error', texto: mensaje }]);
+      expect(component.errorAjuste()).toBe(mensaje);
       expect(actualizadas).toBe(0);
       expect(component.sesionAjuste()).not.toBeNull();
       expect(component.guardandoAjuste()).toBeFalse();

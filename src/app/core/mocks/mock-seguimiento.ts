@@ -33,6 +33,8 @@ export function respuestaSeguimiento(req: HttpRequest<unknown>, url: string): Re
     return { datos: filas, total: filas.length, esPaginada: true };
   }
   if (ruta.endsWith('/decano/comparativa-programas')) return { datos: COMPARATIVA };
+  // PAG-SERVIDOR lote 5: la tabla de la comparativa pide su página; el selector del aforo sigue usando la lista completa.
+  if (ruta.endsWith('/decano/comparativa-programas/paginada')) return { datos: COMPARATIVA, total: COMPARATIVA.length, esPaginada: true };
   if (ruta.endsWith('/decano/aforo-grupos')) {
     const idPrograma = req.params.get('idPrograma');
     const nombrePrograma = COMPARATIVA.find((p) => p.idPrograma === idPrograma)?.nombrePrograma;

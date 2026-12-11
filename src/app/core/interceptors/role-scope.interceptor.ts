@@ -33,7 +33,8 @@ export const ROLE_SCOPE_RULES: ReadonlyArray<{ prefix: string; roles: readonly U
  * `patron` se evalua sobre la ruta que sigue al prefijo (sin barra inicial ni query), en el mismo orden que los
  * `requestMatchers` del backend:
  * - `GET /admin/areas[/**]`: ADMINISTRADOR, DECANO y COORDINADOR.
- * - `GET /coordinador/periodos-academicos` (exacta): DECANO, COORDINADOR y ADMINISTRADOR (pantallas de administracion).
+ * - `GET /coordinador/periodos-academicos` y `GET /coordinador/periodos-academicos/paginados` (exactas, PAG-SERVIDOR lote 4):
+ *   DECANO, COORDINADOR y ADMINISTRADOR (pantallas de administracion).
  * - `GET /coordinador/{planes-estudio,periodos-academicos,asignaturas}[/**]`: DECANO y COORDINADOR, salvo
  *   `planes-estudio/{id}/asignaturas-asociables`, que es solo del COORDINADOR (CULM-001 B2NM).
  */
@@ -43,7 +44,7 @@ export const ROLE_SCOPE_READ_EXCEPTIONS: ReadonlyArray<{
   roles: readonly UserRole[];
 }> = [
   { prefix: 'admin', patron: /^areas(\/.*)?$/, roles: ['ADMINISTRADOR', 'DECANO', 'COORDINADOR'] },
-  { prefix: 'coordinador', patron: /^periodos-academicos$/, roles: ['DECANO', 'COORDINADOR', 'ADMINISTRADOR'] },
+  { prefix: 'coordinador', patron: /^periodos-academicos(\/paginados)?$/, roles: ['DECANO', 'COORDINADOR', 'ADMINISTRADOR'] },
   {
     prefix: 'coordinador',
     patron: /^(?!planes-estudio\/[^/]+\/asignaturas-asociables$)(planes-estudio|periodos-academicos|asignaturas)(\/.*)?$/,

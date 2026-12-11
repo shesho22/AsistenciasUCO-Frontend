@@ -120,6 +120,7 @@ export function normalizarPeriodoAcademico(raw: PeriodoAcademicoApiDto | null | 
     estado,
     // `esActual` se deriva del estado que ya resolvió la base (no de fechas ni del reloj del navegador)
     esActual: raw?.esActual ?? estado === 'ACTIVO',
+    ...(raw?.cierreEjecutado === undefined ? {} : { cierreEjecutado: raw.cierreEjecutado }),
   };
 }
 
@@ -322,6 +323,18 @@ export class CoordinatorManagementService {
         }
       })
     );
+  }
+
+  /**
+   * PAG-SERVIDOR lote 4: una página de planes del programa (`GET /coordinador/planes-estudio?pagina&tamano`); la tabla de planes
+   * ya no descarga todas las páginas.
+   */
+  getPlanesEstudioPagina(pagina: number, tamano: number): Observable<PaginaApi<PlanEstudioItem>> {
+    return this.http
+      .get<PaginaApi<PlanEstudioItem>>(`${environment.apiUrl}/coordinador/planes-estudio`, {
+        params: paramsPrograma(this.programaIdActual()).set('pagina', pagina).set('tamano', tamano),
+      })
+      .pipe(map((page) => ({ ...page, elementos: (page.elementos ?? []).map(normalizarPlanEstudio) })));
   }
 
   /** Total de planes activos (vigentes): `totalElementos` del servidor con el filtro `estaActivo` y una página de un elemento. */
@@ -544,6 +557,23 @@ export class CoordinatorManagementService {
     );
   }
 
+  /**
+   * PAG-SERVIDOR lote 4: una página de períodos (`GET /coordinador/periodos-academicos/paginados`) con la búsqueda (código o nombre,
+   * sin tildes) y el estado resueltos en el servidor, la más reciente primero. No toca la lista compartida de los selectores.
+   */
+  getPeriodosPagina(filtro: {
+    busqueda?: string | null;
+    estado?: PeriodoAcademicoItem['estado'] | null;
+    pagina: number;
+    tamano: number;
+  }): Observable<PaginaApi<PeriodoAcademicoItem>> {
+    return this.http
+      .get<PaginaApi<PeriodoAcademicoItem>>(`${environment.apiUrl}/coordinador/periodos-academicos/paginados`, {
+        params: paramsSinVacios({ busqueda: filtro.busqueda, estado: filtro.estado, pagina: filtro.pagina, tamano: filtro.tamano }),
+      })
+      .pipe(map((page) => ({ ...page, elementos: (page.elementos ?? []).map((p) => normalizarPeriodoAcademico(p)) })));
+  }
+
   /** Total de períodos en un estado (PLANEACION, ACTIVO o CERRADO): el servidor filtra y entrega `total`; no toca la lista compartida. */
   getTotalPeriodosPorEstado(estado: PeriodoAcademicoItem['estado']): Observable<number> {
     return this.http
@@ -696,9 +726,13 @@ export class CoordinatorManagementService {
     return this.getEstudiantesDirectorioPagina({ page: 0, size: 1, activo }).pipe(map((p) => Number(p.totalItems ?? 0)));
   }
 
-  /** Nómina del grupo (`GET /grupos/{id}/estudiantes`): filas `EstudianteGrupoDTO` del backend (estado en `codigoEstado`/`nombreEstado`). */
-  getEstudiantesPorGrupo(grupoId: string): Observable<ApiResponse<EstudianteGrupoApiDto[]>> {
-    return this.http.get<ApiResponse<EstudianteGrupoApiDto[]>>(`${environment.apiUrl}/grupos/${grupoId}/estudiantes`);
+  /**
+   * PAG-SERVIDOR lote 2: una página de los inscritos del grupo (`GET /coordinador/grupos/{id}/estudiantes`). La página y el
+   * total los resuelve el servidor (solo estudiantes de los programas del coordinador); filas `EstudianteGrupoDTO`.
+   */
+  getInscritosGrupoPagina(grupoId: string, filtro: { pagina: number; tamano: number }): Observable<PaginaApi<EstudianteGrupoApiDto>> {
+    const params = new HttpParams().set('pagina', filtro.pagina).set('tamano', filtro.tamano);
+    return this.http.get<PaginaApi<EstudianteGrupoApiDto>>(`${environment.apiUrl}/coordinador/grupos/${grupoId}/estudiantes`, { params });
   }
 
   // --- HU064/HU060/HU061: GRUPOS, SESIONES Y ASISTENCIAS DEL PROGRAMA (SOLO LECTURA) ---

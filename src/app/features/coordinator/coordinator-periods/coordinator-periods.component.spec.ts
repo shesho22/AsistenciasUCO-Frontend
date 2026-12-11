@@ -1,11 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpRequest, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { CoordinatorPeriodsComponent } from './coordinator-periods.component';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import { environment } from '../../../../environments/environment';
 import { PeriodoAcademicoItem } from '../../../core/models/role-management.model';
+
+const URL_PERIODOS_PAGINA = `${environment.apiUrl}/coordinador/periodos-academicos/paginados`;
+/** PAG-SERVIDOR lote 4: la tabla pide su página al servidor (sin `estado`); la consulta de período activo lleva `estado=ACTIVO`. */
+const esTabla = (r: HttpRequest<unknown>) => r.url === URL_PERIODOS_PAGINA && !r.params.has('estado');
+const esActivo = (r: HttpRequest<unknown>) => r.url === URL_PERIODOS_PAGINA && r.params.get('estado') === 'ACTIVO';
+const paginaDe = (elementos: unknown[], totalElementos = elementos.length) => ({
+  exitoso: true, elementos, numeroPagina: 1, tamanoPagina: 15, totalElementos, totalPaginas: 1,
+});
 
 describe('CoordinatorPeriodsComponent', () => {
   let fixture: ComponentFixture<CoordinatorPeriodsComponent>;
@@ -48,13 +56,12 @@ describe('CoordinatorPeriodsComponent', () => {
     http.match(`${environment.apiUrl}/coordinador/planes-estudio`).forEach((req) =>
       req.flush({ exitoso: true, datos: [] })
     );
-    http.match(`${environment.apiUrl}/coordinador/periodos-academicos`).forEach((req) =>
-      req.flush({ exitoso: true, datos: mockPeriodos, total: 3 })
-    );
-    // CIERRE-W2A: los activos los cuenta el servidor con el filtro `estado`, no la pantalla
-    http.match(`${environment.apiUrl}/coordinador/periodos-academicos?estado=ACTIVO`).forEach((req) =>
-      req.flush({ exitoso: true, datos: mockPeriodos, total: 1 })
-    );
+    http.expectOne(esTabla).flush(paginaDe(mockPeriodos, 3));
+    // CIERRE-W2A: los activos los cuenta el servidor con el filtro `estado`, no la pantalla (página de un elemento)
+    const activo = http.expectOne(esActivo);
+    expect(activo.request.params.get('tamano')).toBe('1');
+    activo.flush(paginaDe(mockPeriodos, 1));
+    http.expectNone(`${environment.apiUrl}/coordinador/periodos-academicos`);
     fixture.detectChanges();
   });
 
@@ -64,13 +71,13 @@ describe('CoordinatorPeriodsComponent', () => {
 
   it('debe inicializarse y mostrar los períodos académicos y KPIs', () => {
     expect(component).toBeTruthy();
-    expect(component.periodos()).toHaveSize(1);
+    expect(component.listado.filas()).toHaveSize(1);
     expect(component.periodoActual()?.codigo).toBe('2026-2');
   });
 
   it('los totales salen del servidor y no de contar las filas cargadas', () => {
     // La lista trae 1 fila, pero el servidor informa 3 períodos en total y 1 activo
-    expect(component.periodos()).toHaveSize(1);
+    expect(component.listado.filas()).toHaveSize(1);
     expect(component.totalPeriodos()).toBe(3);
     expect(component.totalActivos()).toBe(1);
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -79,18 +86,16 @@ describe('CoordinatorPeriodsComponent', () => {
 
   it('muestra toast error si cargarPeriodos falla', () => {
     component.cargarPeriodos();
-    const req = http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`);
-    req.flush({ error: 'Network error' }, { status: 500, statusText: 'Server Error' });
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos?estado=ACTIVO`).flush({ exitoso: true, datos: [], total: 0 });
+    http.expectOne(esTabla).flush({ error: 'Network error' }, { status: 500, statusText: 'Server Error' });
+    http.expectOne(esActivo).flush(paginaDe([]));
 
     expect(toastSpy.error).toHaveBeenCalled();
   });
 
   it('muestra toast error si falla el total de períodos activos', () => {
     component.cargarPeriodos();
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos`).flush({ exitoso: true, datos: [], total: 0 });
-    http.expectOne(`${environment.apiUrl}/coordinador/periodos-academicos?estado=ACTIVO`)
-      .flush({ error: 'x' }, { status: 500, statusText: 'Server Error' });
+    http.expectOne(esTabla).flush(paginaDe([]));
+    http.expectOne(esActivo).flush({ error: 'x' }, { status: 500, statusText: 'Server Error' });
 
     expect(toastSpy.error).toHaveBeenCalled();
   });

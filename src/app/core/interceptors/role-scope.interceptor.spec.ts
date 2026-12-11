@@ -191,6 +191,9 @@ describe('roleScopeInterceptor', () => {
     it('ADMINISTRADOR solo lee coordinador/periodos-academicos (exacta) y nada de /decano', () => {
       expect(rolPuedeLeerRuta('ADMINISTRADOR', 'coordinador', 'periodos-academicos')).toBeTrue();
       expect(rolPuedeLeerRuta('ADMINISTRADOR', 'coordinador', 'periodos-academicos/p-1')).toBeFalse();
+      // PAG-SERVIDOR lote 4: la tabla paginada de períodos de administración (SecurityConfig la concede al ADMINISTRADOR).
+      expect(rolPuedeLeerRuta('ADMINISTRADOR', 'coordinador', 'periodos-academicos/paginados')).toBeTrue();
+      expect(rolPuedeLeerRuta('DOCENTE', 'coordinador', 'periodos-academicos/paginados')).toBeFalse();
       expect(rolPuedeLeerRuta('ADMINISTRADOR', 'coordinador', 'planes-estudio')).toBeFalse();
       expect(rolPuedeLeerRuta('ADMINISTRADOR', 'coordinador', 'asignaturas')).toBeFalse();
       expect(rolPuedeLeerRuta('ADMINISTRADOR', 'coordinador', null)).toBeFalse();

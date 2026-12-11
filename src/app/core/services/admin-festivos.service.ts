@@ -18,10 +18,16 @@ export class AdminFestivosService {
     return `${environment.apiUrl}/admin/festivos`;
   }
 
-  consultar(anio: number): Observable<ApiDataResponse<FestivosAnio>> {
-    return this.http.get<ApiDataResponse<FestivosAnio>>(this.base, {
-      params: new HttpParams().set('anio', String(anio)),
-    });
+  /**
+   * PAG-SERVIDOR lote 4: con `pagina` y `tamano` el servidor entrega solo esa página en `festivos` y el total del año en
+   * `totalFestivos`; sin ellos, el año completo.
+   */
+  consultar(anio: number, pagina?: number, tamano?: number): Observable<ApiDataResponse<FestivosAnio>> {
+    let params = new HttpParams().set('anio', String(anio));
+    if (pagina !== undefined && tamano !== undefined) {
+      params = params.set('pagina', String(pagina)).set('tamano', String(tamano));
+    }
+    return this.http.get<ApiDataResponse<FestivosAnio>>(this.base, { params });
   }
 
   recargar(anio: number): Observable<ApiDataResponse<RecargaFestivos>> {
