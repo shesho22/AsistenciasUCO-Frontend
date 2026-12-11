@@ -15,7 +15,7 @@ export function crearProgramaCoordinadorStub(programas: ProgramaResumen[] = [PRO
     cargado: signal(true),
     programaId,
     requiereSelector: computed(() => lista().length > 1),
-    cargar: jasmine.createSpy('cargar').and.callFake(() => of(lista())),
-    seleccionar: jasmine.createSpy('seleccionar').and.callFake((id: string) => programaId.set(id)),
+    cargar: vi.fn(() => of(lista())),
+    seleccionar: vi.fn((id: string) => programaId.set(id)),
   } as unknown as CoordinatorProgramService;
 }
