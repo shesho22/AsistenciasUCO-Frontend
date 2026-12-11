@@ -2,7 +2,7 @@ openapi: 3.1.2
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: AsistenciasUCO — Golden Path API
-  version: 1.8.0
+  version: 1.9.0
   description: |
     Contrato canónico LB-001C.1 para el Golden Path del backend AsistenciasUCO.
     Sigue el estilo PRAGMATIC_RESOURCE_PLUS_BUSINESS_COMMAND. HTTP/DB es la fuente
@@ -23,6 +23,8 @@ info:
     solicitud) y pendienteAprobacion (boolean). Cambio aditivo: una sesion creada por el docente queda pendiente del aval del coordinador.
     1.8.0 (E2E 2026-11-30, H-46): SesionV2 agrega tieneAsistencia (boolean): la sesion ya tiene asistencia o toma registrada y la base de datos
     no permite cancelarla (misma regla de usp_cancelar_sesion). Cambio aditivo en la respuesta; Sesion (v1) no cambia.
+    1.9.0 (A1 Reglas, N5): CancelacionSesion.tipo agrega COORDINADOR: la cancelacion que ejecuta el coordinador (o el rechazo de una solicitud de
+    sesion) se guarda como COORDINADOR y ya no como DOCENTE. Cambio aditivo en una enumeracion de respuesta.
 servers:
   - url: /
     description: Servidor que publica esta especificación
@@ -1702,11 +1704,11 @@ components:
       properties:
         tipo:
           type: string
-          enum: [DOCENTE, FESTIVO, RECESO]
+          enum: [DOCENTE, FESTIVO, RECESO, COORDINADOR]
           description: |
-            Código del catálogo TipoCancelacionSesion. DOCENTE la cancela el docente (o el coordinador sobre una
-            sesión extraordinaria); FESTIVO y RECESO son cancelaciones del sistema (DEC-081 agrega RECESO, día
-            de receso académico del período).
+            Código del catálogo TipoCancelacionSesion. DOCENTE la cancela el docente titular; COORDINADOR la cancela
+            el coordinador (o la genera el rechazo de una solicitud de sesión; A1 N5, migración 130); FESTIVO y
+            RECESO son cancelaciones del sistema (DEC-081 agrega RECESO, día de receso académico del período).
         motivo:
           type: string
         nombreFestivo:
