@@ -141,7 +141,7 @@ describe('AdmisionEstudianteModalComponent: interacción con la plantilla', () =
         const admitir = botones.find((b) => b.textContent?.includes('Admitir estudiante'))!;
         expect(admitir.disabled).toBe(false);
         admitir.click();
-        expect(admin.admitirEstudiante).toHaveBeenCalledWith(expect.objectContaining({ numeroIdentificacion: 1017000222, idPrograma: 'prog-1' }));
+        expect(admin.admitirEstudiante).toHaveBeenCalledWith(expect.objectContaining({ numeroIdentificacion: '1017000222', idPrograma: 'prog-1' }));
 
         let cierres = 0;
         component.cerrar.subscribe(() => cierres++);
