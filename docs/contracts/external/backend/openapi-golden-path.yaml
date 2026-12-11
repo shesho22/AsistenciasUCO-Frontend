@@ -2,7 +2,7 @@ openapi: 3.1.2
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: AsistenciasUCO — Golden Path API
-  version: 2.0.0
+  version: 2.1.0
   description: |
     Contrato canónico LB-001C.1 para el Golden Path del backend AsistenciasUCO.
     Sigue el estilo PRAGMATIC_RESOURCE_PLUS_BUSINESS_COMMAND. HTTP/DB es la fuente
@@ -27,6 +27,10 @@ info:
     sesion) se guarda como COORDINADOR y ya no como DOCENTE. Cambio aditivo en una enumeracion de respuesta.
     2.0.0 (TD-006): numeroIdentificacion pasa de integer a string (texto de 4 a 20 caracteres, solo A-Z y 0-9, sin espacios, en mayusculas) en el
     parametro de consulta de GET /api/v1/estudiantes y en EstudianteResumen. Cambio incompatible de tipo (cedulas con ceros a la izquierda y pasaportes con letras).
+    2.1.0 (TD-006B): solo descripciones. Ademas de la regla general (4 a 20 letras o digitos), la base de datos valida numeroIdentificacion
+    con la regla de su tipo de documento (CC solo digitos 6 a 10, TI 6 a 11, CE 6 a 10, PEP 6 a 15, PA letras y digitos 5 a 20) al dar de alta o
+    corregir un documento; rechaza con ERR_NUMERO_IDENTIFICACION_INVALIDO. Las rutas de escritura siguen fuera de este contrato y usan su campo de
+    tipo existente (UUID); sin tipo se aplica el de IDENTIDAD/TIPO_IDENTIFICACION_DEFECTO (CC). Sin cambios en operaciones ni schemas.
 servers:
   - url: /
     description: Servidor que publica esta especificación
