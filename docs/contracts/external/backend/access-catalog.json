@@ -40,6 +40,7 @@
     {"method": "GET", "path": "/api/v1/admin/estudiantes", "roles": ["ADMINISTRADOR"], "access": "ROLES", "ownership": "HU157: estudiantes de la institucion del administrador; el ambito lo fuerza el procedimiento almacenado."},
     {"method": "GET", "path": "/api/v1/admin/estudiantes/{estudianteId}/historial", "roles": ["ADMINISTRADOR"], "access": "ROLES", "ownership": "HU157: estudiantes de la institucion del administrador; el ambito lo fuerza el procedimiento almacenado."},
     {"method": "GET", "path": "/api/v1/admin/facultades", "roles": ["ADMINISTRADOR"], "access": "ROLES", "ownership": null},
+    {"method": "GET", "path": "/api/v1/admin/facultades/indicadores", "roles": ["ADMINISTRADOR"], "access": "ROLES", "ownership": "E2E P3 F5: indicadores de la cabecera de Facultades (total, activas, inactivas, con decano) calculados en la BD (usp_consultar_indicadores_facultades valida perfil AD)."},
     {"method": "GET", "path": "/api/v1/admin/facultades/paginadas", "roles": ["ADMINISTRADOR"], "access": "ROLES", "ownership": "PAG-SERVIDOR lote 3: facultades paginadas y filtradas en la BD (usp_consultar_facultades_resumen_paginado valida perfil AD)."},
     {"method": "POST", "path": "/api/v1/admin/facultades", "roles": ["ADMINISTRADOR"], "access": "ROLES", "ownership": null},
     {"method": "PUT", "path": "/api/v1/admin/facultades/{id}", "roles": ["ADMINISTRADOR"], "access": "ROLES", "ownership": null},

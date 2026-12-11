@@ -14,6 +14,7 @@ export const RUTAS_GET_FRONTEND: readonly string[] = [
   '/api/v1/admin/decanos/paginados',
   '/api/v1/admin/estados',
   '/api/v1/admin/facultades',
+  '/api/v1/admin/facultades/indicadores',
   '/api/v1/admin/facultades/paginadas',
   '/api/v1/admin/indicadores',
   '/api/v1/admin/instituciones',
