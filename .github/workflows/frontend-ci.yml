@@ -203,6 +203,10 @@ jobs:
       - name: Production build
         run: npm run build -- --configuration=production
 
+      # TD-106: el backend simulado (src/app/core/mocks) no debe viajar en el bundle de produccion.
+      - name: Bundle de produccion sin simulador
+        run: npm run check:bundle-sin-simulador
+
       - name: Docker build
         run: docker build -t asistencias-uco-frontend-ci .
 

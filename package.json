@@ -29,9 +29,10 @@
     "check:mensajes-ui-catalogo": "node scripts/sync-mensajes-ui-catalogo.mjs",
     "sync:mensajes-ui-catalogo": "node scripts/sync-mensajes-ui-catalogo.mjs --write",
     "convertir:specs-vitest": "node scripts/convertir-specs-vitest.mjs",
+    "check:bundle-sin-simulador": "node scripts/check-bundle-sin-simulador.mjs",
     "check:matriz-hu": "node scripts/matriz-hu-pruebas.mjs",
     "sync:matriz-hu": "node scripts/matriz-hu-pruebas.mjs --write",
-    "verify": "npm run lint:tokens && npm run test:ci && npm run coverage:realtime:check && npm run check:retiro-solicitudes && npm run check:registro-individual && npm run check:hu-en-ui && npm run check:mensajes-ui && npm run check:mensajes-ui-catalogo && npm run check:matriz-hu && npm run check:openapi-contract && npm run check:simulador-rutas && npm run build -- --configuration=production"
+    "verify": "npm run lint:tokens && npm run test:ci && npm run coverage:realtime:check && npm run check:retiro-solicitudes && npm run check:registro-individual && npm run check:hu-en-ui && npm run check:mensajes-ui && npm run check:mensajes-ui-catalogo && npm run check:matriz-hu && npm run check:openapi-contract && npm run check:simulador-rutas && npm run build -- --configuration=production && npm run check:bundle-sin-simulador"
   },
   "private": true,
   "dependencies": {
