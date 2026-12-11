@@ -177,10 +177,17 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
         return fixture.componentInstance;
     }
 
+    /** Resuelve todos los bloques @defer, también los anidados que aparecen al completar el exterior. */
+    async function renderizarBloquesDefer(): Promise<void> {
+        for (let pasada = 0; pasada < 3; pasada++) {
+            const bloques = await fixture.getDeferBlocks();
+            for (const bloque of bloques) await bloque.render(DeferBlockState.Complete);
+        }
+    }
+
     async function entrarYEsperarVista(): Promise<AttendanceControlComponent> {
         const component = entrar();
-        const [detailBlock] = await fixture.getDeferBlocks();
-        await detailBlock!.render(DeferBlockState.Complete);
+        await renderizarBloquesDefer();
         return component;
     }
 
@@ -242,9 +249,8 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
         qrService.abrirQr.mockReturnValue(of({ exitoso: true, datos: qr }));
         c.onModoElegido('QR');
         fixture.detectChanges();
-        const blocks = await fixture.getDeferBlocks();
         // Se resuelven todos los bloques @defer: el índice del bloque del QR no es estable entre ejecutores.
-        for (const bloque of blocks) await bloque.render(DeferBlockState.Complete);
+        await renderizarBloquesDefer();
         expect(qrService.abrirQr).toHaveBeenCalledTimes(1);
         expect(qrService.abrirQr).toHaveBeenCalledWith('toma-1');
         expect(hijo(TomaQrProyeccionComponent)).not.toBeNull();
@@ -256,9 +262,8 @@ describe('AttendanceControlComponent tomas (CULM-001 B.2)', () => {
         qrService.abrirQr.mockReturnValue(of({ exitoso: true, datos: qr }));
         c.onModoElegido('QR');
         fixture.detectChanges();
-        const blocks = await fixture.getDeferBlocks();
         // Se resuelven todos los bloques @defer: el índice del bloque del QR no es estable entre ejecutores.
-        for (const bloque of blocks) await bloque.render(DeferBlockState.Complete);
+        await renderizarBloquesDefer();
         tomaService.consultarTomas.mockClear();
 
         hijo(TomaQrProyeccionComponent)!.dejarDeProyectar.emit();
