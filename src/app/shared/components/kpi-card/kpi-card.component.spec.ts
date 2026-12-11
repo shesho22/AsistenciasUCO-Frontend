@@ -49,6 +49,18 @@ describe('KpiCardComponent', () => {
         expect(q('kpi-variacion')?.querySelector('svg')).not.toBeNull();
     });
 
+    it('A2: la variacion usa el mismo separador decimal que el valor y puede nombrar su referencia', () => {
+        crear({ valor: 3.89, unidad: '%', variacion: 69.73, referenciaVariacion: 'intervalo anterior' });
+        expect(q('kpi-valor')?.textContent?.trim()).toBe('3.89%');
+        expect(q('kpi-variacion')?.textContent).toContain('69.73 pp vs intervalo anterior');
+        expect(q('kpi-variacion')?.getAttribute('aria-label')).toContain('69.73 pp');
+    });
+
+    it('A2: sin cambio nombra tambien la referencia indicada', () => {
+        crear({ valor: 3, variacion: 0, referenciaVariacion: 'intervalo anterior' });
+        expect(q('kpi-variacion')?.textContent).toContain('Sin cambio vs intervalo anterior');
+    });
+
     it('variacion que baja con menos-es-mejor mejora (verde)', () => {
         crear({ valor: 10, variacion: -1, sentido: 'menor-mejor' });
         expect(q('kpi-variacion')?.getAttribute('data-tono')).toBe('mejora');
