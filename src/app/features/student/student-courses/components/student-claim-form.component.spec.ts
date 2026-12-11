@@ -72,6 +72,29 @@ describe('StudentClaimFormComponent — soporte (LB-004D FE-01..FE-03)', () => {
     expect(host().textContent).toContain('No fue posible cargar los motivos');
   });
 
+  it('E2E V2B-148/149: el motivo exige 10 caracteres como mínimo, tiene tope de 300 y un contador real', () => {
+    const emitted: unknown[] = [];
+    component.submitted.subscribe((value) => emitted.push(value));
+    const area = host().querySelector('[data-testid="justificacion-reclamo"]') as HTMLTextAreaElement;
+    expect(area.getAttribute('maxlength')).toBe('300');
+    expect(host().querySelector('[data-testid="contador-justificacion"]')?.textContent).toContain('0/300');
+
+    component.justificacion.set('Cita med');
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="contador-justificacion"]')?.textContent).toContain('8/300');
+    expect(component.botonDesactivado()).toBeTrue();
+    component.onSubmit();
+    expect(emitted).toEqual([]);
+
+    component.justificacion.set('Cita médica');
+    fixture.detectChanges();
+    expect(component.botonDesactivado()).toBeFalse();
+    expect(host().querySelector('[data-testid="contador-justificacion"]')?.textContent).toContain('11/300');
+
+    component.justificacion.set('x'.repeat(301));
+    expect(component.botonDesactivado()).toBeTrue();
+  });
+
   it('no emite una justificación vacía', () => {
     const emitted: unknown[] = [];
     component.submitted.subscribe((value) => emitted.push(value));
@@ -127,7 +150,7 @@ describe('StudentClaimFormComponent — soporte (LB-004D FE-01..FE-03)', () => {
     });
 
     it('muestra el mensaje del backend junto al boton y el boton sigue habilitado', () => {
-      component.justificacion.set('Cita');
+      component.justificacion.set('Cita médica programada');
       fixture.componentRef.setInput('errorEnvio', 'El plazo para justificar esta inasistencia venció el 9 de noviembre.');
       fixture.detectChanges();
       const alerta = host().querySelector('[data-testid="error-envio"]') as HTMLElement;

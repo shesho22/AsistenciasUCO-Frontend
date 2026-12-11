@@ -148,6 +148,20 @@ describe('AdminFacultadesComponent', () => {
     expect(component.facultades()).toHaveSize(2);
   });
 
+  it('E2E N9/N4: si la página de la tabla falla (503) muestra error con Reintentar, no «No se encontraron facultades» junto a un total de facultades', () => {
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/admin/facultades`).flush({ exitoso: true, datos: mockFacultadesApi });
+    http.expectOne(`${environment.apiUrl}/admin/decanos`).flush({ exitoso: true, datos: mockDecanos });
+    http.expectOne(`${environment.apiUrl}/admin/instituciones`).flush({ exitoso: true, datos: [] });
+    http.match((r) => r.url === URL_FACULTADES_PAGINA).forEach((r) => r.flush(null, { status: 503, statusText: 'Service Unavailable' }));
+    fixture.detectChanges();
+
+    const html: HTMLElement = fixture.nativeElement;
+    expect(html.querySelector('[data-testid="error-carga"]')).not.toBeNull();
+    expect(html.textContent).toContain('Reintentar');
+    expect(html.textContent).not.toContain('No se encontraron facultades');
+  });
+
   it('F3-ADM-01: muestra los totales reales (incluido 0) y "—" si el backend no los entrega, sin cifras fijas', () => {
     const sinConteos = [
       { id: 'fac-0', nombreFacultad: 'Inactiva en cero', estaActivaFacultad: false, totalProgramas: 0, totalEstudiantes: 0 },

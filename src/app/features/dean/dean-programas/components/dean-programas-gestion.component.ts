@@ -255,6 +255,8 @@ export class DeanProgramasGestionComponent implements OnInit {
   }
 
   guardar(payload: ProgramaPayload): void {
+    // E2E F-25: un segundo clic antes de que responda el primero no envía otra petición.
+    if (this.guardando()) return;
     const enEdicion = this.programaEnEdicion();
     const operacion = enEdicion ? this.service.actualizar(enEdicion.id, payload) : this.service.crear(payload);
     this.guardando.set(true);
@@ -277,6 +279,7 @@ export class DeanProgramasGestionComponent implements OnInit {
 
   /** H-63: sin coordinadores libres, registra al coordinador y crea el programa con la llamada del flujo combinado. */
   guardarConCoordinador(payload: CoordinadorConProgramaPayload): void {
+    if (this.guardando()) return;
     this.guardando.set(true);
     this.deanService.createCoordinador({ ...payload }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {

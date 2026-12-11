@@ -176,6 +176,16 @@ describe('ResumenSesionTomasComponent (CULM-001 UX toma)', () => {
     expect(el('fila-resumen-a')).not.toBeNull();
   });
 
+  it('E2E F2: pagina vacia con totalPaginas 0 vuelve a la primera en vez de dejar la lista vacia', () => {
+    service.consultarResumenSesionPaginado.and.callFake((_s, _b, p) => of(p === 2 ? { ...pagina([], 2, 0), totalPaginas: 0 } : pagina(FILAS, p, 3)));
+    crear();
+    (fixture.componentInstance as unknown as { pagina: { set(n: number): void } }).pagina.set(2);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(service.consultarResumenSesionPaginado.calls.mostRecent().args[2]).toBe(1);
+    expect(el('fila-resumen-a')).not.toBeNull();
+  });
+
   it('sin tomas no consulta ni muestra filas', () => {
     crear([]);
     expect(service.consultarResumenSesionPaginado).not.toHaveBeenCalled();

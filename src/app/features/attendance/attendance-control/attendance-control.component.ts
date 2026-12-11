@@ -229,6 +229,7 @@ type StudentEnrollmentField =
           [isOpen]="isNewSessionModalOpen()"
           [course]="currentCourse()"
           [isCreating]="isCreatingSession()"
+          [errorMensaje]="errorCrearSesion()"
           (submitted)="onCreateSessionSubmit($event)"
           (closed)="isNewSessionModalOpen.set(false)"
         />
@@ -1079,7 +1080,11 @@ export class AttendanceControlComponent {
     this.setStatus(student.studentId, 'EX');
   }
 
+  /** Rechazo del servidor al crear la sesión (p. ej. SES_017): se muestra dentro del diálogo (V2B-132). */
+  readonly errorCrearSesion = signal<string | null>(null);
+
   openNewSessionModal(): void {
+    this.errorCrearSesion.set(null);
     this.isNewSessionModalOpen.set(true);
   }
 
@@ -1092,6 +1097,7 @@ export class AttendanceControlComponent {
       return;
     }
 
+    this.errorCrearSesion.set(null);
     this.isCreatingSession.set(true);
     this.sessionService
       .createSession(course.id, {
@@ -1137,8 +1143,10 @@ export class AttendanceControlComponent {
           }
         },
         error: (err: unknown) => {
+          const mensaje = getApiErrorMessage(err) || 'Error al programar la sesión.';
+          this.errorCrearSesion.set(mensaje);
           this.toastType.set('error');
-          this.toastMessage.set(getApiErrorMessage(err) || 'Error al programar la sesión.');
+          this.toastMessage.set(mensaje);
           this.showToast.set(true);
         },
       });

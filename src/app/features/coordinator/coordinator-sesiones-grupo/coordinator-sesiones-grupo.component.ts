@@ -65,6 +65,9 @@ export interface GrupoSesionesRef {
               <button type="button" class="px-3 py-1.5 rounded-lg bg-primary-600 text-white font-semibold" (click)="filtrarSesiones()">Filtrar</button>
             </div>
           </div>
+          @if (rangoInvertido()) {
+            <p role="alert" data-testid="rango-fechas-invertido" class="text-xs font-semibold text-danger-700">{{ mensajeRangoInvertido }}</p>
+          }
           @if (errorSesiones() && !cargandoSesiones()) {
             <app-error-carga [error]="errorSesiones()!" (reintentar)="cargarSesiones()" />
           } @else if (sesiones().length === 0 && !cargandoSesiones()) {
@@ -235,6 +238,9 @@ export class CoordinatorSesionesGrupoComponent implements OnInit, OnDestroy {
   errorSesiones = signal<LoadErrorState | null>(null);
   desde = signal('');
   hasta = signal('');
+  /** E2E V2B-140: «desde» posterior a «hasta» se avisa en pantalla (no solo con un toast) y no se filtra. */
+  readonly rangoInvertido = computed(() => !!this.desde() && !!this.hasta() && this.desde() > this.hasta());
+  readonly mensajeRangoInvertido = mensajeUi('UI_COORDINATOR_SESIONES_GRUPO_002');
   sesionSeleccionada = signal<SesionGrupoItem | null>(null);
 
   /** DEC-064: cancelación de una sesión manual por el coordinador. */
@@ -415,8 +421,8 @@ export class CoordinatorSesionesGrupoComponent implements OnInit, OnDestroy {
   }
 
   filtrarSesiones(): void {
-    if (this.desde() && this.hasta() && this.desde() > this.hasta()) {
-      this.toast.error(mensajeUi('UI_COORDINATOR_SESIONES_GRUPO_002'));
+    if (this.rangoInvertido()) {
+      this.toast.error(this.mensajeRangoInvertido);
       return;
     }
     this.paginaSesiones.set(1);

@@ -1,5 +1,5 @@
 import { FranjaHorario } from '../models/course.model';
-import { DIAS_SEMANA, franjaNueva, validarFranjas } from './franjas.util';
+import { DIAS_SEMANA, franjaNueva, nombreDiaVisible, validarFranjas } from './franjas.util';
 
 describe('franjas.util', () => {
   const franja = (dia: string, horaInicio: string, horaFin: string): FranjaHorario => ({ dia, horaInicio, horaFin });
@@ -33,5 +33,12 @@ describe('franjas.util', () => {
     expect(validarFranjas([franja('LU', '08:00', '10:00'), franja('LU', '09:00', '11:00')])).toBe(mensaje);
     expect(validarFranjas([franja('LU', '09:00', '11:00'), franja('LU', '08:00', '10:00')])).toBe(mensaje);
     expect(validarFranjas([franja('LU', '08:00', '12:00'), franja('LU', '09:00', '10:00')])).toBe(mensaje);
+  });
+
+  it('E2E ola 4: el nombre visible del día lleva tilde aunque el catálogo diga «Miercoles»', () => {
+    expect(nombreDiaVisible('MI', 'Miercoles')).toBe('Miércoles');
+    expect(nombreDiaVisible('SA', 'Sabado')).toBe('Sábado');
+    expect(nombreDiaVisible('XX', 'Otro')).toBe('Otro');
+    expect(nombreDiaVisible('XX')).toBe('XX');
   });
 });

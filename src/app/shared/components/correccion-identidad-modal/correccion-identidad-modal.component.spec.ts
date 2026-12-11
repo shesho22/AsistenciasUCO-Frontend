@@ -42,6 +42,20 @@ describe('CorreccionIdentidadModalComponent (HU159)', () => {
     expect(component.esValido()).toBeFalse();
   });
 
+  it('E2E F-20: un nombre con dígitos («Ana3») muestra el error en el campo y no deja guardar', () => {
+    component.documento.set({ valido: true, documento: null, motivo: 'Digitación' });
+    expect(component.esValido()).toBeTrue();
+
+    component.primerNombre.set('Ana3');
+    fixture.detectChanges();
+
+    expect(component.esValido()).toBeFalse();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('solo admite letras');
+    component.primerNombre.set('María-José');
+    component.segundoApellido.set("O'Neil");
+    expect(component.esValido()).toBeTrue();
+  });
+
   it('emite nombres, documento corregido y motivo', () => {
     const emitidos: CorregirIdentidadPayload[] = [];
     component.guardar.subscribe((p) => emitidos.push(p));

@@ -36,7 +36,11 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
       } @else if (service.kpis(); as k) {
         <div class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           <app-kpi-card etiqueta="Programas" [valor]="k.totalProgramas" />
-          <app-kpi-card etiqueta="Estudiantes con matrícula activa" [valor]="k.totalEstudiantes" />
+          <app-kpi-card
+            etiqueta="Estudiantes con matrícula activa"
+            [valor]="k.totalEstudiantes"
+            descripcion="Personas distintas; una persona con varias matrículas cuenta una vez."
+          />
           <app-kpi-card etiqueta="En riesgo" [valor]="k.estudiantesRiesgo" />
           <app-kpi-card
             etiqueta="Estudiantes en pérdida"
@@ -47,7 +51,12 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
           <app-kpi-card etiqueta="Retención por asistencia (período vigente)" [valor]="k.tasaRetencion" unidad="%" />
           <app-kpi-card etiqueta="Ausentismo" [valor]="k.porcentajeAusentismo" unidad="%" />
           <app-kpi-card etiqueta="Asistencia" [valor]="k.porcentajeAsistencia" unidad="%" />
-          <app-kpi-card [etiqueta]="'Aforo de grupos activos (' + k.matriculadosActivos + ' / ' + k.cupoTotal + ')'" [valor]="k.tasaAforo" unidad="%" />
+          <app-kpi-card
+            etiqueta="Aforo de grupos activos"
+            [valor]="k.tasaAforo"
+            unidad="%"
+            [descripcion]="k.matriculadosActivos + ' matrículas de ' + k.cupoTotal + ' cupos (cuenta matrículas, no personas)'"
+          />
         </div>
       }
       }

@@ -12,7 +12,7 @@ import {
   RegistroMatriculaQrPayload,
 } from '../../../core/models/matricula-qr.model';
 import { getPersonNameError } from '../../../core/validation/form-fields.util';
-import { parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
+import { getPasswordValidationError, parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
 import {
   CambioDatoPersona,
   CampoPersona,
@@ -120,11 +120,14 @@ const PIN_SEIS_DIGITOS = /^\d{6}$/;
               placeholderCorreo="nombre.apellido@uco.edu.co"
               (cambio)="alCambiarDato($event)"
             />
-            <app-form-field label="Contraseña" [required]="true" helperText="Mínimo 8 caracteres.">
+            <app-form-field label="Contraseña" [required]="true" helperText="Mínimo 8 caracteres, con mayúscula, minúscula, número y un carácter especial (!@#$%^&*()_+-=%).">
               <input name="password" type="password" maxlength="255" autocomplete="new-password" [ngModel]="password()" (ngModelChange)="password.set($event)" class="w-full px-3.5 py-2.5 bg-warm-50 border border-warm-200 rounded-xl text-sm text-warm-900 focus:outline-none focus:ring-2 focus:ring-primary-500/20" />
             </app-form-field>
             @if (password() !== '' && !passwordLongitudValida()) {
               <p class="text-xs text-danger-700" role="alert" data-testid="matricula-password-corta">La contraseña debe tener al menos 8 caracteres.</p>
+            }
+            @if (passwordLongitudValida() && passwordPoliticaError(); as politica) {
+              <p class="text-xs text-danger-700" role="alert" data-testid="matricula-password-politica">{{ politica }}</p>
             }
             <app-form-field label="Confirmar contraseña" [required]="true">
               <input name="confirmarPassword" type="password" autocomplete="new-password" [ngModel]="confirmarPassword()" (ngModelChange)="confirmarPassword.set($event)" class="w-full px-3.5 py-2.5 bg-warm-50 border border-warm-200 rounded-xl text-sm text-warm-900 focus:outline-none focus:ring-2 focus:ring-primary-500/20" />
@@ -238,6 +241,14 @@ export class MatriculaQrComponent implements OnInit {
     return this.password().length >= 8;
   }
 
+  /**
+   * E2E V2B-211: la misma política que el servidor aplica a una contraseña explícita (mayúscula, minúscula, número y carácter
+   * especial; no igual al documento). `null` si cumple o si aún no hay contraseña.
+   */
+  passwordPoliticaError(): string | null {
+    return this.password() === '' ? null : getPasswordValidationError(this.password(), this.numero()) ?? null;
+  }
+
   passwordsCoinciden(): boolean {
     return this.password() === this.confirmarPassword();
   }
@@ -297,6 +308,7 @@ export class MatriculaQrComponent implements OnInit {
       this.primerApellido().trim() !== '' &&
       this.correo().trim() !== '' &&
       this.passwordLongitudValida() &&
+      this.passwordPoliticaError() === null &&
       this.passwordsCoinciden()
     );
   }

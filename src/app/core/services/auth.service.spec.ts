@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { environment } from '../../../environments/environment';
 import { BrowserNavigator } from '../security/browser-navigator';
+import { CambiosSinGuardarService } from './cambios-sin-guardar.service';
 import { BASELINE_HTTP_TIMEOUT_MS, loadPending, savePending } from '../security/baseline-oidc';
 import { guardarRetornoQr, QR_RETORNO_STORAGE_KEY } from '../utils/qr-return-url.util';
 
@@ -700,6 +701,28 @@ describe('AuthService', () => {
       expect(new URL(navigatorSpy.assign.calls.mostRecent().args[0]).searchParams.get('prompt')).toBe('none');
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(await service.refreshAccessToken('cualquiera')).toBeFalse();
+    });
+
+    it('E2E F-03: con cambios sin guardar y el token aún vigente no redirige: lo devuelve; sin cambios renueva', async () => {
+      const cambios = TestBed.inject(CambiosSinGuardarService);
+      const token = makeJwt(basePayload({ exp: Math.floor(Date.now() / 1000) + 5 }));
+      service.token.set(token);
+      cambios.registrar('toma-1', 3);
+
+      expect(await service.getValidAccessToken(30)).toBe(token);
+      expect(navigatorSpy.assign).not.toHaveBeenCalled();
+
+      cambios.registrar('toma-1', 0);
+      expect(await service.getValidAccessToken(30)).toBeNull();
+      await waitUntil(() => navigatorSpy.assign.calls.count() === 1);
+    });
+
+    it('E2E F-03: con cambios sin guardar pero el token ya vencido se renueva (no hay alternativa)', async () => {
+      TestBed.inject(CambiosSinGuardarService).registrar('toma-1', 3);
+      service.token.set(makeJwt(basePayload({ exp: Math.floor(Date.now() / 1000) - 5 })));
+
+      expect(await service.getValidAccessToken(30)).toBeNull();
+      await waitUntil(() => navigatorSpy.assign.calls.count() === 1);
     });
 
     it('H-72: con la renovación silenciosa en curso y el token vencido lo informa; vigente o sin renovación, no', async () => {

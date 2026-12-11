@@ -181,6 +181,20 @@ describe('CoordinatorSesionesGrupoComponent (HU060/HU061)', () => {
     expect(texto).toContain('Inasistencia injustificada');
   });
 
+  it('E2E V2B-140: un rango invertido muestra el aviso en pantalla sin necesidad de filtrar', () => {
+    component.seleccionarGrupo(grupo);
+    http.expectOne((r) => r.url === `${API}/coordinador/grupos/grp-1/sesiones`).flush({ exitoso: true, datos: [], total: 0 });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="rango-fechas-invertido"]')).toBeNull();
+
+    component.desde.set('2026-03-01');
+    component.hasta.set('2026-02-01');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="rango-fechas-invertido"]')?.textContent)
+      .toContain('La fecha desde no puede ser posterior a la fecha hasta.');
+  });
+
   it('HU060: filtra sesiones por rango y rechaza un rango invertido sin consultar', () => {
     component.seleccionarGrupo(grupo);
     http.expectOne((r) => r.url === `${API}/coordinador/grupos/grp-1/sesiones`).flush({ exitoso: true, datos: [], total: 0 });

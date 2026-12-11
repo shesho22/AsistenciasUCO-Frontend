@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NEVER, of, throwError } from 'rxjs';
 import { ESPERA_BUSQUEDA_TOMA_MS, TomaAsistenciasComponent } from './toma-asistencias.component';
+import { CambiosSinGuardarService } from '../../../../core/services/cambios-sin-guardar.service';
 import { TomaAsistenciaService } from '../../../../core/services/toma-asistencia.service';
 import { RealtimeService } from '../../../../core/realtime/realtime.service';
 import {
@@ -207,6 +208,19 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     expect(tomas.consultarAsistenciasFiltradas.calls.mostRecent().args[2]).toBe(1);
   });
 
+  it('E2E F2: si la pagina quedo vacia y el servidor informa totalPaginas 0, vuelve a la primera', () => {
+    datos(Array.from({ length: 20 }, (_, i) => fila(`e${String(i).padStart(2, '0')}`, null)));
+    crear();
+    tomas.consultarAsistenciasFiltradas.and.callFake((_t, filtro, p, tam) => {
+      const r = servidor.consultar(filtro, p, tam);
+      return of(p === 2 ? { ...r, elementos: [], totalPaginas: 0 } : r);
+    });
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[aria-label="Página 2"]')!.click();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(tomas.consultarAsistenciasFiltradas.calls.mostRecent().args[2]).toBe(1);
+  });
+
   it('muestra el contador de marcados sobre el total', () => {
     crear();
     expect(texto('contador-marcados')).toContain('2 de 3');
@@ -233,6 +247,16 @@ describe('TomaAsistenciasComponent (CULM-001 UX toma)', () => {
     expect(texto('indicador-sin-guardar')).toContain('1 sin guardar');
     expect(texto('contador-marcados')).toContain('3 de 3');
     expect(conteos.at(-1)).toBe(1);
+  });
+
+  it('E2E F-03: las marcas sin guardar se registran para que la sesión no se renueve por redirección, y se liberan al destruir la toma', () => {
+    const registro = TestBed.inject(CambiosSinGuardarService);
+    crear();
+    expect(registro.hayCambios()).toBeFalse();
+    clic('estado-c-AN');
+    expect(registro.hayCambios()).toBeTrue();
+    fixture.destroy();
+    expect(registro.hayCambios()).toBeFalse();
   });
 
   it('volver al estado guardado deja de contar como cambio', () => {
