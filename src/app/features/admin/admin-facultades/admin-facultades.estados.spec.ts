@@ -124,9 +124,9 @@ describe('AdminFacultadesComponent (flujos de la pantalla desde el DOM)', () => 
 
     botonTexto('Nueva Facultad').click();
     await estable();
-    poner('#fac-institucion', 'inst-1', 'change');
-    poner('#fac-nombre', 'Facultad de Artes');
-    poner('#fac-decano', 'dec-2', 'change');
+    poner('[id="fac-institucion"]', 'inst-1', 'change');
+    poner('[id="fac-nombre"]', 'Facultad de Artes');
+    poner('[id="fac-decano"]', 'dec-2', 'change');
     botonTexto('Guardar Facultad').click();
     await estable();
     expect(admin['crearFacultad']).toHaveBeenCalledWith({ nombre: 'Facultad de Artes', idDecano: 'dec-2', idInstitucion: 'inst-1' });
@@ -137,7 +137,7 @@ describe('AdminFacultadesComponent (flujos de la pantalla desde el DOM)', () => 
   it('el menú de la fila: Editar abre el formulario con la facultad y Actualizar envía el cambio', async () => {
     await elegirAccion('facultad-editar');
     expect(el().textContent).toContain('Editar Facultad');
-    poner('#fac-nombre', 'Facultad Renombrada');
+    poner('[id="fac-nombre"]', 'Facultad Renombrada');
     botonTexto('Actualizar Facultad').click();
     await estable();
     expect(admin['actualizarFacultad']).toHaveBeenCalledWith('f1', { nombre: 'Facultad Renombrada', idDecano: 'dec-1' });
@@ -145,7 +145,7 @@ describe('AdminFacultadesComponent (flujos de la pantalla desde el DOM)', () => 
 
   it('el menú de la fila: Cambiar decano abre el modal, muestra la vista previa y Asignar actualiza la facultad', async () => {
     await elegirAccion('facultad-cambiar-decano');
-    poner('#fac-decano-directorio', 'dec-2', 'change');
+    poner('[id="fac-decano-directorio"]', 'dec-2', 'change');
     await estable();
     expect(el().textContent).toContain('María Pérez');
     botonTexto('Asignar a Facultad').click();
