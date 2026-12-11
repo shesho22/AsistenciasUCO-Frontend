@@ -60,6 +60,15 @@ describe('CorreccionDocumentoComponent (HU159)', () => {
         expect(ultimo().valido).toBe(true);
     });
 
+  it('TD-006: emite un pasaporte con letras recortado y en mayúsculas, y conserva los ceros a la izquierda', () => {
+    const c = crear(true);
+    c.numero.set(' pa00123 ');
+    c.motivo.set('Pasaporte');
+    fixture.detectChanges();
+    expect(ultimo().valido).toBe(true);
+    expect(ultimo().documento).toEqual({ idTipoIdentificacion: 't-cc', numeroIdentificacion: 'PA00123' });
+  });
+
     it('si cambia el documento exige motivo, avisa del usuario de acceso y emite el documento nuevo', () => {
         const c = crear(true);
         c.numero.set('2002');
@@ -70,13 +79,13 @@ describe('CorreccionDocumentoComponent (HU159)', () => {
 
         c.motivo.set('  Error de digitación  ');
         fixture.detectChanges();
-        expect(ultimo()).toEqual({ valido: true, documento: { idTipoIdentificacion: 't-cc', numeroIdentificacion: 2002 }, motivo: 'Error de digitación' });
+    expect(ultimo()).toEqual({ valido: true, documento: { idTipoIdentificacion: 't-cc', numeroIdentificacion: '2002' }, motivo: 'Error de digitación' });
 
         c.tipo.set('t-ti');
         c.numero.set('12a');
         fixture.detectChanges();
         expect(ultimo().valido).toBe(false);
-        expect(host().textContent).toContain('solo dígitos');
+    expect(host().textContent).toContain('entre 4 y 20 caracteres');
     });
 
     it('con motivoSiempre pide el motivo aunque el documento no cambie', () => {

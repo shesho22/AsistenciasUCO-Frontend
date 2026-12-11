@@ -22,7 +22,7 @@ export interface PerfilUsuario {
   idUsuario: string;
   codigoTipoIdentificacion: string | null;
   nombreTipoIdentificacion: string | null;
-  numeroIdentificacion: number | null;
+  numeroIdentificacion: string | null;
   primerNombre: string | null;
   segundoNombre: string | null;
   primerApellido: string | null;

@@ -45,7 +45,7 @@ describe('CoordinatorIndicatorsComponent: interacciones de la plantilla', () => 
   const alerta: AlertaTemprana = {
     idEstudiante: 'e-1',
     nombreCompleto: 'Ana Pérez',
-    numeroIdentificacion: 1017000001,
+    numeroIdentificacion: '1017000001',
     correo: 'ana@uco.edu.co',
     totalMatriculasActivas: 2,
     porcentajeInasistencia: 66.67,

@@ -42,7 +42,7 @@ type PlanEstudioApiDto = Partial<PlanEstudioItem> & {
 
 /** Estudiante del directorio del coordinador (O2-B2). */
 type EstudianteDirectorioApiDto = Partial<EstudianteDirectorioItem> & {
-  numeroIdentificacion?: string | number | null;
+  numeroIdentificacion?: string | null;
   nombrePrograma?: string;
 };
 
@@ -661,7 +661,7 @@ export class CoordinatorManagementService {
                 id: item.id,
                 idUsuario: item.id,
                 tipoIdentificacionId: '',
-                numeroIdentificacion: Number(item.documento) || 0,
+                numeroIdentificacion: item.documento ?? '',
                 primerApellido: '',
                 segundoApellido: '',
                 primerNombre: item.nombreCompleto,

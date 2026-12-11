@@ -126,7 +126,7 @@ describe('MatriculaQrComponent interacciones de la vista', () => {
         expect(component.tipoId()).toBe('cc-id');
         (q('matricula-registro-form') as HTMLFormElement).dispatchEvent(new Event('submit'));
         fixture.detectChanges();
-        expect(servicio.registrar).toHaveBeenCalledWith(expect.objectContaining({ token: TOKEN, primerNombre: 'Ana', numeroIdentificacion: 1017555444 }));
+        expect(servicio.registrar).toHaveBeenCalledWith(expect.objectContaining({ token: TOKEN, primerNombre: 'Ana', numeroIdentificacion: '1017555444' }));
         expect(q('matricula-exito')?.textContent).toContain('1017555444');
     });
 

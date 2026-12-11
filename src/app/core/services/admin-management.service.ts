@@ -29,7 +29,7 @@ interface DecanoApiDto {
   idUsuario?: string;
   tipoIdentificacion?: string;
   tipoIdentificacionId?: string;
-  numeroIdentificacion?: string | number | null;
+  numeroIdentificacion?: string | null;
   nombreCompleto?: string | null;
   primerNombre?: string | null;
   segundoNombre?: string | null;

@@ -13,7 +13,7 @@ describe('CoordinatorFichaModalComponent', () => {
     const base = `${environment.apiUrl}/coordinador/estudiantes/e-1`;
 
     const ficha: FichaEstudiante = {
-        idEstudiante: 'e-1', tipoIdentificacion: 'CC', numeroIdentificacion: 1017000001, primerNombre: 'Ana', segundoNombre: 'Maria', primerApellido: 'Pérez',
+    idEstudiante: 'e-1', tipoIdentificacion: 'CC', numeroIdentificacion: '1017000001', primerNombre: 'Ana', segundoNombre: 'Maria', primerApellido: 'Pérez',
         segundoApellido: 'Gómez', nombreCompleto: 'Ana Maria Pérez Gómez', correo: 'ana@uco.edu.co', estaActivoUsuario: true, idPrograma: 'p-1', nombrePrograma: 'Sistemas',
         resumenPorAsignatura: [{
                 idGrupo: 'g-1', codigoGrupo: 931001, idAsignatura: 'a-1', nombreAsignatura: 'Estructuras de Datos', codigoEstadoEstudiante: 'A', nombreEstadoEstudiante: 'activo',

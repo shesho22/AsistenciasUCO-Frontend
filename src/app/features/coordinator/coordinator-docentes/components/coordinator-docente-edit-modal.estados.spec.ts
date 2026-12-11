@@ -12,7 +12,7 @@ describe('CoordinatorDocenteEditModalComponent: interacción con la plantilla', 
     let component: CoordinatorDocenteEditModalComponent;
 
     const docente: DocentePrograma = {
-        idDocentePrograma: 'dp-1', idDocente: 'doc-1', idUsuario: 'u-1', codigoTipoIdentificacion: 'CC', numeroIdentificacion: 1017555444,
+        idDocentePrograma: 'dp-1', idDocente: 'doc-1', idUsuario: 'u-1', codigoTipoIdentificacion: 'CC', numeroIdentificacion: '1017555444',
         primerNombre: 'Jorge', segundoNombre: 'Luis', primerApellido: 'Henao', segundoApellido: null, nombreCompleto: 'Jorge Luis Henao',
         correo: 'jorge@uco.edu.co',
         fechaVinculacionUtc: '2026-10-22T10:00:00Z', totalGruposPrograma: 1, estaActivo: true,

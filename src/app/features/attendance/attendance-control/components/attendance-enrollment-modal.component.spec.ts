@@ -64,7 +64,7 @@ describe('AttendanceEnrollmentModalComponent', () => {
         primerApellido: 'Gómez',
         segundoApellido: 'Restrepo',
         nombreCompleto: 'Ana María Gómez Restrepo',
-        numeroIdentificacion: 1017123456,
+    numeroIdentificacion: '1017123456',
         correoEnmascarado: 'a***@uco.edu.co',
         codigoEstadoMatriculaGrupo: null,
         ...extra,
@@ -81,7 +81,7 @@ describe('AttendanceEnrollmentModalComponent', () => {
     it('A2-F-06 la búsqueda usa el grupo, el tipo y el documento exactos', () => {
         buscar(encontrado());
         expect(studentServiceSpy.searchStudentByIdentification).toHaveBeenCalledTimes(1);
-        expect(studentServiceSpy.searchStudentByIdentification).toHaveBeenCalledWith('grupo-7', 'tipo-cc', 1017123456);
+        expect(studentServiceSpy.searchStudentByIdentification).toHaveBeenCalledWith('grupo-7', 'tipo-cc', '1017123456');
     });
 
     it('A2-F-06 con resultado rellena los nombres y muestra el correo enmascarado de solo lectura', () => {
@@ -216,14 +216,14 @@ describe('AttendanceEnrollmentModalComponent', () => {
         expect(component.buscarEstudiante).toHaveBeenCalledTimes(2);
     });
 
-    it('buscarEstudiante no ejecuta búsqueda si falta tipo o el código tiene menos de 5 caracteres', () => {
+  it('buscarEstudiante no ejecuta búsqueda si falta tipo o el código no es un número de identificación válido (menos de 4 caracteres o con símbolos)', () => {
         component.docType.set('');
         component.code.set('123');
         component.buscarEstudiante();
         expect(studentServiceSpy.searchStudentByIdentification).not.toHaveBeenCalled();
 
         component.docType.set('tipo-cc');
-        component.code.set('abcde');
+    component.code.set('12-45');
         component.buscarEstudiante();
         expect(studentServiceSpy.searchStudentByIdentification).not.toHaveBeenCalled();
     });

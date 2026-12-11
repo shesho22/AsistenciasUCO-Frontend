@@ -23,14 +23,14 @@ const usuarioToken: User = {
     primerApellido: 'Token',
     institutionName: 'Universidad Católica de Oriente',
     status: 'active',
-    numeroIdentificacion: 999000111,
+  numeroIdentificacion: '999000111',
 };
 
 const perfilApi = (extra: Record<string, unknown> = {}) => ({
     idUsuario: 'usr-est',
     codigoTipoIdentificacion: 'CC',
     nombreTipoIdentificacion: 'Cédula de ciudadanía',
-    numeroIdentificacion: 1017000001,
+  numeroIdentificacion: '1017000001',
     primerNombre: 'Ana',
     segundoNombre: 'María',
     primerApellido: 'Pérez',

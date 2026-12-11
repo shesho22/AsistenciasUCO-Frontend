@@ -14,6 +14,7 @@ import {
 import { TipoIdentificacionApiDto } from '../../../core/api/models/tipo-identificacion-api-dto.model';
 import { getApiErrorMessage, getApiFieldErrors } from '../../../core/api/errors/api-error.util';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
 import { getPersonNameError, getPersonNamesError, getStaffEmailError } from '../../../core/validation/form-fields.util';
 import { StudentRegistrationConfigService } from '../../../core/services/student-registration-config.service';
 import {
@@ -25,13 +26,9 @@ import {
 const CLASE_INPUT =
   'w-full bg-white text-warm-900 border border-warm-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500';
 
-/** Mayor valor de un INT de Java/SQL Server: el backend recibe el documento como entero. */
-const MAXIMO_DOCUMENTO = 2_147_483_647;
-
-/** CERT-CULM001 (HU156): el documento es un entero positivo sin ceros a la izquierda que cabe en un INT. */
-function esDocumentoEntero(valor: string): boolean {
-  const texto = valor.trim();
-  return /^[1-9]\d*$/.test(texto) && texto.length <= 10 && Number(texto) <= MAXIMO_DOCUMENTO;
+/** TD-006: el documento es texto de 4 a 20 caracteres (letras A-Z y digitos), sin espacios. */
+function esDocumentoValido(valor: string): boolean {
+  return parseIdentificationNumber(valor).valid;
 }
 
 /** Campos del formulario que pueden mostrar el error de `details[].field` debajo de su input. */
@@ -230,17 +227,20 @@ export class AdmisionEstudianteModalComponent implements OnInit, OnDestroy {
   readonly errorGeneral = signal<string | null>(null);
   readonly erroresCampos = signal<Record<string, string>>({});
 
-  /** El documento tiene texto pero no es un entero válido: se explica por qué el botón está deshabilitado. */
+  /** El documento tiene texto pero no es válido: se explica por qué el botón está deshabilitado. */
   readonly documentoInvalido = computed(
-    () => this.numeroIdentificacion().trim().length > 0 && !esDocumentoEntero(this.numeroIdentificacion())
+    () => this.numeroIdentificacion().trim().length > 0 && !esDocumentoValido(this.numeroIdentificacion())
   );
+
+  private mensajeDocumentoInvalido(): string {
+    const r = parseIdentificationNumber(this.numeroIdentificacion());
+    return r.valid ? '' : r.error;
+  }
 
   readonly esValido = computed(() => {
     return (
       this.tipoIdentificacionId().trim().length > 0 &&
-      // CERT-CULM001 (HU156): el documento viaja como entero (INT en el backend), asi que solo se aceptan digitos sin
-      // ceros a la izquierda y hasta 2147483647.
-      esDocumentoEntero(this.numeroIdentificacion()) &&
+      esDocumentoValido(this.numeroIdentificacion()) &&
       this.primerNombre().trim().length > 0 &&
       this.primerApellido().trim().length > 0 &&
       this.correo().trim().length > 0 &&
@@ -265,7 +265,7 @@ export class AdmisionEstudianteModalComponent implements OnInit, OnDestroy {
   readonly erroresPersona = computed<Partial<Record<CampoPersona, string>>>(() => {
     const api = this.erroresCampos();
     const documento = api['numeroIdentificacion']
-      || (this.documentoInvalido() ? 'Escribe solo números, sin puntos, espacios ni ceros al inicio (máximo 2147483647).' : '');
+      || (this.documentoInvalido() ? this.mensajeDocumentoInvalido() : '');
     return {
       tipoIdentificacionId: api['tipoIdentificacionId'] ?? '',
       numeroIdentificacion: documento,
@@ -444,9 +444,8 @@ export class AdmisionEstudianteModalComponent implements OnInit, OnDestroy {
 
     const payload: AdmisionEstudianteRequest = {
       tipoIdentificacionId: this.tipoIdentificacionId(),
-      // CERT-CULM001 (HU156): el backend espera un entero (AdmitirEstudianteRequest.numeroIdentificacion: Integer);
-      // como texto respondia 400 FIELD_INVALID_TYPE y la admision fallaba siempre.
-      numeroIdentificacion: Number.parseInt(this.numeroIdentificacion().trim(), 10),
+      // TD-006: el documento viaja como texto normalizado (recortado y en mayusculas).
+      numeroIdentificacion: normalizarNumeroIdentificacion(this.numeroIdentificacion()),
       primerNombre: this.primerNombre().trim(),
       segundoNombre: this.segundoNombre().trim() || undefined,
       primerApellido: this.primerApellido().trim(),

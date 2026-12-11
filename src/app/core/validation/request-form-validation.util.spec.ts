@@ -1,23 +1,39 @@
 import { getPasswordValidationError, parseIdentificationNumber, validateInstitutionalEmail, } from './request-form-validation.util';
 
 describe('request form validation utilities', () => {
-    it('acepta una identificación válida y normaliza espacios', () => {
-        expect(parseIdentificationNumber(' 123456 ')).toEqual({ valid: true, value: 123456 });
+  it('acepta una identificación válida, la recorta y la pasa a mayúsculas', () => {
+    expect(parseIdentificationNumber(' 123456 ')).toEqual({ valid: true, value: '123456' });
+    expect(parseIdentificationNumber(' ab123456 ')).toEqual({ valid: true, value: 'AB123456' });
+  });
+
+  it('conserva los ceros a la izquierda y admite pasaportes con letras', () => {
+    expect(parseIdentificationNumber('0123456')).toEqual({ valid: true, value: '0123456' });
+    expect(parseIdentificationNumber('x1y2z3')).toEqual({ valid: true, value: 'X1Y2Z3' });
+  });
+
+  it('acepta los límites de 4 y 20 caracteres', () => {
+    expect(parseIdentificationNumber('1234')).toEqual({ valid: true, value: '1234' });
+    expect(parseIdentificationNumber('A'.repeat(20))).toEqual({ valid: true, value: 'A'.repeat(20) });
     });
 
     it('rechaza cada forma inválida de identificación', () => {
         const invalidInputs = [
             '',
-            '12A456',
-            '0123456',
-            '12345',
-            '12345678901',
-            '2147483648',
+      '   ',
+      '123',
+      'A'.repeat(21),
+      '12 3456',
+      '12-3456',
+      '12.3456',
+      '12_3456',
+      'ÁB1234',
+      'AÑ1234',
+      'straße1',
         ];
 
         for (const input of invalidInputs) {
             const result = parseIdentificationNumber(input);
-            expect(result.valid).toBe(false);
+            expect(result.valid, input).toBe(false);
             if (!result.valid) {
                 expect(result.error).toBeTruthy();
             }

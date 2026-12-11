@@ -5,7 +5,7 @@ import { FormFieldComponent } from '../../../../shared/components/form-field/for
 import { getSafeTextError } from '../../../../core/validation/form-fields.util';
 import { DatosPersona, CambioDatoPersona, CampoPersona, DatosPersonaComponent } from '../../../../shared/components/datos-persona/datos-persona.component';
 import { TipoIdentificacionItem } from '../../../../core/services/catalog.service';
-import { parseIdentificationNumber } from '../../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber } from '../../../../core/validation/request-form-validation.util';
 import { getPersonNameError, getPersonNamesError, getStaffEmailError } from '../../../../core/validation/form-fields.util';
 import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import {
@@ -264,7 +264,7 @@ export class DeanProgramaFormModalComponent implements OnInit {
     const jornada = this.idJornada();
     this.guardarConCoordinador.emit({
       tipoIdentificacionId: p.tipoIdentificacionId,
-      numeroIdentificacion: p.numeroIdentificacion.trim(),
+      numeroIdentificacion: normalizarNumeroIdentificacion(p.numeroIdentificacion),
       primerNombre: p.primerNombre.trim(),
       segundoNombre: p.segundoNombre.trim(),
       primerApellido: p.primerApellido.trim(),

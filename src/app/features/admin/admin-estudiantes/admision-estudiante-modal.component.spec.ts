@@ -178,7 +178,7 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
 
         expect(adminService.admitirEstudiante).toHaveBeenCalledWith({
             tipoIdentificacionId: 't-cc',
-            numeroIdentificacion: 1017000222,
+            numeroIdentificacion: '1017000222',
             primerNombre: 'Carlos',
             segundoNombre: 'Andrés',
             primerApellido: 'Pérez',
@@ -317,9 +317,9 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
     });
 
     // CERT-CULM001 (HU156): hallazgos de la certificación en pantalla del 2026-11-09.
-    it('envía el documento como entero, que es lo que espera el backend', () => {
+    it('TD-006: envía el documento como texto normalizado (recortado y en mayúsculas)', () => {
         adminService.admitirEstudiante.mockReturnValue(throwError(() => errorApi(409, 'ADS_002', 'Ya admitido.')));
-        component.numeroIdentificacion.set(' 970000301 ');
+        component.numeroIdentificacion.set(' ab0970301 ');
         component.primerNombre.set('QA');
         component.primerApellido.set('Admision');
         component.correo.set('qa.estudiante.admision@uco.edu.co');
@@ -328,21 +328,23 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
         component.onGuardar();
 
         const enviado = vi.mocked(adminService.admitirEstudiante).mock.lastCall![0];
-        expect(enviado.numeroIdentificacion).toBe(970000301);
-        expect(typeof enviado.numeroIdentificacion).toBe('number');
+        expect(enviado.numeroIdentificacion).toBe('AB0970301');
+        expect(typeof enviado.numeroIdentificacion).toBe('string');
     });
 
-    it('no deja guardar con un documento que no es un entero válido', () => {
+    it('TD-006: no deja guardar con un documento que no es texto de 4 a 20 letras y números', () => {
         component.primerNombre.set('QA');
         component.primerApellido.set('Admision');
         component.correo.set('qa@uco.edu.co');
         component.idPrograma.set('prog-1');
-        for (const invalido of ['abc', '12a4', '0123', '99999999999', '2147483648']) {
+        for (const invalido of ['abc', '12 34', '12-34', 'ÁB1234', 'A'.repeat(21)]) {
             component.numeroIdentificacion.set(invalido);
             expect(component.esValido(), invalido).toBe(false);
         }
-        component.numeroIdentificacion.set('2147483647');
-        expect(component.esValido()).toBe(true);
+        for (const valido of ['0123', '12a4', 'AB123456', 'A'.repeat(20)]) {
+            component.numeroIdentificacion.set(valido);
+            expect(component.esValido(), valido).toBe(true);
+        }
     });
 
     it('muestra el error del documento que devuelve la API en el campo', () => {
@@ -393,16 +395,16 @@ describe('AdmisionEstudianteModalComponent (HU156)', () => {
         expect(fixture.nativeElement.querySelector('input[type="password"]')).toBeNull();
     });
 
-    it('explica por qué no se puede admitir cuando el documento no es un número válido', () => {
+    it('explica por qué no se puede admitir cuando el documento no es válido (TD-006: letras y números, 4 a 20)', () => {
         const aviso = () => (Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="datos-persona"] [role="alert"]'))
-            .find((a) => a.textContent?.includes('solo números')) as HTMLElement | undefined) ?? null;
+            .find((a) => a.textContent?.includes('solo letras y números')) as HTMLElement | undefined) ?? null;
         fixture.detectChanges();
         expect(aviso()).toBeNull();
 
-        component.numeroIdentificacion.set('12a4');
+        component.numeroIdentificacion.set('12 4');
         fixture.detectChanges();
         expect(component.documentoInvalido()).toBe(true);
-        expect(aviso()!.textContent).toContain('solo números');
+        expect(aviso()!.textContent).toContain('solo letras y números');
 
         component.numeroIdentificacion.set('1017000111');
         fixture.detectChanges();

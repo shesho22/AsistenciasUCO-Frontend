@@ -16,7 +16,7 @@ describe('CoordinatorDocenteFormModalComponent: interacciones de la plantilla', 
     idDocente: 'doc-9',
     idUsuario: 'u-9',
     codigoTipoIdentificacion: 'CC',
-    numeroIdentificacion: 123,
+    numeroIdentificacion: '123',
     nombreCompleto: 'Maria Rostagno',
   };
 

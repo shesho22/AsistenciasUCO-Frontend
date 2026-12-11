@@ -24,6 +24,7 @@ import { TablaDatosComponent, TAMANO_PAGINA_TABLA } from '../../../shared/compon
 import { AccountAccessStatusComponent } from '../../../shared/components/account-access-status/account-access-status.component';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
 import {
+  normalizarNumeroIdentificacion,
   parseIdentificationNumber,
   validateInstitutionalEmail,
 } from '../../../core/validation/request-form-validation.util';
@@ -872,7 +873,7 @@ export class DeanCoordinadoresComponent implements OnInit {
     const payload = {
       // El tipo de documento elegido viaja al backend (antes se omitia y la BD guardaba siempre el tipo por defecto).
       tipoIdentificacionId: this.formData.tipoIdentificacionId,
-      numeroIdentificacion: this.formData.numeroIdentificacion.trim(),
+      numeroIdentificacion: normalizarNumeroIdentificacion(this.formData.numeroIdentificacion),
       primerNombre: pn,
       segundoNombre: (this.formData.segundoNombre || '').trim(),
       primerApellido: pa,

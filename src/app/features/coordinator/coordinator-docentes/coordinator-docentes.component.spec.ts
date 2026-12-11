@@ -38,7 +38,7 @@ describe('CoordinatorDocentesComponent', () => {
         idDocente: id,
         idUsuario: `u-${id}`,
         codigoTipoIdentificacion: 'CC',
-        numeroIdentificacion: 1017000000 + Number(id.replace(/\D/g, '') || 0),
+    numeroIdentificacion: '1017000000' + Number(id.replace(/\D/g, '') || 0),
         primerNombre: nombre,
         segundoNombre: null,
         primerApellido: 'Prueba',
@@ -77,7 +77,7 @@ describe('CoordinatorDocentesComponent', () => {
                 totalSignal.set(12);
                 return of({ exitoso: true, datos: docentesSignal(), total: 12 });
             }),
-            getCandidatosDocente: vi.fn().mockName('getCandidatosDocente').mockReturnValue(of({ exitoso: true, total: 1, datos: [{ idDocente: 'doc-9', idUsuario: 'u-9', codigoTipoIdentificacion: 'CC', numeroIdentificacion: 5, nombreCompleto: 'Maria Rostagno' } as DocenteCandidato] })),
+            getCandidatosDocente: vi.fn().mockName('getCandidatosDocente').mockReturnValue(of({ exitoso: true, total: 1, datos: [{ idDocente: 'doc-9', idUsuario: 'u-9', codigoTipoIdentificacion: 'CC', numeroIdentificacion: '5', nombreCompleto: 'Maria Rostagno' } as DocenteCandidato] })),
             vincularDocente: vi.fn().mockName('vincularDocente').mockReturnValue(of({ exitoso: true, mensajeUsuario: 'ok', datos: fila('doc-3', 'Nuevo') })),
             actualizarDocente: vi.fn().mockName('actualizarDocente').mockReturnValue(of({ exitoso: true, mensajeUsuario: 'Docente actualizado.', datos: fila('doc-1', 'Roberto') })),
             cambiarEstadoDocente: vi.fn().mockName('cambiarEstadoDocente').mockReturnValue(of({ exitoso: true, mensajeUsuario: 'Estado del docente actualizado.', datos: fila('doc-1', 'Roberto', false) })),

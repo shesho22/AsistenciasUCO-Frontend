@@ -49,7 +49,7 @@ export interface CursoMatriculaQr {
 /** Alta publica: credencial mas los datos de la persona. */
 export interface RegistroMatriculaQrPayload extends CredencialMatricula {
   idTipoIdentificacion: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   primerNombre: string;
   segundoNombre?: string;
   primerApellido: string;

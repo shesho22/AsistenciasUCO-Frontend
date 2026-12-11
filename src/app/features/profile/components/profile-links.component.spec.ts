@@ -12,7 +12,7 @@ const perfilApi = (vinculos: unknown[], extra: Record<string, unknown> = {}) => 
     idUsuario: 'usr-1',
     codigoTipoIdentificacion: 'CC',
     nombreTipoIdentificacion: 'Cédula',
-    numeroIdentificacion: 1017000001,
+  numeroIdentificacion: '1017000001',
     primerNombre: 'Ana',
     segundoNombre: null,
     primerApellido: 'Pérez',

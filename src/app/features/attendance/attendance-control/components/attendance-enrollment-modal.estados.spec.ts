@@ -25,7 +25,7 @@ describe('AttendanceEnrollmentModalComponent: estados de la plantilla', () => {
     primerApellido: 'Gómez',
     segundoApellido: 'Restrepo',
     nombreCompleto: 'Ana María Gómez Restrepo',
-    numeroIdentificacion: 1017123456,
+    numeroIdentificacion: '1017123456',
     correoEnmascarado: 'a***@uco.edu.co',
     codigoEstadoMatriculaGrupo: null,
     ...extra,

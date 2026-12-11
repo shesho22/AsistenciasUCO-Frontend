@@ -2,7 +2,7 @@ export interface EstudianteResumenApiDto {
   id: string;
   idUsuario: string;
   tipoIdentificacionId: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
 
   primerApellido: string;
   segundoApellido: string | null;

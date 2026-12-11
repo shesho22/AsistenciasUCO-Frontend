@@ -186,7 +186,7 @@ describe('MatriculaQrComponent (HU176B, página pública)', () => {
         expect(payload.token).toBe(TOKEN);
         expect(payload.pin).toBeUndefined();
         expect(payload.idTipoIdentificacion).toBe('cc-id');
-        expect(payload.numeroIdentificacion).toBe(1017555444);
+    expect(payload.numeroIdentificacion).toBe('1017555444');
         expect(payload.segundoNombre).toBeUndefined();
         expect(component.estado()).toBe('EXITO');
         expect(q('matricula-exito')?.textContent).toContain('1017555444');
@@ -211,8 +211,8 @@ describe('MatriculaQrComponent (HU176B, página pública)', () => {
         expect(q('matricula-exito')?.textContent).toContain('Ir a iniciar sesión');
     });
 
-    // DEC-073: nombres sin números ni signos y documento entero sin cero inicial.
-    it('DEC-073: no envía con nombres con números o signos ni con un documento que empieza en cero', async () => {
+  // DEC-073 y TD-006: nombres sin números ni signos y documento de 4 a 20 letras y números.
+  it('DEC-073: no envía con nombres con números o signos ni con un documento inválido', async () => {
         await crear({ t: TOKEN });
         component.mostrarRegistro();
         llenarFormulario();
@@ -223,13 +223,25 @@ describe('MatriculaQrComponent (HU176B, página pública)', () => {
         expect(component.formularioCompleto()).toBe(false);
 
         component.segundoApellido.set('');
-        component.numero.set('0123456');
-        expect(component.errorDocumento()).toBe('El campo Número de Identificación debe ser positivo y no comenzar con cero.');
+    component.numero.set('12 3');
+    expect(component.errorDocumento()).toBe('El número de identificación debe tener entre 4 y 20 caracteres, solo letras y números, sin espacios.');
         expect(component.formularioCompleto()).toBe(false);
 
         component.registrar();
         expect(servicio.registrar).not.toHaveBeenCalled();
     });
+
+  it('TD-006: envía el pasaporte con letras y la cédula con ceros a la izquierda como texto en mayúsculas', async () => {
+    await crear({ t: TOKEN });
+    component.mostrarRegistro();
+    llenarFormulario();
+    component.numero.set(' ab0012345 ');
+    expect(component.errorDocumento()).toBeNull();
+
+    component.registrar();
+
+    expect(vi.mocked(servicio.registrar).mock.lastCall![0].numeroIdentificacion).toBe('AB0012345');
+  });
 
     it('no envía el formulario si faltan datos obligatorios o la contraseña es corta', async () => {
         await crear({ t: TOKEN });

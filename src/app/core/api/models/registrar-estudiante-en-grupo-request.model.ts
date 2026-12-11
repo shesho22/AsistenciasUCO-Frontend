@@ -1,6 +1,6 @@
 export interface RegistrarEstudianteEnGrupoRequest {
   tipoIdentificacionId: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   primerNombre: string;
   segundoNombre?: string;
   primerApellido: string;

@@ -37,3 +37,7 @@ COPY: byte-for-byte (verified with cmp and sha256sum)
 - Uso: `scripts/check-simulador-rutas.mjs` (en `npm run verify`) comprueba el hash y que cada ruta HTTP que el frontend llama
   (metodo + ruta) este publicada por el backend. Para actualizarla: copiar de nuevo desde el backend, regenerar el `.sha256`
   (`sha256sum access-catalog.json > access-catalog.sha256`) y anotar aqui el commit.
+
+## OpenAPI golden path 2.0.0 (TD-006, 2026-12-11)
+- `openapi-golden-path.yaml`, `BACKEND_GOLDEN_PATH_CONTRACT.md` y sus `.sha256`: copia byte a byte de la rama `feat/td006-identificacion-texto` de Infra
+  (version 2.0.0 sobre la 1.9.0 de A1). `numeroIdentificacion` pasa de integer a string; ver `ADDENDUM_TD006_IDENTIFICACION_TEXTO.md` en Infra.

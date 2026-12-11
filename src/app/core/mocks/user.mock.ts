@@ -3,7 +3,7 @@ import { User, UserRole } from '../models/user.model';
 export const MOCK_USERS_BY_ROLE: Record<UserRole, User> = {
   ADMINISTRADOR: {
     id: 'A1B2C3D4-0000-0000-0000-000000000001',
-    numeroIdentificacion: 1017000100,
+    numeroIdentificacion: '1017000100',
     primerNombre: 'Carlos',
     segundoNombre: 'Alberto',
     primerApellido: 'Restrepo',
@@ -19,7 +19,7 @@ export const MOCK_USERS_BY_ROLE: Record<UserRole, User> = {
   },
   DECANO: {
     id: 'F1A2B3C4-0000-0000-0000-000000000001',
-    numeroIdentificacion: 1017000001,
+    numeroIdentificacion: '1017000001',
     primerNombre: 'Juan',
     segundoNombre: 'Carlos',
     primerApellido: 'Gómez',
@@ -35,7 +35,7 @@ export const MOCK_USERS_BY_ROLE: Record<UserRole, User> = {
   },
   COORDINADOR: {
     id: 'F1A2B3C4-0000-0000-0000-000000000002',
-    numeroIdentificacion: 1017000002,
+    numeroIdentificacion: '1017000002',
     primerNombre: 'Andrés',
     segundoNombre: 'Felipe',
     primerApellido: 'López',
@@ -51,7 +51,7 @@ export const MOCK_USERS_BY_ROLE: Record<UserRole, User> = {
   },
   DOCENTE: {
     id: 'F1A2B3C4-0000-0000-0000-000000000003',
-    numeroIdentificacion: 1017112233,
+    numeroIdentificacion: '1017112233',
     primerNombre: 'María',
     segundoNombre: 'Elena',
     primerApellido: 'Rostagno',
@@ -67,7 +67,7 @@ export const MOCK_USERS_BY_ROLE: Record<UserRole, User> = {
   },
   ESTUDIANTE: {
     id: 'F1A2B3C4-0000-0000-0000-000000000004',
-    numeroIdentificacion: 1017223344,
+    numeroIdentificacion: '1017223344',
     primerNombre: 'Carlos',
     segundoNombre: 'Andrés',
     primerApellido: 'Zapata',

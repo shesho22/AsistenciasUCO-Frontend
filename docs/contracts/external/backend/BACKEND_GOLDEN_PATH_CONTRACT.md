@@ -53,6 +53,8 @@ Historial golden path: 1.8.0 (E2E 2026-11-30, H-46): `SesionV2` agrega `tieneAsi
 
 Historial golden path: 1.9.0 (A1 Reglas, N5): `CancelacionSesion.tipo` agrega `COORDINADOR` (cancelación del coordinador o rechazo de una solicitud de sesión). Cambio aditivo en una enumeración de respuesta; ver `ADDENDUM_A1_COORDINADOR_CANCELACION.md`.
 
+Historial golden path: 2.0.0 (TD-006): `numeroIdentificacion` pasa de `integer` a `string` (4 a 20 caracteres, solo A-Z y 0-9, sin espacios, en mayúsculas) en el parámetro de consulta de `GET /api/v1/estudiantes` y en `EstudianteResumen`. Cambio incompatible de tipo; ver `ADDENDUM_TD006_IDENTIFICACION_TEXTO.md`.
+
 ## D. AttendanceStatus
 
 Dominio cerrado `AN | SJC | EX` (`RegistroAsistenciaSesionDomain.ESTADOS_VALIDOS`; DB: `RC_001` para códigos inexistentes). Escritura: otro valor → 400 `VALIDATION_ERROR`/`ERR_ESTADO_ASISTENCIA_INVALIDO` sin escrituras. Lectura: `AsistenciaConsultadaEntity` **falla cerrado** ante estado legacy/desconocido/ausente (DR-006, Opción A); no se traduce ni se oculta. Riesgo registrado: `RazonCausa` conserva códigos históricos (`CPI`, `CPVP`) que harían fallar el listado completo ([TD-045](../baseline/TECHNICAL_DEBT.md#td-045)).

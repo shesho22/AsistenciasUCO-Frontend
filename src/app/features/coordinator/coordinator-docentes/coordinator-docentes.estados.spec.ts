@@ -27,7 +27,7 @@ describe('CoordinatorDocentesComponent: interacción con la plantilla', () => {
     const el = () => fixture.nativeElement as HTMLElement;
 
     const fila = (id: string, nombre: string, activo = true): DocentePrograma => ({
-        idDocentePrograma: `dp-${id}`, idDocente: id, idUsuario: `u-${id}`, codigoTipoIdentificacion: 'CC', numeroIdentificacion: 1017000000 + Number(id.replace(/\D/g, '') || 0),
+        idDocentePrograma: `dp-${id}`, idDocente: id, idUsuario: `u-${id}`, codigoTipoIdentificacion: 'CC', numeroIdentificacion: String(1017000000 + Number(id.replace(/\D/g, '')) || 0),
         primerNombre: nombre, segundoNombre: null, primerApellido: 'Prueba', segundoApellido: null, nombreCompleto: `${nombre} Prueba`,
         correo: `${nombre.toLowerCase()}@uco.edu.co`, fechaVinculacionUtc: '2026-10-22T10:00:00Z', totalGruposPrograma: 2, estaActivo: activo,
     });

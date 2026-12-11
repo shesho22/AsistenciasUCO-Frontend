@@ -255,7 +255,7 @@ describe('CoordinatorStudentsComponent', () => {
 
     describe('semestre y programa del directorio', () => {
         const resumen = (extra: Record<string, unknown>) => ({
-            id: 'est-1', idUsuario: 'u-1', tipoIdentificacionId: '', numeroIdentificacion: 1017, primerApellido: '', segundoApellido: null,
+      id: 'est-1', idUsuario: 'u-1', tipoIdentificacionId: '', numeroIdentificacion: '1017', primerApellido: '', segundoApellido: null,
             primerNombre: '', segundoNombre: null, nombreCompleto: 'Ana Gomez', correo: 'ana@uco.edu.co', estaActivoUsuario: true, ...extra,
         });
         const cargar = (items: ReturnType<typeof resumen>[]) => {

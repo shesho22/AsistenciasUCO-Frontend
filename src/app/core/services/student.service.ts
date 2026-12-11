@@ -16,7 +16,7 @@ import { RegistrarEstudianteEnGrupoRequest } from '../api/models/registrar-estud
 export interface EnrollStudentFormValue {
   grupo: string;
   tipoDocumento: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   primerNombre: string;
   segundoNombre?: string;
   primerApellido: string;
@@ -170,7 +170,7 @@ export class StudentService {
   searchStudentByIdentification(
     grupoId: string,
     tipoIdentificacionId: string,
-    numeroIdentificacion: number
+    numeroIdentificacion: string
   ): Observable<ApiResponse<EstudianteBusquedaApiDto | null>> {
     if (environment.useFrontendMocks) {
       return of({ exitoso: true, datos: null }).pipe(delay(200));
@@ -181,7 +181,7 @@ export class StudentService {
       {
         params: {
           tipoIdentificacionId,
-          documento: numeroIdentificacion.toString(),
+          documento: numeroIdentificacion,
         },
       }
     );

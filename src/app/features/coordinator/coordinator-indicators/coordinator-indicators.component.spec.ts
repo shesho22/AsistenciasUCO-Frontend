@@ -34,7 +34,7 @@ describe('CoordinatorIndicatorsComponent', () => {
         totalDocentes: 4, gruposActivos: 3, cupoTotal: 90, matriculadosActivos: 60, tasaAforo: 66.67, estudiantesRegistrados: 120,
     };
     const alerta: AlertaTemprana = {
-        idEstudiante: 'e-1', nombreCompleto: 'Ana Pérez', numeroIdentificacion: 1017000001, correo: 'ana@uco.edu.co',
+    idEstudiante: 'e-1', nombreCompleto: 'Ana Pérez', numeroIdentificacion: '1017000001', correo: 'ana@uco.edu.co',
         totalMatriculasActivas: 2, porcentajeInasistencia: 66.67, faltasSinJustaCausa: 2, codigoPermanencia: 'PERDIDA', semaforo: 'ROJO',
     };
 

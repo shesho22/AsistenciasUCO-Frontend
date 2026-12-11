@@ -8,8 +8,8 @@ import { AforoGrupo, ComparativaPrograma } from '../models/dean-indicators.model
  * grupos del decano (rutas y campos del contrato). Las pantallas las piden al cargar: sin simularlas responderian 501.
  */
 const ALERTAS: AlertaTemprana[] = [
-  { idEstudiante: 'EST-MOCK-1', nombreCompleto: 'Ana Ruiz', numeroIdentificacion: 1017000111, correo: 'ana.ruiz@uco.edu.co', totalMatriculasActivas: 2, porcentajeInasistencia: 24, faltasSinJustaCausa: 4, codigoPermanencia: 'PERDIDA', semaforo: 'ROJO' },
-  { idEstudiante: 'EST-MOCK-2', nombreCompleto: 'Luis Gómez', numeroIdentificacion: 1017000112, correo: 'luis.gomez@uco.edu.co', totalMatriculasActivas: 1, porcentajeInasistencia: 16.5, faltasSinJustaCausa: 2, codigoPermanencia: 'RIESGO', semaforo: 'AMBAR' },
+  { idEstudiante: 'EST-MOCK-1', nombreCompleto: 'Ana Ruiz', numeroIdentificacion: '1017000111', correo: 'ana.ruiz@uco.edu.co', totalMatriculasActivas: 2, porcentajeInasistencia: 24, faltasSinJustaCausa: 4, codigoPermanencia: 'PERDIDA', semaforo: 'ROJO' },
+  { idEstudiante: 'EST-MOCK-2', nombreCompleto: 'Luis Gómez', numeroIdentificacion: '1017000112', correo: 'luis.gomez@uco.edu.co', totalMatriculasActivas: 1, porcentajeInasistencia: 16.5, faltasSinJustaCausa: 2, codigoPermanencia: 'RIESGO', semaforo: 'AMBAR' },
 ];
 
 const COMPARATIVA: ComparativaPrograma[] = [

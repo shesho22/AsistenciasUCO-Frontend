@@ -1,7 +1,7 @@
 export interface DocenteApiDto {
   id: string;
   idUsuario: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   nombreCompleto: string;
   estaActivoUsuario: boolean;
 }
@@ -9,7 +9,7 @@ export interface DocenteApiDto {
 export interface DocenteDetalleApiDto {
   id: string;
   idUsuario: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   nombreCompleto: string;
   estaActivoUsuario: boolean;
 }
@@ -17,7 +17,7 @@ export interface DocenteDetalleApiDto {
 export interface AsignacionDocenteApiDto {
   id: string;
   idUsuario: string;
-  numeroIdentificacion: number;
+  numeroIdentificacion: string;
   nombreCompleto: string;
   estaActivoUsuario: boolean;
 

@@ -9,7 +9,7 @@ export interface VinculoInstitucional {
 export interface User {
   id: string;
   tipoIdentificacionId?: string;
-  numeroIdentificacion?: number | string;
+  numeroIdentificacion?: string;
   primerNombre?: string;
   segundoNombre?: string;
   primerApellido?: string;
