@@ -169,6 +169,22 @@ describe('TeacherGrupoDecisionesComponent', () => {
     expect(el().querySelector('[data-testid="decisiones-tarjeta"]')).toBeNull();
   });
 
+  it('E2E N4/N13: un 503 ofrece Reintentar y, tras un reintento exitoso, el error desaparece', () => {
+    servicio.consultarDocente.and.returnValue(throwError(() => apiHttpError(503, 'Servicio no disponible.')));
+    crear();
+    expect(el().querySelector('[role="alert"]')?.textContent).toContain('Servicio no disponible.');
+    servicio.consultarDocente.and.returnValue(of(pagina([])));
+    (el().querySelector('[data-testid="decisiones-reintentar"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('E2E N4: un 403 no ofrece Reintentar', () => {
+    servicio.consultarDocente.and.returnValue(throwError(() => apiHttpError(403, 'Sin permiso.')));
+    crear();
+    expect(el().querySelector('[data-testid="decisiones-reintentar"]')).toBeNull();
+  });
+
   it('un 403 deja el mensaje del backend', () => {
     servicio.consultarDocente.and.returnValue(throwError(() => apiHttpError(403, 'Sin permiso.')));
     crear();

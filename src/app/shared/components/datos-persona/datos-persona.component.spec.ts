@@ -107,6 +107,17 @@ describe('DatosPersonaComponent', () => {
     expect(alertas).toEqual(['El primer nombre es obligatorio.', 'Correo invalido.']);
   });
 
+  it('E2E F-19: un documento de 5 dígitos muestra por qué no es válido; uno de 6 a 10 no muestra error', () => {
+    let host = crear({ ...VACIO, numeroIdentificacion: '12345' });
+    expect(host.textContent).toContain('entre 6 y 10 dígitos');
+
+    host = crear({ ...VACIO, numeroIdentificacion: '123456' });
+    expect(host.textContent).not.toContain('entre 6 y 10 dígitos');
+
+    host = crear(VACIO);
+    expect(host.querySelectorAll('[role="alert"]')).toHaveSize(0);
+  });
+
   it('puede omitir el documento (matricula) y el correo (persona existente)', () => {
     const host = crear(VACIO, { incluirDocumento: false, incluirCorreo: false });
 

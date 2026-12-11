@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { getPersonNameError } from '../../../core/validation/form-fields.util';
 import { ModalComponent } from '../modal/modal.component';
 import { CorreccionDocumentoComponent } from '../correccion-documento/correccion-documento.component';
 import {
@@ -33,15 +34,19 @@ const CLASE_CONTROL =
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="block text-xs font-semibold text-warm-700">Primer nombre *
             <input type="text" name="primerNombre" maxlength="50" [ngModel]="primerNombre()" (ngModelChange)="primerNombre.set($event)" [class]="claseControl" />
+            @if (errorCampo('primerNombre'); as e) { <span role="alert" class="block text-xs text-danger-600 mt-1">{{ e }}</span> }
           </label>
           <label class="block text-xs font-semibold text-warm-700">Segundo nombre
             <input type="text" name="segundoNombre" maxlength="50" [ngModel]="segundoNombre()" (ngModelChange)="segundoNombre.set($event)" [class]="claseControl" />
+            @if (errorCampo('segundoNombre'); as e) { <span role="alert" class="block text-xs text-danger-600 mt-1">{{ e }}</span> }
           </label>
           <label class="block text-xs font-semibold text-warm-700">Primer apellido *
             <input type="text" name="primerApellido" maxlength="50" [ngModel]="primerApellido()" (ngModelChange)="primerApellido.set($event)" [class]="claseControl" />
+            @if (errorCampo('primerApellido'); as e) { <span role="alert" class="block text-xs text-danger-600 mt-1">{{ e }}</span> }
           </label>
           <label class="block text-xs font-semibold text-warm-700">Segundo apellido
             <input type="text" name="segundoApellido" maxlength="50" [ngModel]="segundoApellido()" (ngModelChange)="segundoApellido.set($event)" [class]="claseControl" />
+            @if (errorCampo('segundoApellido'); as e) { <span role="alert" class="block text-xs text-danger-600 mt-1">{{ e }}</span> }
           </label>
         </div>
         <app-correccion-documento
@@ -78,8 +83,21 @@ export class CorreccionIdentidadModalComponent implements OnInit {
   readonly segundoApellido = signal('');
   readonly documento = signal<EstadoCorreccionDocumento>({ valido: false, documento: null, motivo: '' });
 
+  /** E2E F-20: mismas reglas de nombre que el servidor (letras, espacios, apóstrofo y guion; sin dígitos). */
+  readonly erroresNombre = computed(() => ({
+    primerNombre: getPersonNameError(this.primerNombre(), 'Primer nombre'),
+    segundoNombre: getPersonNameError(this.segundoNombre(), 'Segundo nombre'),
+    primerApellido: getPersonNameError(this.primerApellido(), 'Primer apellido'),
+    segundoApellido: getPersonNameError(this.segundoApellido(), 'Segundo apellido'),
+  }));
+
+  errorCampo(campo: 'primerNombre' | 'segundoNombre' | 'primerApellido' | 'segundoApellido'): string | null {
+    return this.erroresNombre()[campo];
+  }
+
   readonly esValido = computed(
     () =>
+      Object.values(this.erroresNombre()).every((e) => e === null) &&
       this.primerNombre().trim().length > 0 &&
       this.primerNombre().trim().length <= MAX_NOMBRE &&
       this.primerApellido().trim().length > 0 &&

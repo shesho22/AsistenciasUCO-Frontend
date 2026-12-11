@@ -26,6 +26,7 @@ import {
   withBaselineTimeout,
 } from '../security/baseline-oidc';
 import { BrowserNavigator } from '../security/browser-navigator';
+import { CambiosSinGuardarService } from './cambios-sin-guardar.service';
 import { esCodigoMensajeUi, mensajeUi } from '../messages/mensajes-ui';
 import { quitarBarrasFinales } from '../utils/barras-finales.util';
 
@@ -202,6 +203,7 @@ export class AuthService implements OnDestroy {
   /** True while a silent OIDC full-page navigation is taking the browser to the identity provider. */
   private authenticationRedirectPending = false;
   private readonly navigator = inject(BrowserNavigator);
+  private readonly cambiosSinGuardar = inject(CambiosSinGuardarService);
 
   // ── BroadcastChannel multi-pestaña ────────────────────────────────────────
   private readonly authChannel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
@@ -713,6 +715,12 @@ export class AuthService implements OnDestroy {
     }
 
     if (this.isBaselineMode()) {
+      // E2E ola 3 F-03: la renovación es una redirección completa; con cambios sin guardar (marcas de asistencia) y el
+      // token aún sin vencer se difiere: la petición sale con el token vigente (p. ej. el guardado) y la renovación se
+      // hace cuando ya no hay nada por perder. Con el token vencido no hay alternativa a renovar.
+      if (payload?.exp && payload.exp > nowSeconds && this.cambiosSinGuardar.hayCambios()) {
+        return currentToken;
+      }
       // Sin refresh token en JavaScript: el access token por expirar se renueva con una re-autenticación silenciosa
       // contra la sesión SSO (la página se redirige y vuelve a la misma ruta). Si la sesión SSO ya no existe, el
       // retorno `login_required` deja al usuario en el login.

@@ -102,6 +102,7 @@ describe('SesionAccionesComponent', () => {
       component.guardarAjuste(cambios);
 
       expect(avisos).toEqual([{ tipo: 'error', texto: mensaje }]);
+      expect(component.errorAjuste()).toBe(mensaje);
       expect(actualizadas).toBe(0);
       expect(component.sesionAjuste()).not.toBeNull();
       expect(component.guardandoAjuste()).toBeFalse();

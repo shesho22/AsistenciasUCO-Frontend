@@ -14,6 +14,10 @@ import {
 } from '../../../../core/models/role-management.model';
 import { CategoriaJustificacionItem } from '../../../../core/models/consultas-transversales.model';
 
+/** Largo del motivo del reclamo (HU005): mínimo 10 y máximo 300 caracteres. */
+export const JUSTIFICACION_MIN = 10;
+export const JUSTIFICACION_MAX = 300;
+
 @Component({
     selector: 'app-student-claim-form',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -103,9 +107,14 @@ import { CategoriaJustificacionItem } from '../../../../core/models/consultas-tr
                 [ngModel]="justificacion()"
                 (ngModelChange)="justificacion.set($event)"
                 rows="5"
+                [attr.maxlength]="justificacionMax"
+                data-testid="justificacion-reclamo"
                 placeholder="Escribe aquí con claridad los motivos de tu ausencia o retardo (ejemplo: cita médica con constancia, calamidad doméstica, representación institucional, retraso en transporte)..."
                 class="w-full p-4 bg-warm-50 border border-warm-200 rounded-xl text-sm text-warm-900 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 leading-relaxed"
               ></textarea>
+              <p data-testid="contador-justificacion" class="mt-1 text-xs text-right" [class.text-danger-700]="justificacionCorta() && justificacionLongitud() > 0" [class.text-warm-500]="!justificacionCorta() || justificacionLongitud() === 0">
+                {{ justificacionLongitud() }}/{{ justificacionMax }} · mínimo {{ justificacionMin }} caracteres
+              </p>
             </app-form-field>
 
             <!-- Carga de Archivos Adjuntos / Soportes Documentales -->
@@ -272,6 +281,11 @@ export class StudentClaimFormComponent {
 
   categoria = signal<CategoriaJustificacion>('');
   justificacion = signal<string>('');
+  /** E2E V2B-148/149: la regla de negocio es de 10 a 300 caracteres (el servidor admite hasta 300). */
+  readonly justificacionMin = JUSTIFICACION_MIN;
+  readonly justificacionMax = JUSTIFICACION_MAX;
+  readonly justificacionLongitud = computed(() => this.justificacion().trim().length);
+  readonly justificacionCorta = computed(() => this.justificacionLongitud() < JUSTIFICACION_MIN);
 
   readonly maximoSoportes = computed(() => this.configuracion()?.maximoSoportes ?? 3);
   /** PAR-05: limite del parametro ARCHIVO/TAMANIO_MAXIMO_BYTES (respaldo 5 MB), en MB, KB o bytes sin redondear. */
@@ -310,7 +324,7 @@ export class StudentClaimFormComponent {
   readonly faltaSoporteObligatorio = computed(() => this.requiereSoporte() && this.soportesListos().length === 0);
 
   readonly botonDesactivado = computed(() => {
-    if (!this.categoria() || !this.justificacion().trim()) return true;
+    if (!this.categoria() || this.justificacionCorta() || this.justificacionLongitud() > JUSTIFICACION_MAX) return true;
     if (this.submitting() || this.haySubidaEnCurso()) return true;
     if (this.superaMaximoSoportes()) return true;
     if (this.haySoporteRechazado()) return true;

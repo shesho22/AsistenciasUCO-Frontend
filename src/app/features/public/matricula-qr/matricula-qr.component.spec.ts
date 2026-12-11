@@ -243,6 +243,26 @@ describe('MatriculaQrComponent (HU176B, página pública)', () => {
     expect(q('matricula-enviar')?.hasAttribute('disabled')).toBeTrue();
   });
 
+  it('E2E V2B-211: una contraseña débil («aaaaaaaa») o igual al documento avisa la política y bloquea el envío', async () => {
+    await crear({ t: TOKEN });
+    component.mostrarRegistro();
+    llenarFormulario();
+    for (const debil of ['aaaaaaaa', component.numero()]) {
+      component.password.set(debil);
+      component.confirmarPassword.set(debil);
+      fixture.detectChanges();
+      expect(component.passwordPoliticaError()).not.toBeNull();
+      expect(component.formularioCompleto()).toBeFalse();
+      expect(q('matricula-password-politica')).not.toBeNull();
+      expect(q('matricula-enviar')?.hasAttribute('disabled')).toBeTrue();
+    }
+    component.password.set('Clave-segura-1');
+    component.confirmarPassword.set('Clave-segura-1');
+    fixture.detectChanges();
+    expect(component.passwordPoliticaError()).toBeNull();
+    expect(q('matricula-password-politica')).toBeNull();
+  });
+
   it('exige confirmar la contraseña: si no coincide avisa y bloquea el envío', async () => {
     await crear({ t: TOKEN });
     component.mostrarRegistro();

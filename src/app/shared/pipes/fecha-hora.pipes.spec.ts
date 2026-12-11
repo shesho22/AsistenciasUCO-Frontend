@@ -4,6 +4,27 @@ describe('pipes de fecha y hora (formato unico)', () => {
   const BOGOTA = 'America/Bogota';
   const instante = '2026-11-12T13:00:00Z'; // 08:00 en Bogota (UTC-5)
 
+  describe('zona del navegador por defecto (E2E-OLA4-ZONA)', () => {
+    it('sin zona explicita todo se presenta en la zona del navegador (Asia/Tokyo simulada)', () => {
+      const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+      spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').and.callFake(function (this: Intl.DateTimeFormat) {
+        return { ...original.call(this), timeZone: 'Asia/Tokyo' } as Intl.ResolvedDateTimeFormatOptions;
+      });
+      expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('Asia/Tokyo');
+      // La zona la decide el navegador: con zona explicita (la que entrega SessionTimeZoneService) 19:00 en Bogota son las 09:00 del dia siguiente en Tokio.
+      const inicio = '2026-10-19T00:00:00Z';
+      const fin = '2026-10-19T03:00:00Z';
+      expect(new FechaCortaPipe().transform(inicio, 'Asia/Tokyo')).toBe('lun 19 oct');
+      expect(new HoraCortaPipe().transform(inicio, 'Asia/Tokyo')).toBe('09:00');
+      expect(new RangoHorarioPipe().transform(inicio, fin, 'Asia/Tokyo')).toBe('09:00–12:00');
+      expect(new FechaHoraCortaPipe().transform(inicio, 'Asia/Tokyo')).toBe('lun 19 oct, 09:00');
+    });
+    it('una fecha civil no se desplaza aunque se pida otra zona', () => {
+      expect(new FechaCortaPipe().transform('2026-11-12', 'Asia/Tokyo')).toBe('jue 12 nov');
+      expect(new FechaCortaPipe().transform('2026-11-12', 'UTC')).toBe('jue 12 nov');
+    });
+  });
+
   describe('fechaCorta', () => {
     const pipe = new FechaCortaPipe();
     it('formatea dia abreviado, numero y mes', () => {

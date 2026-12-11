@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { RealtimeService } from '../../../../core/realtime/realtime.service';
+import { REALTIME_EVENT_TYPE, RealtimeEvent } from '../../../../core/realtime/model/realtime-event.model';
 import { StudentCourseDetailComponent } from './student-course-detail.component';
 import {
   MateriaEstudianteItem,
@@ -566,5 +569,41 @@ describe('StudentCourseDetailComponent: puntos de control', () => {
     fixture.componentRef.setInput('sesiones', [crearSesion({ id: 'x', estado: 'CANCELADA', tomas: [toma(1)] })]);
     fixture.detectChanges();
     expect(el('tomas-x')).toBeNull();
+  });
+});
+
+describe('StudentCourseDetailComponent: tiempo real (E2E ola 3 F-01)', () => {
+  let fixture: ComponentFixture<StudentCourseDetailComponent>;
+  let component: StudentCourseDetailComponent;
+  let eventos: Subject<RealtimeEvent>;
+
+  const evento = (type: string): RealtimeEvent =>
+    ({ eventId: type, type, occurredAt: '2026-12-09T13:00:00Z', correlationId: null, payload: { grupo: 'g1', sesion: 's1' } }) as unknown as RealtimeEvent;
+
+  beforeEach(async () => {
+    eventos = new Subject<RealtimeEvent>();
+    const realtime = jasmine.createSpyObj<RealtimeService>('RealtimeService', ['startForGroup', 'stop', 'events']);
+    realtime.events.and.returnValue(eventos.asObservable());
+    await TestBed.configureTestingModule({
+      imports: [StudentCourseDetailComponent],
+      providers: [{ provide: RealtimeService, useValue: realtime }],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(StudentCourseDetailComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('materia', crearMateria({ nombre: 'Redes' }));
+    fixture.detectChanges();
+    spyOn(component.retry, 'emit');
+  });
+
+  it('recarga el detalle cuando el docente marca una toma (ASISTENCIAS_TOMA_ACTUALIZADAS)', () => {
+    eventos.next(evento(REALTIME_EVENT_TYPE.ASISTENCIAS_TOMA_ACTUALIZADAS));
+    expect(component.retry.emit).toHaveBeenCalledTimes(1);
+  });
+
+  it('sigue recargando con ASISTENCIAS_SESION_ACTUALIZADAS e ignora eventos ajenos al detalle', () => {
+    eventos.next(evento(REALTIME_EVENT_TYPE.ASISTENCIAS_SESION_ACTUALIZADAS));
+    eventos.next(evento(REALTIME_EVENT_TYPE.TOMA_ABIERTA));
+    expect(component.retry.emit).toHaveBeenCalledTimes(1);
   });
 });

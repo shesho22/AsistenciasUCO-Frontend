@@ -66,6 +66,24 @@ describe('AdminCierreMasivoComponent (F-ADM-006, F-ADM-007, F-ADM-014)', () => {
     fixture.detectChanges();
   });
 
+  it('E2E F-23: un período cuyo cierre ya consta en el historial no se ofrece en el selector', () => {
+    (coordServiceSpy as unknown as { _periodosSignal: { set(v: unknown): void } })._periodosSignal.set([
+      { id: 'p-a', codigo: '2026-1', nombre: '2026-1', fechaInicio: '', fechaFin: '', estado: 'CERRADO', esActual: false },
+      { id: 'p-b', codigo: '2026-2', nombre: '2026-2', fechaInicio: '', fechaFin: '', estado: 'ACTIVO', esActual: true },
+      { id: 'p-c', codigo: '2025-2', nombre: '2025-2', fechaInicio: '', fechaFin: '', estado: 'CERRADO', esActual: false },
+    ]);
+    adminServiceSpy.getHistorialCierresPagina.and.returnValue(of(paginaDe([
+      { id: 'r1', periodoCodigo: '2026-1', fechaEjecucion: '2026-12-10T15:00:00Z', totalEstudiantesProcesados: 1, totalMateriasAfectadas: 1, totalAprobadosAsistencia: 1, totalReprobadosFallas: 0, estado: 'COMPLETADO', ejecutadoPor: 'admin' },
+      { id: 'r2', periodoCodigo: '2025-2', fechaEjecucion: '2026-06-10T15:00:00Z', totalEstudiantesProcesados: 1, totalMateriasAfectadas: 1, totalAprobadosAsistencia: 1, totalReprobadosFallas: 0, estado: 'REVERTIDO', ejecutadoPor: 'admin' },
+    ])));
+    component.cargarHistorial();
+    fixture.detectChanges();
+
+    expect(component.periodosCerrables().map((p) => p.codigo)).toEqual(['2026-2', '2025-2']);
+    const opciones = Array.from((el().querySelector('#cierre-periodo') as HTMLSelectElement).options).map((o) => o.value);
+    expect(opciones).toEqual(['', 'p-b', 'p-c']);
+  });
+
   it('carga los períodos al abrirse', () => {
     expect(coordServiceSpy.cargarPeriodosAcademicosBase).toHaveBeenCalled();
   });

@@ -406,8 +406,10 @@ export class StudentCourseDetailComponent implements OnDestroy {
       sub.add(
         events$.subscribe((evt) => {
           if (!evt) return;
+          // E2E ola 3 F-01: la marca del docente en una toma llega como ASISTENCIAS_TOMA_ACTUALIZADAS (grupo completo).
           if (
             evt.type === REALTIME_EVENT_TYPE.ASISTENCIAS_SESION_ACTUALIZADAS ||
+            evt.type === REALTIME_EVENT_TYPE.ASISTENCIAS_TOMA_ACTUALIZADAS ||
             evt.type === REALTIME_EVENT_TYPE.REVISION_CANCELACION_RESOLUCION ||
             evt.type === REALTIME_EVENT_TYPE.REVISION_CANCELACION_RESUELTA
           ) {

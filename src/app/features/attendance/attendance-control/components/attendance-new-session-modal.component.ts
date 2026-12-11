@@ -57,6 +57,9 @@ export interface NuevaSesionSolicitud {
         <p class="text-[11px] text-primary-800 bg-primary-50 border border-primary-100 rounded-lg px-3 py-2">
           Las fechas y horas se interpretan en la zona IANA activa: <strong>{{ timeZone.zone() }}</strong>.
         </p>
+        @if (errorMensaje(); as mensaje) {
+          <p role="alert" data-testid="error-sesion" class="text-xs font-medium text-danger-800 bg-danger-50 border border-danger-200 rounded-lg px-3 py-2 break-words">{{ mensaje }}</p>
+        }
         @if (avisoZona(); as aviso) {
           <p role="alert" data-testid="aviso-zona-cambiada" class="text-xs text-warning-800 bg-warning-50 border border-warning-200 rounded-lg px-3 py-2">
             {{ aviso }}
@@ -145,6 +148,8 @@ export class AttendanceNewSessionModalComponent {
   isOpen = input.required<boolean>();
   course = input<Course | null | undefined>(null);
   isCreating = input<boolean>(false);
+  /** E2E V2B-132: el rechazo del servidor (p. ej. SES_017 de cruce) se muestra dentro del diálogo, no solo en un aviso detrás de él. */
+  errorMensaje = input<string | null>(null);
   /** Con una sesión el modal ajusta su horario (precargado en la zona activa); sin ella crea una nueva. */
   sesion = input<ClassSession | null>(null);
 

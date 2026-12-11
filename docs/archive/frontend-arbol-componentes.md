@@ -1,4 +1,6 @@
-﻿# 🌳 Árbol de Componentes y Arquitectura Frontend — Gestión de Asistencia UCO
+> Histórico (2026-12-10). Vigente: [`MAPA_COMPONENTES_FRONTEND.md`](../MAPA_COMPONENTES_FRONTEND.md) y `src/app/`.
+
+# 🌳 Árbol de Componentes y Arquitectura Frontend — Gestión de Asistencia UCO
 
 > **Tecnología:** Angular 19 / TypeScript 5.5+ / Tailwind CSS v4  
 > **Patrón:** Standalone Components, Angular Signals, ChangeDetectionStrategy.OnPush, Slots (`ng-content`), Clean UI Architecture  

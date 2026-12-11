@@ -618,11 +618,14 @@ export class CoordinatorGroupsComponent implements OnInit {
     if (this.modo() === 'CREAR' && !this.form.idAsignatura) {
       return 'Seleccione la asignatura.';
     }
-    if (!this.form.codigo || Number(this.form.codigo) < 1 || !this.form.nombre.trim()) {
+    const codigoVacio = this.form.codigo === null || this.form.codigo === undefined || `${this.form.codigo}`.trim() === '';
+    if (codigoVacio || !this.form.nombre.trim()) {
       return 'El código y el nombre del grupo son obligatorios.';
     }
-    // DEC-073: código entero positivo y nombre en texto seguro (sin < > ni comillas).
-    if (!Number.isInteger(Number(this.form.codigo))) {
+    // DEC-073: código entero positivo (0, negativos y decimales son «número entero mayor que cero», V2B-049) y nombre en
+    // texto seguro (sin < > ni comillas).
+    const codigo = Number(this.form.codigo);
+    if (!Number.isInteger(codigo) || codigo < 1) {
       return 'El código del grupo debe ser un número entero mayor que cero.';
     }
     const nombreError = getSafeTextError(this.form.nombre, 'Nombre del grupo');

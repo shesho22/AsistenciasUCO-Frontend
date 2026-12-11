@@ -175,8 +175,16 @@ export class AdminCierreMasivoComponent implements OnInit {
     () => undefined
   );
   periodos = this.coordService.periodos;
-  /** E2E P3 F-23: solo se ofrecen los períodos cuyo cierre masivo aún no se ejecutó (lo informa la base con `cierreEjecutado`). */
-  periodosCerrables = computed(() => this.periodos().filter((p) => !p.cierreEjecutado));
+  /**
+   * E2E F-23 (integracion de fix/e2e-frontend-olas y fix/e2e-p3-alcance-realtime): no se ofrece un periodo cuyo cierre
+   * masivo ya ejecuto la base (`cierreEjecutado`, P3) ni uno cuyo cierre consta en el historial cargado y no fue revertido
+   * (olas). El `estado` CERRADO del periodo es por fecha de fin y no sirve de filtro; para periodos mas antiguos que la pagina
+   * cargada del historial, el servidor rechaza el cierre repetido.
+   */
+  readonly periodosCerrables = computed(() => {
+    const yaCerrados = new Set(this.listado.filas().filter((r) => r.estado !== 'REVERTIDO').map((r) => r.periodoCodigo));
+    return this.periodos().filter((p) => !p.cierreEjecutado && !yaCerrados.has(p.codigo));
+  });
 
   private readonly sincronizarPeriodo = effect(() => {
     this.actualizarPeriodoSeleccionado();
