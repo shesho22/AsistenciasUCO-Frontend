@@ -12,7 +12,7 @@ export type AttendanceWindowState = 'ABIERTA' | 'NO_INICIADA' | 'CERRADA' | 'IND
 type SessionWindow = Pick<ClassSession, 'estadoTemporal' | 'fechaHoraInicio' | 'fechaHoraFin'> & Pick<Partial<ClassSession>, 'estado'>;
 
 export const ATTENDANCE_WINDOW_MESSAGES: Record<Exclude<AttendanceWindowState, 'ABIERTA'>, string> = {
-  NO_INICIADA: 'La sesión aún no ha iniciado; la asistencia solo se registra durante la sesión.',
+  NO_INICIADA: 'La sesión aún no ha iniciado; la asistencia se registra cuando se abre su ventana de registro.',
   CERRADA: 'La sesión ya finalizó; la asistencia solo puede modificarse mediante un reclamo.',
   INDETERMINADA: 'El horario de la sesión no está confirmado; no es posible registrar asistencia.',
   CANCELADA: 'La sesión está cancelada; no es posible registrar asistencia.',
