@@ -1,7 +1,11 @@
 import type { MockedObject } from "vitest";
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
+import { Type } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { TeacherGruposListComponent } from './components/teacher-grupos-list.component';
+import { TeacherGrupoHubComponent } from './components/teacher-grupo-hub.component';
+import { TeacherMatriculaModalComponent } from './components/modals/teacher-matricula-modal.component';
+import { TeacherRetiroEstudianteModalComponent } from './components/modals/teacher-retiro-estudiante-modal.component';
 import { convertToParamMap, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -921,6 +925,147 @@ describe('TeacherGruposComponent', () => {
             revisiones.consultarDocente.mockClear();
             component.volverALista();
             expect(revisiones.consultarDocente).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('eventos de la lista, del hub y de los modales', () => {
+        const hijo = <T,>(tipo: Type<T>) => fixture.debugElement.query(By.directive(tipo));
+
+        async function resolverDefers(): Promise<void> {
+            for (let i = 0; i < 3; i++) {
+                for (const bloque of await fixture.getDeferBlocks()) {
+                    await bloque.render(DeferBlockState.Complete);
+                }
+                fixture.detectChanges();
+            }
+        }
+
+        it('la lista: buscar espera 300 ms, el nivel, la página y el tamaño se piden al servidor', () => {
+            vi.useFakeTimers();
+            try {
+                const lista = hijo(TeacherGruposListComponent);
+                courseService.getTeacherCoursesPage.mockClear();
+                lista.triggerEventHandler('searchQueryChange', 'arq');
+                expect(courseService.getTeacherCoursesPage).not.toHaveBeenCalled();
+                vi.advanceTimersByTime(300);
+                expect(courseService.getTeacherCoursesPage).toHaveBeenLastCalledWith(expect.objectContaining({ busqueda: 'arq' }));
+
+                lista.triggerEventHandler('nivelFormativoChange', 'TP-PRE');
+                expect(courseService.getTeacherCoursesPage).toHaveBeenLastCalledWith(expect.objectContaining({ idTipoPrograma: 'TP-PRE' }));
+                lista.triggerEventHandler('paginaChange', 2);
+                expect(courseService.getTeacherCoursesPage).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 2 }));
+                lista.triggerEventHandler('tamanoPaginaChange', 30);
+                expect(courseService.getTeacherCoursesPage).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 1, tamano: 30 }));
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('la lista: ver decisiones de un grupo lo abre, y asistencia y tomar asistencia navegan', () => {
+            const lista = hijo(TeacherGruposListComponent);
+            lista.triggerEventHandler('verDecisionesDeGrupo', 'crs-1');
+            expect(courseService.getTeacherCourseById).toHaveBeenCalledWith('crs-1');
+            expect(component.vistaActual()).toBe('HUB_GRUPO');
+            component.volverALista();
+            fixture.detectChanges();
+
+            const lista2 = hijo(TeacherGruposListComponent);
+            lista2.triggerEventHandler('irAsistencia', undefined);
+            expect(router.navigate).toHaveBeenCalledWith(['/app/asistencia']);
+            lista2.triggerEventHandler('tomarAsistencia', course);
+            expect(router.navigate).toHaveBeenCalledWith(['/app/asistencia'], { queryParams: { courseId: 'crs-1' } });
+        });
+
+        it('la lista: un grupo que no se puede abrir avisa con un toast', () => {
+            courseService.getTeacherCourseById.mockReturnValue(throwError(() => new Error('falla')));
+            const toast = TestBed.inject(ToastService);
+            const espia = vi.spyOn(toast, 'error');
+            hijo(TeacherGruposListComponent).triggerEventHandler('verDecisionesDeGrupo', 'otro');
+            expect(espia).toHaveBeenCalled();
+            expect(component.vistaActual()).toBe('LISTA');
+        });
+
+        it('el hub: cada evento del grupo abierto llega a su acción', async () => {
+            component.verHubGrupo(course);
+            fixture.detectChanges();
+            await resolverDefers();
+            const hub = hijo(TeacherGrupoHubComponent);
+            expect(hub).toBeTruthy();
+
+            hub.triggerEventHandler('subPestanaHubChange', 'ESTUDIANTES');
+            expect(component.subPestanaHub()).toBe('ESTUDIANTES');
+
+            studentService.getPadronGrupoPagina.mockClear();
+            hub.triggerEventHandler('paginaPadronChange', 2);
+            expect(studentService.getPadronGrupoPagina).toHaveBeenLastCalledWith('crs-1', expect.objectContaining({ pagina: 2 }));
+            hub.triggerEventHandler('tamanoPadronChange', 30);
+            expect(studentService.getPadronGrupoPagina).toHaveBeenLastCalledWith('crs-1', expect.objectContaining({ pagina: 1, tamano: 30 }));
+            hub.triggerEventHandler('busquedaPadronChange', 'ana');
+            expect(studentService.getPadronGrupoPagina).toHaveBeenLastCalledWith('crs-1', expect.objectContaining({ busqueda: 'ana' }));
+
+            claimService.getReclamosDocentePorGrupo.mockClear();
+            claimService.getReclamosDocentePorGrupo.mockReturnValue(throwError(() => ({ status: 500 })));
+            hub.triggerEventHandler('paginaReclamosChange', 2);
+            expect(claimService.getReclamosDocentePorGrupo).toHaveBeenLastCalledWith('crs-1', { pagina: 2, tamano: 15 });
+            expect(component.estadoCargaReclamos()).toBe('SERVER_ERROR');
+            claimService.getReclamosDocentePorGrupo.mockClear();
+            claimService.getReclamosDocentePorGrupo.mockReturnValue(of({ exitoso: true, datos: [], total: 0 }));
+            hub.triggerEventHandler('reintentarReclamos', undefined);
+            expect(claimService.getReclamosDocentePorGrupo).toHaveBeenCalled();
+            expect(component.estadoCargaReclamos()).toBe('LOADED');
+
+            hub.triggerEventHandler('irReclamos', undefined);
+            expect(router.navigate).toHaveBeenCalledWith(['/app/docente/reclamos'], { queryParams: { grupo: 'crs-1' } });
+            hub.triggerEventHandler('irAsistencia', course);
+            expect(router.navigate).toHaveBeenCalledWith(['/app/asistencia'], { queryParams: { courseId: 'crs-1' } });
+            hub.triggerEventHandler('proyectarQr', course);
+            if (component.sessionQrEnabled) {
+                expect(router.navigate).toHaveBeenCalledWith(['/app/asistencia'], { queryParams: { courseId: 'crs-1', accion: 'proyectar-qr' } });
+            }
+
+            hub.triggerEventHandler('volver', undefined);
+            expect(component.vistaActual()).toBe('LISTA');
+            expect(component.selectedCourse()).toBeNull();
+        });
+
+        it('el hub: matricular abre el modal, que se cierra o recarga el padrón al matricular', async () => {
+            component.verHubGrupo(course);
+            fixture.detectChanges();
+            await resolverDefers();
+            hijo(TeacherGrupoHubComponent).triggerEventHandler('matricular', course);
+            fixture.detectChanges();
+            await resolverDefers();
+            expect(component.modalMatriculaGrupoVisible()).toBe(true);
+
+            const modal = hijo(TeacherMatriculaModalComponent);
+            studentService.getPadronGrupoPagina.mockClear();
+            modal.triggerEventHandler('matriculado', 'crs-1');
+            expect(studentService.getPadronGrupoPagina).toHaveBeenCalled();
+            modal.triggerEventHandler('closed', undefined);
+            expect(component.modalMatriculaGrupoVisible()).toBe(false);
+            expect(component.grupoMatricula()).toBeNull();
+        });
+
+        it('el hub: retirar un estudiante abre el modal de retiro, que se cierra o recarga el padrón al retirar', async () => {
+            component.verHubGrupo(course);
+            fixture.detectChanges();
+            await resolverDefers();
+            hijo(TeacherGrupoHubComponent).triggerEventHandler('retirarEstudiante', { idEstudiante: 'est-1', nombreCompleto: 'Ana' });
+            fixture.detectChanges();
+            await resolverDefers();
+            expect(component.estudianteARetirar()).toEqual({ idEstudiante: 'est-1', nombreCompleto: 'Ana' });
+
+            const modal = hijo(TeacherRetiroEstudianteModalComponent);
+            studentService.getPadronGrupoPagina.mockClear();
+            modal.triggerEventHandler('retirado', undefined);
+            expect(component.estudianteARetirar()).toBeNull();
+            expect(studentService.getPadronGrupoPagina).toHaveBeenCalled();
+
+            component.abrirModalRetiro({ idEstudiante: 'est-2' } as never);
+            fixture.detectChanges();
+            await resolverDefers();
+            hijo(TeacherRetiroEstudianteModalComponent).triggerEventHandler('closed', undefined);
+            expect(component.estudianteARetirar()).toBeNull();
         });
     });
 });

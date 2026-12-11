@@ -3,6 +3,10 @@ import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testin
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { OverviewAdminComponent } from './components/overview-admin.component';
+import { OverviewDeanComponent } from './components/overview-dean.component';
+import { OverviewTeacherComponent } from './components/overview-teacher.component';
 import { OverviewComponent } from './overview.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { CourseService } from '../../../core/services/course.service';
@@ -584,6 +588,52 @@ describe('OverviewComponent', () => {
         component.listadoCoordinadores.irAPagina(2);
         expect(deanServiceSpy.getCoordinadores).toHaveBeenCalledTimes(1);
         expect(deanServiceSpy.getCoordinadores).toHaveBeenCalledWith({ pagina: 2, tamano: 15, sinPrograma: false });
+    });
+
+    describe('eventos de paginación de los paneles por rol y reloj de la próxima clase', () => {
+        it('ADMINISTRADOR: la página y el tamaño que emite el panel se piden al servidor', async () => {
+            await createComponentWithRole('ADMINISTRADOR');
+            const panel = fixture.debugElement.query(By.directive(OverviewAdminComponent));
+            adminServiceSpy.getDecanosPagina.mockClear();
+            panel.triggerEventHandler('paginaChange', 2);
+            expect(adminServiceSpy.getDecanosPagina).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 2 }));
+            panel.triggerEventHandler('tamanoPaginaChange', 30);
+            expect(adminServiceSpy.getDecanosPagina).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 1, tamano: 30 }));
+        });
+
+        it('DECANO: la página y el tamaño que emite el panel se piden al servidor', async () => {
+            await createComponentWithRole('DECANO');
+            const panel = fixture.debugElement.query(By.directive(OverviewDeanComponent));
+            deanServiceSpy.getCoordinadores.mockClear();
+            panel.triggerEventHandler('paginaChange', 3);
+            expect(deanServiceSpy.getCoordinadores).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 3, sinPrograma: false }));
+            panel.triggerEventHandler('tamanoPaginaChange', 30);
+            expect(deanServiceSpy.getCoordinadores).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 1, tamano: 30 }));
+        });
+
+        it('DOCENTE: la página y el tamaño de la tabla de grupos se piden al servidor', async () => {
+            await createComponentWithRole('DOCENTE');
+            const panel = fixture.debugElement.query(By.directive(OverviewTeacherComponent));
+            courseServiceSpy.getTeacherCoursesPage.mockClear();
+            panel.triggerEventHandler('paginaChange', 2);
+            expect(courseServiceSpy.getTeacherCoursesPage).toHaveBeenLastCalledWith({ pagina: 2, tamano: 15 });
+            panel.triggerEventHandler('tamanoPaginaChange', 30);
+            expect(courseServiceSpy.getTeacherCoursesPage).toHaveBeenLastCalledWith({ pagina: 1, tamano: 30 });
+        });
+
+        it('DOCENTE: cada minuto recalcula la próxima clase con el horario ya cargado', async () => {
+            vi.useFakeTimers();
+            try {
+                await createComponentWithRole('DOCENTE');
+                const antes = component.proximaClase();
+                await vi.advanceTimersByTimeAsync(60000);
+                fixture.detectChanges();
+                expect(component.proximaClase()?.idGrupo ?? null).toBe(antes?.idGrupo ?? null);
+                expect(claimServiceSpy.getHorarioDocente).toHaveBeenCalledTimes(1);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
     });
 
     describe('HU178: decano sin facultad y coordinador sin programa', () => {
