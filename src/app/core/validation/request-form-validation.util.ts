@@ -14,8 +14,42 @@ export function normalizarNumeroIdentificacion(input: string | null | undefined)
   return (input ?? '').trim().toUpperCase();
 }
 
+/**
+ * TD-006B: regla de formato del número según el tipo de documento (viene de GET /tipos-identificacion).
+ * La BD es la que decide; en el cliente solo sirve de ayuda antes de enviar.
+ */
+export interface ReglaNumeroIdentificacion {
+  tipoIdentificacion?: string;
+  admiteLetras?: boolean | null;
+  longitudMinima?: number | null;
+  longitudMaxima?: number | null;
+}
+
+/** Regla del tipo con ese id dentro de la lista cargada (undefined si no se conoce). */
+export function reglaDeTipo<T extends { id: string } & ReglaNumeroIdentificacion>(
+  tipos: readonly T[] | null | undefined,
+  idTipo: string | null | undefined
+): T | undefined {
+  return idTipo ? (tipos ?? []).find((t) => t.id === idTipo) : undefined;
+}
+
+function errorReglaDeTipo(valor: string, regla: ReglaNumeroIdentificacion | null | undefined): string | null {
+  if (!regla || regla.admiteLetras == null || regla.longitudMinima == null || regla.longitudMaxima == null) {
+    return null;
+  }
+  const tipo = regla.tipoIdentificacion ? ` (${regla.tipoIdentificacion})` : '';
+  if (!regla.admiteLetras && !/^[0-9]+$/.test(valor)) {
+    return `Para este tipo de documento${tipo} el número solo admite dígitos.`;
+  }
+  if (valor.length < regla.longitudMinima || valor.length > regla.longitudMaxima) {
+    return `Para este tipo de documento${tipo} el número debe tener entre ${regla.longitudMinima} y ${regla.longitudMaxima} caracteres.`;
+  }
+  return null;
+}
+
 export function parseIdentificationNumber(
-  input: string
+  input: string,
+  regla?: ReglaNumeroIdentificacion | null
 ): IdentificationNumberResult {
   const recortado = (input ?? '').trim();
 
@@ -32,6 +66,11 @@ export function parseIdentificationNumber(
       valid: false,
       error: 'El número de identificación debe tener entre 4 y 20 caracteres, solo letras y números, sin espacios.',
     };
+  }
+
+  const errorTipo = errorReglaDeTipo(recortado, regla);
+  if (errorTipo) {
+    return { valid: false, error: errorTipo };
   }
 
   return { valid: true, value: recortado.toUpperCase() };

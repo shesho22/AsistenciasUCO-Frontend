@@ -14,7 +14,7 @@ import {
 import { TipoIdentificacionApiDto } from '../../../core/api/models/tipo-identificacion-api-dto.model';
 import { getApiErrorMessage, getApiFieldErrors } from '../../../core/api/errors/api-error.util';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
-import { normalizarNumeroIdentificacion, parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber, reglaDeTipo, ReglaNumeroIdentificacion } from '../../../core/validation/request-form-validation.util';
 import { getPersonNameError, getPersonNamesError, getStaffEmailError } from '../../../core/validation/form-fields.util';
 import { StudentRegistrationConfigService } from '../../../core/services/student-registration-config.service';
 import {
@@ -26,9 +26,9 @@ import {
 const CLASE_INPUT =
   'w-full bg-white text-warm-900 border border-warm-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500';
 
-/** TD-006: el documento es texto de 4 a 20 caracteres (letras A-Z y digitos), sin espacios. */
-function esDocumentoValido(valor: string): boolean {
-  return parseIdentificationNumber(valor).valid;
+/** TD-006: el documento es texto de 4 a 20 caracteres (letras A-Z y digitos), sin espacios; TD-006B: y cumple la regla de su tipo. */
+function esDocumentoValido(valor: string, regla?: ReglaNumeroIdentificacion): boolean {
+  return parseIdentificationNumber(valor, regla).valid;
 }
 
 /** Campos del formulario que pueden mostrar el error de `details[].field` debajo de su input. */
@@ -227,20 +227,23 @@ export class AdmisionEstudianteModalComponent implements OnInit, OnDestroy {
   readonly errorGeneral = signal<string | null>(null);
   readonly erroresCampos = signal<Record<string, string>>({});
 
+  /** TD-006B: regla de formato del tipo de documento elegido (ayuda; la BD decide). */
+  private readonly reglaTipo = computed(() => reglaDeTipo(this.tipos(), this.tipoIdentificacionId()));
+
   /** El documento tiene texto pero no es válido: se explica por qué el botón está deshabilitado. */
   readonly documentoInvalido = computed(
-    () => this.numeroIdentificacion().trim().length > 0 && !esDocumentoValido(this.numeroIdentificacion())
+    () => this.numeroIdentificacion().trim().length > 0 && !esDocumentoValido(this.numeroIdentificacion(), this.reglaTipo())
   );
 
   private mensajeDocumentoInvalido(): string {
-    const r = parseIdentificationNumber(this.numeroIdentificacion());
+    const r = parseIdentificationNumber(this.numeroIdentificacion(), this.reglaTipo());
     return r.valid ? '' : r.error;
   }
 
   readonly esValido = computed(() => {
     return (
       this.tipoIdentificacionId().trim().length > 0 &&
-      esDocumentoValido(this.numeroIdentificacion()) &&
+      esDocumentoValido(this.numeroIdentificacion(), this.reglaTipo()) &&
       this.primerNombre().trim().length > 0 &&
       this.primerApellido().trim().length > 0 &&
       this.correo().trim().length > 0 &&

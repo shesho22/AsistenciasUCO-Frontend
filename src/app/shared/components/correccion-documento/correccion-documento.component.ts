@@ -4,7 +4,7 @@ import { CatalogService } from '../../../core/services/catalog.service';
 import { CorreccionIdentidadService } from '../../../core/services/correccion-identidad.service';
 import { TipoIdentificacionApiDto } from '../../../core/api/models/tipo-identificacion-api-dto.model';
 import { EstadoCorreccionDocumento } from '../../../core/models/correccion-identidad.model';
-import { normalizarNumeroIdentificacion, parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber, reglaDeTipo } from '../../../core/validation/request-form-validation.util';
 
 const MAX_MOTIVO = 500;
 const CLASE_CONTROL =
@@ -86,9 +86,11 @@ export class CorreccionDocumentoComponent implements OnInit {
   readonly motivo = signal('');
   private readonly tipoInicial = signal('');
 
-  readonly numeroInvalido = computed(() => this.permitir() && !parseIdentificationNumber(this.numero()).valid);
+  /** TD-006B: regla de formato del tipo elegido (ayuda; la BD decide). */
+  private readonly reglaTipo = computed(() => reglaDeTipo(this.tipos(), this.tipo()));
+  readonly numeroInvalido = computed(() => this.permitir() && !parseIdentificationNumber(this.numero(), this.reglaTipo()).valid);
   readonly errorNumero = computed(() => {
-    const r = parseIdentificationNumber(this.numero());
+    const r = parseIdentificationNumber(this.numero(), this.reglaTipo());
     return r.valid ? '' : r.error;
   });
   readonly cambiaDocumento = computed(

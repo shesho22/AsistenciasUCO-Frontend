@@ -23,11 +23,7 @@ import { datosDePersonaSeleccionada } from '../../../shared/components/user-pick
 import { TablaDatosComponent, TAMANO_PAGINA_TABLA } from '../../../shared/components/tabla-datos/tabla-datos.component';
 import { AccountAccessStatusComponent } from '../../../shared/components/account-access-status/account-access-status.component';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
-import {
-  normalizarNumeroIdentificacion,
-  parseIdentificationNumber,
-  validateInstitutionalEmail,
-} from '../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber, validateInstitutionalEmail, reglaDeTipo } from '../../../core/validation/request-form-validation.util';
 import { getPersonNameError, getPersonNamesError, getSafeTextError, getStaffEmailError, NAME_MAX_LENGTH } from '../../../core/validation/form-fields.util';
 import { StudentRegistrationConfigService } from '../../../core/services/student-registration-config.service';
 import { finalize } from 'rxjs';
@@ -733,7 +729,7 @@ export class DeanCoordinadoresComponent implements OnInit {
       case 'tipoIdentificacionId':
         return vacio(f.tipoIdentificacionId) ? 'Seleccione el tipo de documento.' : '';
       case 'numeroIdentificacion': {
-        const r = parseIdentificationNumber(f.numeroIdentificacion);
+        const r = parseIdentificationNumber(f.numeroIdentificacion, reglaDeTipo(this.tiposIdentificacion(), f.tipoIdentificacionId));
         return r.valid ? '' : r.error;
       }
       case 'programaAcademico':
@@ -779,7 +775,7 @@ export class DeanCoordinadoresComponent implements OnInit {
     const f = this.formData;
     return (
       !!f.tipoIdentificacionId &&
-      parseIdentificationNumber(f.numeroIdentificacion).valid &&
+      parseIdentificationNumber(f.numeroIdentificacion, reglaDeTipo(this.tiposIdentificacion(), f.tipoIdentificacionId)).valid &&
       !!(f.primerNombre ?? '').trim() &&
       !!(f.primerApellido ?? '').trim() &&
       getPersonNamesError(f) === null &&
@@ -827,7 +823,10 @@ export class DeanCoordinadoresComponent implements OnInit {
       return;
     }
 
-    const idResult = parseIdentificationNumber(this.formData.numeroIdentificacion);
+    const idResult = parseIdentificationNumber(
+      this.formData.numeroIdentificacion,
+      reglaDeTipo(this.tiposIdentificacion(), this.formData.tipoIdentificacionId),
+    );
     if (!idResult.valid) {
       this.toast.warning(idResult.error);
       return;

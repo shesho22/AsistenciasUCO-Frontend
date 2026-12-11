@@ -3,7 +3,7 @@ import { mensajeUi } from '../../../core/messages/mensajes-ui';
 import { FormFieldComponent } from '../form-field/form-field.component';
 import { TipoIdentificacionItem } from '../../../core/services/catalog.service';
 import { NAME_MAX_LENGTH } from '../../../core/validation/form-fields.util';
-import { IDENTIFICACION_MAX_LENGTH, parseIdentificationNumber } from '../../../core/validation/request-form-validation.util';
+import { IDENTIFICACION_MAX_LENGTH, parseIdentificationNumber, reglaDeTipo } from '../../../core/validation/request-form-validation.util';
 
 /** Campos de la identidad de una persona que comparten todos los formularios de alta. */
 export type CampoPersona =
@@ -144,7 +144,8 @@ export class DatosPersonaComponent {
     // que usa el bloque no pase su propio error.
     if (campo === 'numeroIdentificacion' && this.incluirDocumento()) {
       const documento = this.datos().numeroIdentificacion.trim();
-      const resultado = documento ? parseIdentificationNumber(documento) : null;
+      const regla = reglaDeTipo(this.tiposIdentificacion(), this.datos().tipoIdentificacionId);
+      const resultado = documento ? parseIdentificationNumber(documento, regla) : null;
       return resultado && !resultado.valid ? resultado.error : '';
     }
     return '';

@@ -5,7 +5,7 @@ import { FormFieldComponent } from '../../../../shared/components/form-field/for
 import { getSafeTextError } from '../../../../core/validation/form-fields.util';
 import { DatosPersona, CambioDatoPersona, CampoPersona, DatosPersonaComponent } from '../../../../shared/components/datos-persona/datos-persona.component';
 import { TipoIdentificacionItem } from '../../../../core/services/catalog.service';
-import { normalizarNumeroIdentificacion, parseIdentificationNumber } from '../../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber, reglaDeTipo } from '../../../../core/validation/request-form-validation.util';
 import { getPersonNameError, getPersonNamesError, getStaffEmailError } from '../../../../core/validation/form-fields.util';
 import { mensajeUi } from '../../../../core/messages/mensajes-ui';
 import {
@@ -172,7 +172,7 @@ export class DeanProgramaFormModalComponent implements OnInit {
     const p = this.persona();
     return (
       !!p.tipoIdentificacionId &&
-      parseIdentificationNumber(p.numeroIdentificacion).valid &&
+      parseIdentificationNumber(p.numeroIdentificacion, reglaDeTipo(this.tiposIdentificacion(), p.tipoIdentificacionId)).valid &&
       !!p.primerNombre.trim() &&
       !!p.primerApellido.trim() &&
       getPersonNamesError(p) === null &&
@@ -197,7 +197,7 @@ export class DeanProgramaFormModalComponent implements OnInit {
         return this.intentado() && vacio(p.tipoIdentificacionId) ? 'Seleccione el tipo de documento.' : '';
       case 'numeroIdentificacion': {
         if (!this.intentado()) return '';
-        const r = parseIdentificationNumber(p.numeroIdentificacion);
+        const r = parseIdentificationNumber(p.numeroIdentificacion, reglaDeTipo(this.tiposIdentificacion(), p.tipoIdentificacionId));
         return r.valid ? '' : r.error;
       }
       case 'correo':

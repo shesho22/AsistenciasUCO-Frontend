@@ -21,7 +21,7 @@ import { UserPickerModalComponent, UserPickerItem } from '../../../shared/compon
 import { datosDePersonaSeleccionada } from '../../../shared/components/user-picker-modal/datos-persona-seleccionada';
 import { AccountAccessStatusComponent } from '../../../shared/components/account-access-status/account-access-status.component';
 import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
-import { normalizarNumeroIdentificacion, parseIdentificationNumber, validateInstitutionalEmail } from '../../../core/validation/request-form-validation.util';
+import { normalizarNumeroIdentificacion, parseIdentificationNumber, validateInstitutionalEmail, reglaDeTipo } from '../../../core/validation/request-form-validation.util';
 import { getPersonNameError, getPersonNamesError, getSafeTextError, getStaffEmailError, NAME_MAX_LENGTH } from '../../../core/validation/form-fields.util';
 import { StudentRegistrationConfigService } from '../../../core/services/student-registration-config.service';
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
@@ -705,7 +705,7 @@ export class AdminDecanosComponent implements OnInit {
     const f = this.formData;
     return (
       !!f.tipoIdentificacionId &&
-      parseIdentificationNumber(f.numeroIdentificacion).valid &&
+      parseIdentificationNumber(f.numeroIdentificacion, reglaDeTipo(this.tiposIdentificacion(), f.tipoIdentificacionId)).valid &&
       !!(f.primerNombre || '').trim() &&
       !!(f.primerApellido || '').trim() &&
       getPersonNamesError(f) === null &&
@@ -743,7 +743,10 @@ export class AdminDecanosComponent implements OnInit {
       return;
     }
 
-    const idResult = parseIdentificationNumber(this.formData.numeroIdentificacion);
+    const idResult = parseIdentificationNumber(
+      this.formData.numeroIdentificacion,
+      reglaDeTipo(this.tiposIdentificacion(), this.formData.tipoIdentificacionId),
+    );
     if (!idResult.valid) {
       this.toast.warning(idResult.error);
       return;
