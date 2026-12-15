@@ -12,7 +12,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { RevisionCancelacionService } from '../../../core/services/revision-cancelacion.service';
 import { MarcaRevisionDocente } from '../../../core/models/revision-cancelacion.model';
-import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
+import { getApiErrorMessage, getApiSuccessMessage } from '../../../core/api/errors/api-error.util';
 import { ToastService } from '../../../shared/components/toast/toast.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
@@ -260,8 +260,10 @@ export class RevisionDecisionModalComponent {
       .subscribe({
         next: (res) => {
           this.enviando.set(false);
-          if (res?.mensajeUsuario && this.toast) {
-            this.toast.success(res.mensajeUsuario);
+          // El PATCH responde ApiDataResponse con el aviso dentro de `datos` (p. ej. RCN_015: se envió a la decanatura).
+          const aviso = getApiSuccessMessage(res?.datos, getApiSuccessMessage(res, ''));
+          if (aviso && this.toast) {
+            this.toast.success(aviso);
           }
           this.decisionRegistrada.emit();
           this.cerrar();

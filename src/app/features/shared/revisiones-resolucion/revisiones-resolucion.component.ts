@@ -28,7 +28,7 @@ import { BadgeComponent } from '../../../shared/components/badge/badge.component
 import { SemaforoAsistenciaComponent } from '../../../shared/components/semaforo-asistencia/semaforo-asistencia.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { FechaCortaPipe } from '../../../shared/pipes/fecha-hora.pipes';
-import { getApiErrorMessage } from '../../../core/api/errors/api-error.util';
+import { getApiErrorMessage, getApiSuccessMessage } from '../../../core/api/errors/api-error.util';
 import { ApiPageResponse } from '../../../core/api/models/api-page-response.model';
 import { ApiDataResponse } from '../../../core/api/models/api-data-response.model';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -440,8 +440,10 @@ export class RevisionesResolucionComponent implements OnInit {
       next: (res) => {
         this.enviandoResolucion.set(false);
         this.cerrarModal();
-        if (res?.mensajeUsuario) {
-          this.toast?.success(res.mensajeUsuario);
+        // El PATCH responde ApiDataResponse con el aviso dentro de `datos`.
+        const aviso = getApiSuccessMessage(res?.datos, getApiSuccessMessage(res, ''));
+        if (aviso) {
+          this.toast?.success(aviso);
         }
         this.cargarRevisiones();
       },

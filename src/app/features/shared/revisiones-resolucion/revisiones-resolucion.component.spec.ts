@@ -7,6 +7,7 @@ import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { RealtimeEvent } from '../../../core/realtime/model/realtime-event.model';
 import { RevisionCancelacion } from '../../../core/models/revision-cancelacion.model';
 import { apiHttpError } from '../../../core/testing/api-error.fixture';
+import { ToastService } from '../../../shared/components/toast/toast.component';
 
 describe('RevisionesResolucionComponent (CULM-001 C.1 §4.5, §4.8)', () => {
     let fixture: ComponentFixture<RevisionesResolucionComponent>;
@@ -165,6 +166,19 @@ describe('RevisionesResolucionComponent (CULM-001 C.1 §4.5, §4.8)', () => {
         });
         // Debe recargar la lista tras resolver
         expect(serviceMock.consultarCoordinador).toHaveBeenCalledTimes(2);
+    });
+
+    it('PF-20261215 muestra el aviso que el backend envía dentro de datos (forma real del PATCH)', () => {
+        serviceMock.resolverCoordinador.mockReturnValue(of({
+            exitoso: true,
+            datos: { id: 'rev-1', mensajeUsuario: 'Cancelación rechazada: el estudiante sigue activo en el grupo.' } as never,
+        }));
+        inicializar('COORDINADOR');
+        const exito = vi.spyOn(TestBed.inject(ToastService), 'success');
+
+        component.ejecutarResolucion('rev-1', 'RECHAZAR', 'Acompañamiento acordado');
+
+        expect(exito).toHaveBeenCalledWith('Cancelación rechazada: el estudiante sigue activo en el grupo.');
     });
 
     it('C-F-41 en C.1 no se suscribe a connectionState$ ni usa setInterval', () => {
