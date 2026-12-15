@@ -180,7 +180,8 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
                           <span class="font-bold text-sm text-warm-900">{{ ind.porcentajeInasistencia }}% de inasistencia</span>
                           <app-attendance-status-badge [codigoPermanencia]="ind.codigoPermanencia" />
                         </span>
-                        <span class="block text-xs text-warm-600">{{ ind.horasFalta | horasMinutos }} de falta de {{ ind.horasDictadas | horasMinutos }}</span>
+                        <!-- H-16: la etiqueta usa la misma base que el porcentaje (horas programadas); las dictadas solo si faltan. -->
+                        <span class="block text-xs text-warm-600">{{ ind.horasFalta | horasMinutos }} de falta de @if (mat.horasProgramadas) {{{ mat.horasProgramadas | horasMinutos }} programadas} @else {{{ ind.horasDictadas | horasMinutos }} dictadas}</span>
                       } @else {
                         <span class="text-xs text-warm-500" data-testid="asistencia-no-disponible">
                           <span class="font-medium text-warm-600">Inasistencia:</span> No disponible
