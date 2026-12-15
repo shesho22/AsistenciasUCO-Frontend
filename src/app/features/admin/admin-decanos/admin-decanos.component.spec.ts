@@ -303,6 +303,26 @@ describe('AdminDecanosComponent', () => {
         expect(component.decanos().find((d) => d.id === 'dec-1')?.estado).toBe('ACTIVO');
     });
 
+    it('PF-20261215 el toggle conserva correo y documento cuando la respuesta trae el decano incompleto', () => {
+        fixture.detectChanges();
+        satisfyInitRequests();
+        const antes = component.decanos().find((d) => d.id === 'dec-1')!;
+
+        component.toggleEstado(antes);
+        http.expectOne(`${environment.apiUrl}/admin/decanos/dec-1/toggle`).flush({
+            exitoso: true,
+            datos: { id: 'dec-1', estaActivoDecano: false },
+            mensajeUsuario: 'Estado actualizado.',
+        });
+
+        const despues = component.decanos().find((d) => d.id === 'dec-1')!;
+        expect(despues.estado).toBe('INACTIVO');
+        expect(despues.correo).toBe(antes.correo);
+        expect(despues.numeroIdentificacion).toBe(antes.numeroIdentificacion);
+        expect(despues.tipoIdentificacion).toBe(antes.tipoIdentificacion);
+        expect(despues.nombreCompleto).toBe(antes.nombreCompleto);
+    });
+
     it('A2-F-03 un 409 al desactivar muestra el message del backend y no cambia la tarjeta', () => {
         fixture.detectChanges();
         satisfyInitRequests();
@@ -637,6 +657,39 @@ describe('AdminDecanosComponent', () => {
             expect(component.formData.correo).toBe('esteban.lopez@uco.edu.co');
             expect('password' in component.formData).toBe(false);
             expect(toastService.info).toHaveBeenCalled();
+        });
+
+        it('PF-20261215 con el formulario ya abierto, la persona elegida se ve en los campos (no la anterior)', async () => {
+            const persona = (id: string, documento: string, nombre: string): UserPickerItem => ({
+                id,
+                numeroIdentificacion: documento,
+                primerNombre: nombre,
+                primerApellido: 'Prueba',
+                nombres: nombre,
+                apellidos: 'Prueba',
+                nombreCompleto: `${nombre} Prueba`,
+                correo: `${nombre.toLowerCase()}@uco.edu.co`,
+                tipoIdentificacion: 'CC',
+            });
+            const campoDocumento = () => fixture.nativeElement.querySelector('input[placeholder="Ej. 1017000000"]') as HTMLInputElement;
+            const pintar = async () => {
+                fixture.detectChanges();
+                await fixture.whenStable();
+                fixture.detectChanges();
+            };
+
+            component.abrirFormularioRegistro();
+            await pintar();
+
+            component.onDecanoSeleccionadoDelDirectorio(persona('usr-a', '1099000001', 'Gloria'));
+            responderDecanos([]);
+            await pintar();
+            expect(campoDocumento().value).toBe('1099000001');
+
+            component.onDecanoSeleccionadoDelDirectorio(persona('usr-b', '1099000002', 'Beatriz'));
+            responderDecanos([]);
+            await pintar();
+            expect(campoDocumento().value).toBe('1099000002');
         });
     });
 

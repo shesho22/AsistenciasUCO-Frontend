@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -354,6 +354,7 @@ const NOMBRE_FACULTAD_MAX = 50;
 })
 export class AdminDecanosComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly adminService = inject(AdminManagementService);
   private readonly catalogService = inject(CatalogService);
   private readonly toast = inject(ToastService);
@@ -618,7 +619,9 @@ export class AdminDecanosComponent implements OnInit {
     this.adminService.toggleDecanoStatus(decano.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (res.exitoso && res.datos) {
-          const updated = this.decanos().map((d) => (d.id === decano.id ? res.datos! : d));
+          // El PATCH responde con el decano incompleto (sin correo ni documento): de la respuesta solo se toma el estado.
+          const { estado, estaActivoDecano } = res.datos;
+          const updated = this.decanos().map((d) => (d.id === decano.id ? { ...d, estado, estaActivoDecano } : d));
           this.decanos.set(updated);
           this.toast.success(res.mensajeUsuario || mensajeUi('UI_ADMIN_DECANOS_003'));
           // Con un filtro de estado, el decano cambiado puede salir de la página: se recarga desde el servidor.
@@ -857,6 +860,9 @@ export class AdminDecanosComponent implements OnInit {
 
     this.abrirFormularioRegistro();
     Object.assign(this.formData, datosDePersonaSeleccionada(user, this.tiposIdentificacion()));
+    // formData no es un signal y esto corre en la respuesta HTTP: con el formulario ya abierto ningún signal cambia y, sin esta marca,
+    // OnPush no repinta los campos hasta el siguiente evento (se veía la persona elegida antes).
+    this.cdr.markForCheck();
     this.toast.info(mensajeUi('UI_ADMIN_DECANOS_011', { nombres: user.nombres, apellidos: user.apellidos }));
   }
 }
