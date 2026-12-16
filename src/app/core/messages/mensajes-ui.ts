@@ -50,6 +50,7 @@ export const MENSAJES_UI = {
   UI_ADMIN_DECANOS_013: 'El nombre de la facultad es obligatorio y debe tener entre 3 y 50 caracteres.',
   UI_ADMIN_DECANOS_014: 'Seleccione la institución de la facultad.',
   UI_ADMIN_DECANOS_015: 'Seleccione la facultad existente.',
+  UI_ADMIN_DECANOS_016: '¿Desactivar al decano {nombre}? Podrá reactivarlo después.',
   UI_ADMIN_EMAIL_MANAGEMENT_001: 'No fue posible cargar el catálogo de plantillas.',
   UI_ADMIN_EMAIL_MANAGEMENT_002: 'Texto restaurado a la versión activa.',
   UI_ADMIN_EMAIL_MANAGEMENT_003: 'No fue posible generar la vista previa institucional.',

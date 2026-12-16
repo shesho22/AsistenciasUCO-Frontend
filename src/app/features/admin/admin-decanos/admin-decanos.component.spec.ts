@@ -792,9 +792,32 @@ describe('AdminDecanosComponent', () => {
             expect(acciones(1)).toEqual(['Reactivar', 'Corregir datos']);
         });
 
-        it('los botones de la fila alternan el estado y abren la corrección de identidad', () => {
+        it('Desactivar pide confirmación antes de llamar al servidor; cancelar no cambia nada', () => {
             cargar();
             (filas()[0].querySelector('[data-accion="alternar-estado"]') as HTMLButtonElement).click();
+            fixture.detectChanges();
+            http.expectNone(`${environment.apiUrl}/admin/decanos/dec-1/toggle`);
+            const dialogo = el().querySelector('[role="alertdialog"]') as HTMLElement | null;
+            expect(dialogo).not.toBeNull();
+            expect(dialogo!.textContent).toContain('Desactivar');
+
+            (el().querySelector('[data-accion="cancelar"]') as HTMLButtonElement).click();
+            fixture.detectChanges();
+            http.expectNone(`${environment.apiUrl}/admin/decanos/dec-1/toggle`);
+            expect(el().querySelector('[role="alertdialog"]')).toBeNull();
+        });
+
+        it('Reactivar no pide confirmación', () => {
+            cargar();
+            (filas()[1].querySelector('[data-accion="alternar-estado"]') as HTMLButtonElement).click();
+            http.expectOne(`${environment.apiUrl}/admin/decanos/dec-2/toggle`).flush({ exitoso: true, datos: { ...mockDecanos[1], estado: 'ACTIVO', estaActivoDecano: true } });
+        });
+
+        it('los botones de la fila alternan el estado (con confirmación) y abren la corrección de identidad', () => {
+            cargar();
+            (filas()[0].querySelector('[data-accion="alternar-estado"]') as HTMLButtonElement).click();
+            fixture.detectChanges();
+            (el().querySelector('[data-accion="confirmar"]') as HTMLButtonElement).click();
             const req = http.expectOne(`${environment.apiUrl}/admin/decanos/dec-1/toggle`);
             req.flush({ exitoso: true, datos: { ...mockDecanos[0], estado: 'INACTIVO', estaActivoDecano: false } });
             (filas()[1].querySelector('[data-accion="corregir-identidad"]') as HTMLButtonElement).click();

@@ -1,3 +1,4 @@
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -59,6 +60,7 @@ const NOMBRE_FACULTAD_MAX = 50;
     AccountAccessStatusComponent,
     CorreccionIdentidadModalComponent,
     SelectorModoComponent,
+    ConfirmDialogComponent,
   ],
   template: `
     <div class="space-y-4 animate-fade-in">
@@ -146,7 +148,7 @@ const NOMBRE_FACULTAD_MAX = 50;
                           type="button"
                           data-accion="alternar-estado"
                           class="min-h-[44px] px-2 text-xs font-semibold text-warm-600 hover:underline"
-                          (click)="toggleEstado(decano)"
+                          (click)="solicitarCambioEstado(decano)"
                         >
                           {{ decano.estado === 'ACTIVO' ? 'Desactivar' : 'Reactivar' }}
                         </button>
@@ -349,6 +351,17 @@ const NOMBRE_FACULTAD_MAX = 50;
           (cancelar)="cerrarCorreccion()"
         />
       }
+
+      <!-- Desactivar a un decano se confirma antes de enviarlo (reactivar no) -->
+      <app-confirm-dialog
+        [isOpen]="decanoADesactivar() !== null"
+        title="Desactivar decano"
+        [message]="mensajeDesactivar()"
+        confirmLabel="Desactivar"
+        [destructive]="true"
+        (confirmed)="confirmarDesactivacion()"
+        (cancelled)="decanoADesactivar.set(null)"
+      />
     </div>
   `,
 })
@@ -367,6 +380,12 @@ export class AdminDecanosComponent implements OnInit {
 
   /** HU159: decano cuya identidad se corrige (null = modal cerrado). */
   decanoACorregir = signal<DecanoItem | null>(null);
+  /** Decano que espera la confirmación para desactivarse. */
+  decanoADesactivar = signal<DecanoItem | null>(null);
+  mensajeDesactivar = computed(() => {
+    const d = this.decanoADesactivar();
+    return mensajeUi('UI_ADMIN_DECANOS_016', { nombre: d ? d.nombreCompleto || `${d.nombres} ${d.apellidos}`.trim() : '' });
+  });
   guardandoCorreccion = signal(false);
   errorCorreccion = signal<string | null>(null);
 
@@ -613,6 +632,18 @@ export class AdminDecanosComponent implements OnInit {
         next: (res) => advertirRegistroNoListado(res.elementos ?? [], identidad, (aviso) => this.toast.warning(aviso)),
         error: () => advertirRegistroNoListado([], identidad, (aviso) => this.toast.warning(aviso)),
       });
+  }
+
+  /** Desactivar pide confirmación; reactivar se envía de una vez. */
+  solicitarCambioEstado(decano: DecanoItem): void {
+    if (decano.estado === 'ACTIVO') this.decanoADesactivar.set(decano);
+    else this.toggleEstado(decano);
+  }
+
+  confirmarDesactivacion(): void {
+    const decano = this.decanoADesactivar();
+    this.decanoADesactivar.set(null);
+    if (decano) this.toggleEstado(decano);
   }
 
   toggleEstado(decano: DecanoItem): void {
