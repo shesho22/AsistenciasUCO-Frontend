@@ -143,11 +143,13 @@ const NOMBRE_FACULTAD_MAX = 50;
                       <td class="py-2 pr-3">
                         <app-badge [variant]="decano.estado === 'ACTIVO' ? 'success' : 'neutral'">{{ decano.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</app-badge>
                       </td>
-                      <td class="py-2 text-right whitespace-nowrap space-x-2">
+                      <td class="py-2 text-right">
+                        <!-- A 1024 px las dos acciones se apilan en vez de salirse de la tabla -->
+                        <div class="flex flex-wrap justify-end gap-x-2">
                         <button
                           type="button"
                           data-accion="alternar-estado"
-                          class="min-h-[44px] px-2 text-xs font-semibold text-warm-600 hover:underline"
+                          class="min-h-[44px] px-2 text-xs font-semibold text-warm-600 hover:underline whitespace-nowrap"
                           (click)="solicitarCambioEstado(decano)"
                         >
                           {{ decano.estado === 'ACTIVO' ? 'Desactivar' : 'Reactivar' }}
@@ -156,11 +158,12 @@ const NOMBRE_FACULTAD_MAX = 50;
                         <button
                           type="button"
                           data-accion="corregir-identidad"
-                          class="min-h-[44px] px-2 text-xs font-semibold text-primary-700 hover:underline"
+                          class="min-h-[44px] px-2 text-xs font-semibold text-primary-700 hover:underline whitespace-nowrap"
                           (click)="decanoACorregir.set(decano)"
                         >
                           Corregir datos
                         </button>
+                        </div>
                       </td>
                     </tr>
                   }

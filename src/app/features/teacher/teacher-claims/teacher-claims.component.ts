@@ -138,8 +138,8 @@ const BUSQUEDA_ESPERA_MS = 300;
         } @else {
           <app-tabla-datos
             etiqueta="Justificaciones de asistencia"
-            [columnas]="6"
-            anchoMinimo="64rem"
+            [columnas]="5"
+            anchoMinimo="44rem"
             [filasEsqueleto]="6"
             [cargando]="isLoading()"
             [paginada]="true"
@@ -155,8 +155,7 @@ const BUSQUEDA_ESPERA_MS = 300;
                 <th scope="col">Estudiante</th>
                 <th scope="col">Asignatura y sesión</th>
                 <th scope="col">Justificación</th>
-                <th scope="col">Radicado</th>
-                <th scope="col">Estado</th>
+                <th scope="col">Estado y radicado</th>
                 <th scope="col" class="text-right"><span class="sr-only">Acciones</span></th>
               </tr>
             </thead>
@@ -166,7 +165,7 @@ const BUSQUEDA_ESPERA_MS = 300;
                   <tr data-testid="justificacion-fila">
                     <td>
                       <div class="flex items-center gap-2.5">
-                        <app-avatar [name]="reclamo.estudianteNombre" size="sm"></app-avatar>
+                        <app-avatar [name]="reclamo.estudianteNombre" size="sm" class="hidden xl:block"></app-avatar>
                         <div class="min-w-0">
                           <p class="font-semibold text-warm-900">{{ reclamo.estudianteNombre }}</p>
                           <p class="text-xs text-warm-500">{{ reclamo.estudianteCorreo }}</p>
@@ -180,7 +179,7 @@ const BUSQUEDA_ESPERA_MS = 300;
                         <p class="font-semibold text-warm-900" data-testid="tarjeta-toma">{{ toma }}</p>
                       }
                     </td>
-                    <td class="min-w-[16rem]">
+                    <td class="min-w-[9rem]">
                       @if (reclamo.categoria || reclamo.soporteAdjunto) {
                         <div class="flex flex-wrap items-center gap-1.5 mb-1">
                           @if (reclamo.categoria) {
@@ -200,17 +199,18 @@ const BUSQUEDA_ESPERA_MS = 300;
                       }
                       <p class="text-xs text-warm-700 line-clamp-2 italic">"{{ reclamo.justificacionSolicitud }}"</p>
                     </td>
-                    <td class="whitespace-nowrap text-xs">
-                      <span class="font-mono font-bold px-2 py-0.5 rounded-md bg-warm-100 text-warm-700">{{ reclamo.folio }}</span>
-                      <p class="mt-1 text-warm-500">{{ reclamo.fechaSolicitud }}</p>
-                    </td>
-                    <td class="whitespace-nowrap">
-                      <app-badge [variant]="getReclamoBadgeVariant(reclamo.estadoSolicitud)">
+                    <td>
+                      <app-badge [variant]="getReclamoBadgeVariant(reclamo.estadoSolicitud)" class="whitespace-nowrap">
                         {{ etiquetaEstado(reclamo.estadoSolicitud) }}
                       </app-badge>
                       <p class="mt-1 text-xs text-warm-400">
                         {{ reclamo.estadoSolicitud === 'PENDIENTE' ? 'Pendiente de evaluación' : (reclamo.estadoSolicitud === 'RETIRADA' ? 'Retirada por el estudiante' : 'Evaluado') }}
                       </p>
+                      <!-- A 1024 px el radicado va bajo el estado (antes era otra columna y la tabla se salía del marco) -->
+                      <p class="mt-1.5 text-xs">
+                        <span class="font-mono font-bold px-2 py-0.5 rounded-md bg-warm-100 text-warm-700 whitespace-nowrap">{{ reclamo.folio }}</span>
+                      </p>
+                      <p class="mt-1 text-xs text-warm-500 whitespace-nowrap">{{ reclamo.fechaSolicitud }}</p>
                     </td>
                     <td class="text-right whitespace-nowrap">
                       <app-button
@@ -218,7 +218,7 @@ const BUSQUEDA_ESPERA_MS = 300;
                         size="sm"
                         (clicked)="abrirVistaResolucion(reclamo)"
                       >
-                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="hidden xl:inline w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                         </svg>
