@@ -155,21 +155,23 @@ export class CourseService {
 
   private buildCoursesFromGruposFacultad(grupos: GrupoFacultadApiDto[]): Course[] {
     const colors: Course['colorCategory'][] = ['emerald', 'amber', 'blue', 'purple'];
-    return grupos.map(
-      (grupo, index): Course => ({
+    return grupos.map((grupo, index): Course => {
+      const franjas = toFranjas(grupo.franjas);
+      return {
         id: grupo.idGrupo,
         code: grupo.codigo,
         name: grupo.nombreAsignatura,
         section: grupo.nombre,
-        schedule: '',
+        schedule: describirFranjas(franjas),
+        franjas,
         asignaturaId: grupo.idAsignatura,
         docenteId: grupo.idDocente,
         enrolledStudentsCount: grupo.estudiantesActivos,
         cupoMaximo: grupo.capacidadMaximaPermitida,
         programas: grupo.programas ?? [],
         colorCategory: colors[index % colors.length],
-      })
-    );
+      };
+    });
   }
 
   /**
@@ -416,7 +418,7 @@ export function describirFranjas(franjas: FranjaHorario[] | undefined): string {
   return (franjas ?? []).map((f) => `${f.nombreDia ? nombreDiaVisible(f.dia, f.nombreDia) : f.dia} ${f.horaInicio}-${f.horaFin}`).join(', ');
 }
 
-function toFranjas(franjas: GrupoProgramaItem['franjas']): FranjaHorario[] {
+export function toFranjas(franjas: GrupoProgramaItem['franjas']): FranjaHorario[] {
   return (franjas ?? []).map((f) => ({
     dia: f.codigoDia,
     nombreDia: f.nombreDia ? nombreDiaVisible(f.codigoDia, f.nombreDia) : undefined,

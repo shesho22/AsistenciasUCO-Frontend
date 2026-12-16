@@ -395,6 +395,25 @@ describe('CourseService', () => {
             expect(resultado!.totalPaginas).toBe(5);
         });
 
+        it('N-07: el horario del grupo sale de sus franjas (columna Horario del directorio)', () => {
+            let elementos: Course[] = [];
+            service.getDeanCoursesPage({ pagina: 1, tamano: 10 }).subscribe((res) => (elementos = res.elementos));
+            http.expectOne(porUrl(URL_GRUPOS)).flush(
+                paginaApi([
+                    grupoFacultadApi({
+                        franjas: [
+                            { codigoDia: 'LU', nombreDia: 'Lunes', horaInicio: '08:00', horaFin: '10:00' },
+                            { codigoDia: 'MI', nombreDia: 'Miércoles', horaInicio: '14:00', horaFin: '16:00' },
+                        ],
+                    }),
+                    grupoFacultadApi({ idGrupo: 'sin-horario', franjas: [] }),
+                ])
+            );
+            expect(elementos[0].schedule).toBe('Lunes 08:00-10:00, Miércoles 14:00-16:00');
+            expect(elementos[0].franjas?.map((f) => f.dia)).toEqual(['LU', 'MI']);
+            expect(elementos[1].schedule).toBe('');
+        });
+
         it('omite la búsqueda y los filtros vacíos', () => {
             service.getDeanCoursesPage({ busqueda: '', pagina: 1, tamano: 10 }).subscribe();
             const req = http.expectOne(porUrl(URL_GRUPOS));

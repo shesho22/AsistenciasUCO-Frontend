@@ -14,4 +14,6 @@ export interface GrupoFacultadApiDto {
   /** Nombre tal como lo entrega el backend (sin la segunda i). */
   grupoEstaHablitado: boolean;
   programas: string[];
+  /** N-07: horario semanal del grupo (mismo formato que GET /coordinador/grupos); vacío si no tiene. */
+  franjas?: { codigoDia: string; nombreDia?: string | null; horaInicio: string; horaFin: string }[];
 }

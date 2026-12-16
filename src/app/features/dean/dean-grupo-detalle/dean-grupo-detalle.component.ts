@@ -7,6 +7,7 @@ import { DeanFacultadService, GrupoDetalleDecanoApiDto } from '../../../core/ser
 import { SessionTimeZoneService } from '../../../core/services/session-timezone.service';
 import { resolveSessionInstant } from '../../../core/time/session-timezone.util';
 import { Course } from '../../../core/models/course.model';
+import { describirFranjas, toFranjas } from '../../../core/services/course.service';
 import { BadgeComponent } from '../../../shared/components/badge/badge.component';
 import { rotuloSesionNoCancelada } from '../../../core/models/sesion-estado.model';
 import { SesionEstadoBadgeComponent } from '../../../shared/components/sesion-estado-badge/sesion-estado-badge.component';
@@ -24,7 +25,7 @@ function adaptarGrupoACurso(dto: GrupoDetalleDecanoApiDto): Course {
     code: dto.codigo ?? dto.code ?? '',
     name: dto.nombreAsignatura ?? dto.nombreMateria ?? dto.name ?? dto.nombre ?? '',
     section: dto.nombre ?? dto.seccion ?? dto.section ?? '',
-    schedule: dto.horario ?? dto.schedule ?? '',
+    schedule: describirFranjas(toFranjas(dto.franjas)) || dto.horario || dto.schedule || '',
     room: dto.aula ?? dto.room ?? '',
     enrolledStudentsCount: dto.estudiantesActivos ?? dto.totalEstudiantes ?? dto.enrolledStudentsCount ?? 0,
     cupoMaximo: dto.capacidadMaximaPermitida ?? dto.cupoMaximo,

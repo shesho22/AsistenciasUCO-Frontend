@@ -31,6 +31,8 @@ export interface GrupoDetalleDecanoApiDto {
   section?: string;
   horario?: string;
   schedule?: string;
+  /** N-07: horario semanal del grupo (GET /decano/grupos/{id}). */
+  franjas?: { codigoDia: string; nombreDia?: string | null; horaInicio: string; horaFin: string }[];
   aula?: string;
   room?: string;
   estudiantesActivos?: number;
