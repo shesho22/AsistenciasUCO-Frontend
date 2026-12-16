@@ -148,4 +148,26 @@ describe('proxima-clase.util', () => {
             expect(calcularProximaClaseDesdeItems([{ ...base, inicio: new Date(ahora - 3600000) }])?.enCurso).toBe(true);
         });
     });
+
+    describe('hora sin segundos (pruebas finales 2026-12-15)', () => {
+        const item = (inicio: Date, horaInicio: string): ClaseHorarioItem => ({
+            codigoMateria: 'SIS-101', nombreMateria: 'Programación I', dia: 'Jueves', horaInicio, horaFin: '11:00:00', subtitulo: 'Grupo 01',
+            inicio, fin: new Date(inicio.getTime() + 2 * 3600000),
+        });
+        afterEach(() => vi.useRealTimers());
+
+        it('la próxima clase de otro día dice «Jueves 09:00», no «Jueves 09:00:00»', () => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date(2026, 11, 14, 8, 0));
+            const pc = calcularProximaClaseDesdeItems([item(new Date(2026, 11, 17, 9, 0), '09:00:00')]);
+            expect(pc?.tiempoDetalleBadge).toBe('Jueves 09:00');
+        });
+
+        it('la de hoy dice «Hoy a las 16:00», no «Hoy a las 16:00:00»', () => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date(2026, 11, 14, 8, 0));
+            const pc = calcularProximaClaseDesdeItems([item(new Date(2026, 11, 14, 16, 0), '16:00:00')]);
+            expect(pc?.tiempoDetalleBadge).toBe('Hoy a las 16:00');
+        });
+    });
 });
