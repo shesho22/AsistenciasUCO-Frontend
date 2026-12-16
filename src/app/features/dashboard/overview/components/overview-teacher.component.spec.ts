@@ -121,4 +121,30 @@ describe('OverviewTeacherComponent (F-DOC-S02)', () => {
     expect(kpi?.textContent).toContain('Revisiones pendientes de decisión');
     expect(kpi?.querySelector('a')?.getAttribute('href')).toBe('/app/docente/grupos');
   });
+
+  it('N-04: cada grupo muestra su período para distinguir dos grupos con el mismo nombre', () => {
+    TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(OverviewTeacherComponent);
+    ponerCursos(fixture, [
+      curso({ id: 'g-1', code: 'SIS-101', nombrePeriodoAcademico: '2026-1' }),
+      curso({ id: 'g-2', code: 'SIS-101', nombrePeriodoAcademico: '2026-2' }),
+    ]);
+    fixture.detectChanges();
+
+    const filas = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tr[data-testid="overview-docente-curso-fila"]'));
+    expect(filas.map((f) => f.textContent ?? '').map((t) => t.includes('2026-1') ? '2026-1' : t.includes('2026-2') ? '2026-2' : '')).toEqual(['2026-1', '2026-2']);
+  });
+
+  it('«Tomar Asistencia →» de la próxima clase abre directamente la sesión (accion=tomar), sin un segundo clic', () => {
+    TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(OverviewTeacherComponent);
+    fixture.componentRef.setInput('proximaClase', {
+      materia: 'Programación I', codigo: 'SIS-101', idGrupo: 'g-9', subtitulo: 'Grupo 01', dia: 'Jueves', horaInicio: '09:00', horaFin: '11:00',
+      fechaProxima: new Date(), enCurso: true, tiempoRestanteTexto: '¡En curso ahora!', tiempoDetalleBadge: 'Finaliza en 30 min', minutosRestantes: 0,
+    });
+    fixture.detectChanges();
+
+    const enlace = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).find((a) => (a.textContent ?? '').includes('Tomar Asistencia'));
+    expect(enlace?.getAttribute('href')).toBe('/app/asistencia?courseId=g-9&accion=tomar');
+  });
 });

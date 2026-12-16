@@ -637,6 +637,29 @@ describe('AttendanceControlComponent contract corrections', () => {
             expect(component.vistaActual()).toBe('OVERVIEW');
         });
 
+        it('con accion=tomar (enlace «Tomar Asistencia» del panel) abre de una vez la sesión en curso o la próxima', () => {
+            const component = crearConUrl({ courseId: 'group-1', accion: 'tomar' });
+
+            expect(component.selectedSessionId()).toBe('session-1');
+            expect(component.vistaActual()).toBe('DETALLE');
+        });
+
+        it('N-04: el selector de grupo muestra el período de cada grupo', () => {
+            courseService.getCurrentTeacherCourses.mockReturnValue(of<never>({
+                exitoso: true,
+                datos: [
+                    { id: 'group-1', code: 'SIS-101', name: 'Programación I', section: 'Grupo 01', schedule: '', nombrePeriodoAcademico: '2026-1', colorCategory: 'emerald' },
+                    { id: 'group-2', code: 'SIS-101', name: 'Programación I', section: 'Grupo 01', schedule: '', nombrePeriodoAcademico: '2026-2', colorCategory: 'blue' },
+                ],
+            } as never));
+            const component = crearConUrl({ courseId: 'group-1' });
+
+            const etiquetas = component.courseOptions().map((o) => o.label);
+            expect(etiquetas[0]).toContain('2026-1');
+            expect(etiquetas[1]).toContain('2026-2');
+            expect(etiquetas[0]).not.toBe(etiquetas[1]);
+        });
+
         it('con sessionId pero sin grupos del docente vuelve al panorama', () => {
             courseService.getCurrentTeacherCourses.mockReturnValue(of<never>({ exitoso: true, datos: [] } as never));
             const component = crearConUrl({ courseId: 'group-1', sessionId: 'session-1' });
