@@ -225,9 +225,12 @@ export class OverviewComponent implements OnInit {
   sesionesExtraordinarias = signal<SesionCalendario[]>([]);
 
   // Datos Docente
-  /** PAG-SERVIDOR lote 1: "Mis asignaturas habilitadas" es una página del servidor (GET /docente/grupos) con su total real. */
+  /**
+   * PAG-SERVIDOR lote 1: "Mis asignaturas habilitadas" es una página del servidor (GET /docente/grupos) con su total real.
+   * N-04: solo el periodo vigente (como "Alumnos matriculados"); "Mis grupos" muestra todos los periodos.
+   */
   readonly cursosDocente = new ListadoPaginado<Course>(
-    (pagina, tamano) => this.courseService.getTeacherCoursesPage({ pagina, tamano }),
+    (pagina, tamano) => this.courseService.getTeacherCoursesPage({ soloPeriodoVigente: true, pagina, tamano }),
     () => undefined
   );
   /** Total de reclamos pendientes del servidor; `null` mientras no responde o si falló (H-76: la vista no muestra una cifra provisional). */

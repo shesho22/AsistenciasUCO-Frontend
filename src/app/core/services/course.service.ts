@@ -69,11 +69,13 @@ export class CourseService {
   /**
    * PAG-SERVIDOR lote 1: una página de "Mis grupos" del docente (GET /docente/grupos). La búsqueda (sin tildes), el nivel formativo,
    * el grupo y la paginación los resuelve el servidor; `totalElementos` es el total real. /docente/horarios solo aporta el horario.
+   * `soloPeriodoVigente` (N-04): el inicio del docente pide solo los grupos del periodo vigente; lo decide el servidor.
    */
   getTeacherCoursesPage(filtro: {
     busqueda?: string | null;
     idTipoPrograma?: string | null;
     grupoId?: string | null;
+    soloPeriodoVigente?: boolean;
     pagina: number;
     tamano: number;
   }): Observable<ApiPageResponse<Course>> {
@@ -101,6 +103,7 @@ export class CourseService {
           busqueda: filtro.busqueda,
           idTipoPrograma: filtro.idTipoPrograma,
           grupoId: filtro.grupoId,
+          soloPeriodoVigente: filtro.soloPeriodoVigente || undefined,
           pagina: filtro.pagina,
           tamano: filtro.tamano,
         }),

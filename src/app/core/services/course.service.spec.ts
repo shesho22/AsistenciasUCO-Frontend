@@ -617,6 +617,14 @@ describe('CourseService', () => {
             expect(resultado!.totalElementos).toBe(6);
         });
 
+        it('N-04: con soloPeriodoVigente pide al servidor solo los grupos del periodo vigente', () => {
+            service.getTeacherCoursesPage({ soloPeriodoVigente: true, pagina: 1, tamano: 15 }).subscribe();
+            const req = http.expectOne(porUrl(URL_GRUPOS));
+            expect(req.request.params.get('soloPeriodoVigente')).toBe('true');
+            req.flush({ exitoso: true, numeroPagina: 1, tamanoPagina: 15, totalElementos: 0, totalPaginas: 1 });
+            http.expectOne(esHorarios).flush({ exitoso: true, datos: [], total: 0 });
+        });
+
         it('omite filtros vacíos y muestra la página aunque fallen los horarios', () => {
             let resultado: {
                 elementos: Course[];
@@ -626,6 +634,7 @@ describe('CourseService', () => {
             expect(req.request.params.has('busqueda')).toBe(false);
             expect(req.request.params.has('idTipoPrograma')).toBe(false);
             expect(req.request.params.has('grupoId')).toBe(false);
+            expect(req.request.params.has('soloPeriodoVigente')).toBe(false);
             req.flush({ exitoso: true, numeroPagina: 1, tamanoPagina: 10, totalElementos: 0, totalPaginas: 1 });
             http.expectOne(esHorarios).flush({}, { status: 500, statusText: 'err' });
             expect(resultado!.elementos).toEqual([]);
