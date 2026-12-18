@@ -388,6 +388,11 @@ export class AttendanceControlComponent {
    * Se atiende una sola vez.
    */
   private accionPendiente: 'PROYECTAR_QR' | null = null;
+  /**
+   * «Tomar Asistencia →» del panel llega con `accion=tomar`: al cargar las sesiones del grupo se abre de una vez la sesión
+   * en curso o la próxima (antes se quedaba en el panorama del grupo y pedía un segundo clic). Se atiende una sola vez.
+   */
+  private abrirSesionAlCargar = false;
   /** Resumen por horas del grupo (backend): alimenta los KPIs de la panorámica. */
   /** CIERRE-W3M: estado temporal, conteos por sesion, en riesgo y promedio del grupo, resueltos por el servidor. */
   resumenSesiones = signal<ResumenSesionesGrupo | null>(null);
@@ -852,9 +857,11 @@ export class AttendanceControlComponent {
           this.courseOptions.set(
             courses.map((course) => ({
               value: course.id,
-              label: course.code
-                ? `${course.code} - ${course.name} (${course.section})`
-                : `${course.name} (${course.section})`,
+              // N-04: el período distingue dos grupos con el mismo código, nombre y sección.
+              label: [
+                course.code ? `${course.code} - ${course.name} (${course.section})` : `${course.name} (${course.section})`,
+                course.nombrePeriodoAcademico,
+              ].filter((parte) => !!parte).join(' · '),
             }))
           );
 
@@ -862,6 +869,7 @@ export class AttendanceControlComponent {
             const queryCourseId = this.route?.snapshot?.queryParamMap?.get('courseId');
             const querySessionId = this.route?.snapshot?.queryParamMap?.get('sessionId');
             if (this.route?.snapshot?.queryParamMap?.get('accion') === 'proyectar-qr') this.accionPendiente = 'PROYECTAR_QR';
+            this.abrirSesionAlCargar = this.route?.snapshot?.queryParamMap?.get('accion') === 'tomar';
             const targetCourseId =
               queryCourseId && courses.some((c) => c.id === queryCourseId)
                 ? queryCourseId
@@ -903,7 +911,8 @@ export class AttendanceControlComponent {
                 this.onCourseSelect(queryCourseId, querySessionId || undefined);
               } else if (querySessionId && querySessionId !== currentSession) {
                 this.irASesionDetalle(querySessionId);
-              } else if (!querySessionId && currentVista !== 'OVERVIEW') {
+              } else if (!querySessionId && currentVista !== 'OVERVIEW' && params.get('accion') !== 'tomar') {
+                // Con accion=tomar la sesión ya se abrió y la URL está por recibir su sessionId: no se vuelve al panorama.
                 this.vistaActual.set('OVERVIEW');
               }
             }
@@ -1370,6 +1379,15 @@ export class AttendanceControlComponent {
           const defaultSession = matchingSession || findActiveOrUpcomingSession(populatedSessions) || populatedSessions[0];
 
           this.selectedSessionId.set(defaultSession.id);
+          if (this.abrirSesionAlCargar && !initialSessionId) {
+            this.abrirSesionAlCargar = false;
+            this.vistaActual.set('DETALLE');
+            void this.router?.navigate([], {
+              relativeTo: this.route || undefined,
+              queryParams: { sessionId: defaultSession.id, accion: null },
+              queryParamsHandling: 'merge',
+            });
+          }
           // Solo la lista de la sesion elegida (acotada al cupo): el cruce historico estudiantes x sesiones lo entrega el servidor.
           this.cargarEstudiantesYSesion(courseId, defaultSession.id);
         }

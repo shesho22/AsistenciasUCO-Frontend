@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -59,6 +60,7 @@ const NOMBRE_FACULTAD_MAX = 50;
     AccountAccessStatusComponent,
     CorreccionIdentidadModalComponent,
     SelectorModoComponent,
+    ConfirmDialogComponent,
   ],
   template: `
     <div class="space-y-4 animate-fade-in">
@@ -141,12 +143,14 @@ const NOMBRE_FACULTAD_MAX = 50;
                       <td class="py-2 pr-3">
                         <app-badge [variant]="decano.estado === 'ACTIVO' ? 'success' : 'neutral'">{{ decano.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</app-badge>
                       </td>
-                      <td class="py-2 text-right whitespace-nowrap space-x-2">
+                      <td class="py-2 text-right">
+                        <!-- A 1024 px las dos acciones se apilan en vez de salirse de la tabla -->
+                        <div class="flex flex-wrap justify-end gap-x-2">
                         <button
                           type="button"
                           data-accion="alternar-estado"
-                          class="min-h-[44px] px-2 text-xs font-semibold text-warm-600 hover:underline"
-                          (click)="toggleEstado(decano)"
+                          class="min-h-[44px] px-2 text-xs font-semibold text-warm-600 hover:underline whitespace-nowrap"
+                          (click)="solicitarCambioEstado(decano)"
                         >
                           {{ decano.estado === 'ACTIVO' ? 'Desactivar' : 'Reactivar' }}
                         </button>
@@ -154,11 +158,12 @@ const NOMBRE_FACULTAD_MAX = 50;
                         <button
                           type="button"
                           data-accion="corregir-identidad"
-                          class="min-h-[44px] px-2 text-xs font-semibold text-primary-700 hover:underline"
+                          class="min-h-[44px] px-2 text-xs font-semibold text-primary-700 hover:underline whitespace-nowrap"
                           (click)="decanoACorregir.set(decano)"
                         >
                           Corregir datos
                         </button>
+                        </div>
                       </td>
                     </tr>
                   }
@@ -349,11 +354,23 @@ const NOMBRE_FACULTAD_MAX = 50;
           (cancelar)="cerrarCorreccion()"
         />
       }
+
+      <!-- Desactivar a un decano se confirma antes de enviarlo (reactivar no) -->
+      <app-confirm-dialog
+        [isOpen]="decanoADesactivar() !== null"
+        title="Desactivar decano"
+        [message]="mensajeDesactivar()"
+        confirmLabel="Desactivar"
+        [destructive]="true"
+        (confirmed)="confirmarDesactivacion()"
+        (cancelled)="decanoADesactivar.set(null)"
+      />
     </div>
   `,
 })
 export class AdminDecanosComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly adminService = inject(AdminManagementService);
   private readonly catalogService = inject(CatalogService);
   private readonly toast = inject(ToastService);
@@ -366,6 +383,12 @@ export class AdminDecanosComponent implements OnInit {
 
   /** HU159: decano cuya identidad se corrige (null = modal cerrado). */
   decanoACorregir = signal<DecanoItem | null>(null);
+  /** Decano que espera la confirmación para desactivarse. */
+  decanoADesactivar = signal<DecanoItem | null>(null);
+  mensajeDesactivar = computed(() => {
+    const d = this.decanoADesactivar();
+    return mensajeUi('UI_ADMIN_DECANOS_016', { nombre: d ? d.nombreCompleto || `${d.nombres} ${d.apellidos}`.trim() : '' });
+  });
   guardandoCorreccion = signal(false);
   errorCorreccion = signal<string | null>(null);
 
@@ -614,11 +637,25 @@ export class AdminDecanosComponent implements OnInit {
       });
   }
 
+  /** Desactivar pide confirmación; reactivar se envía de una vez. */
+  solicitarCambioEstado(decano: DecanoItem): void {
+    if (decano.estado === 'ACTIVO') this.decanoADesactivar.set(decano);
+    else this.toggleEstado(decano);
+  }
+
+  confirmarDesactivacion(): void {
+    const decano = this.decanoADesactivar();
+    this.decanoADesactivar.set(null);
+    if (decano) this.toggleEstado(decano);
+  }
+
   toggleEstado(decano: DecanoItem): void {
     this.adminService.toggleDecanoStatus(decano.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (res.exitoso && res.datos) {
-          const updated = this.decanos().map((d) => (d.id === decano.id ? res.datos! : d));
+          // El PATCH responde con el decano incompleto (sin correo ni documento): de la respuesta solo se toma el estado.
+          const { estado, estaActivoDecano } = res.datos;
+          const updated = this.decanos().map((d) => (d.id === decano.id ? { ...d, estado, estaActivoDecano } : d));
           this.decanos.set(updated);
           this.toast.success(res.mensajeUsuario || mensajeUi('UI_ADMIN_DECANOS_003'));
           // Con un filtro de estado, el decano cambiado puede salir de la página: se recarga desde el servidor.
@@ -857,6 +894,9 @@ export class AdminDecanosComponent implements OnInit {
 
     this.abrirFormularioRegistro();
     Object.assign(this.formData, datosDePersonaSeleccionada(user, this.tiposIdentificacion()));
+    // formData no es un signal y esto corre en la respuesta HTTP: con el formulario ya abierto ningún signal cambia y, sin esta marca,
+    // OnPush no repinta los campos hasta el siguiente evento (se veía la persona elegida antes).
+    this.cdr.markForCheck();
     this.toast.info(mensajeUi('UI_ADMIN_DECANOS_011', { nombres: user.nombres, apellidos: user.apellidos }));
   }
 }

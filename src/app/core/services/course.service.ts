@@ -69,11 +69,13 @@ export class CourseService {
   /**
    * PAG-SERVIDOR lote 1: una página de "Mis grupos" del docente (GET /docente/grupos). La búsqueda (sin tildes), el nivel formativo,
    * el grupo y la paginación los resuelve el servidor; `totalElementos` es el total real. /docente/horarios solo aporta el horario.
+   * `soloPeriodoVigente` (N-04): el inicio del docente pide solo los grupos del periodo vigente; lo decide el servidor.
    */
   getTeacherCoursesPage(filtro: {
     busqueda?: string | null;
     idTipoPrograma?: string | null;
     grupoId?: string | null;
+    soloPeriodoVigente?: boolean;
     pagina: number;
     tamano: number;
   }): Observable<ApiPageResponse<Course>> {
@@ -101,6 +103,7 @@ export class CourseService {
           busqueda: filtro.busqueda,
           idTipoPrograma: filtro.idTipoPrograma,
           grupoId: filtro.grupoId,
+          soloPeriodoVigente: filtro.soloPeriodoVigente || undefined,
           pagina: filtro.pagina,
           tamano: filtro.tamano,
         }),
@@ -155,21 +158,23 @@ export class CourseService {
 
   private buildCoursesFromGruposFacultad(grupos: GrupoFacultadApiDto[]): Course[] {
     const colors: Course['colorCategory'][] = ['emerald', 'amber', 'blue', 'purple'];
-    return grupos.map(
-      (grupo, index): Course => ({
+    return grupos.map((grupo, index): Course => {
+      const franjas = toFranjas(grupo.franjas);
+      return {
         id: grupo.idGrupo,
         code: grupo.codigo,
         name: grupo.nombreAsignatura,
         section: grupo.nombre,
-        schedule: '',
+        schedule: describirFranjas(franjas),
+        franjas,
         asignaturaId: grupo.idAsignatura,
         docenteId: grupo.idDocente,
         enrolledStudentsCount: grupo.estudiantesActivos,
         cupoMaximo: grupo.capacidadMaximaPermitida,
         programas: grupo.programas ?? [],
         colorCategory: colors[index % colors.length],
-      })
-    );
+      };
+    });
   }
 
   /**
@@ -416,7 +421,7 @@ export function describirFranjas(franjas: FranjaHorario[] | undefined): string {
   return (franjas ?? []).map((f) => `${f.nombreDia ? nombreDiaVisible(f.dia, f.nombreDia) : f.dia} ${f.horaInicio}-${f.horaFin}`).join(', ');
 }
 
-function toFranjas(franjas: GrupoProgramaItem['franjas']): FranjaHorario[] {
+export function toFranjas(franjas: GrupoProgramaItem['franjas']): FranjaHorario[] {
   return (franjas ?? []).map((f) => ({
     dia: f.codigoDia,
     nombreDia: f.nombreDia ? nombreDiaVisible(f.codigoDia, f.nombreDia) : undefined,

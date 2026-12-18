@@ -6,6 +6,7 @@ import { RevisionCancelacionService } from '../../../core/services/revision-canc
 import { MarcaRevisionDocente } from '../../../core/models/revision-cancelacion.model';
 import { apiHttpError } from '../../../core/testing/api-error.fixture';
 import { mensajeUi } from '../../../core/messages/mensajes-ui';
+import { ToastService } from '../../../shared/components/toast/toast.component';
 
 describe('RevisionDecisionModalComponent (CULM-001 C.1 §4.4, §4.8)', () => {
     let fixture: ComponentFixture<RevisionDecisionModalComponent>;
@@ -115,6 +116,21 @@ describe('RevisionDecisionModalComponent (CULM-001 C.1 §4.4, §4.8)', () => {
             motivo: 'Superó límite.',
         });
         expect(component.decisionRegistrada.emit).toHaveBeenCalled();
+    });
+
+    it('PF-20261215 muestra el aviso que el backend envía dentro de datos (forma real del PATCH)', () => {
+        const toast = TestBed.inject(ToastService);
+        const exito = vi.spyOn(toast, 'success');
+        serviceMock.decidir.mockReturnValue(of({
+            exitoso: true,
+            datos: { id: 'rev-1', mensajeUsuario: 'Propuesta enviada al coordinador del programa.' } as never,
+        }));
+
+        component.decision.set('PROPONER');
+        component.motivo.set('Superó límite.');
+        component.confirmarEnvio();
+
+        expect(exito).toHaveBeenCalledWith('Propuesta enviada al coordinador del programa.');
     });
 
     it('C-F-30 ante error del backend muestra el mensaje y mantiene abierto el modal', () => {

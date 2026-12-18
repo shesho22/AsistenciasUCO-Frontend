@@ -146,7 +146,7 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
           </div>
 
           <div class="shrink-0 w-full sm:w-auto flex items-center justify-end gap-2">
-            <a routerLink="/app/asistencia" [queryParams]="pc.idGrupo ? { courseId: pc.idGrupo } : null" class="w-full sm:w-auto">
+            <a routerLink="/app/asistencia" [queryParams]="pc.idGrupo ? { courseId: pc.idGrupo, accion: 'tomar' } : null" class="w-full sm:w-auto">
               <app-button variant="primary" size="sm" [fullWidth]="true">
                 Tomar Asistencia →
               </app-button>
@@ -240,8 +240,8 @@ export class OverviewTeacherComponent {
   paginaChange = output<number>();
   tamanoPaginaChange = output<number>();
 
-  /** Codigo y grupo; sin codigo solo el grupo (nunca el literal "undefined"). */
+  /** Codigo, grupo y periodo (N-04: distingue dos grupos con el mismo nombre); sin codigo solo el grupo (nunca "undefined"). */
   subtituloCurso(course: Course): string {
-    return [course.code, course.section].filter((parte) => !!parte && parte !== '-').join(' • ');
+    return [course.code, course.section, course.nombrePeriodoAcademico].filter((parte) => !!parte && parte !== '-').join(' • ');
   }
 }

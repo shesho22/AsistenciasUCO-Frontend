@@ -141,6 +141,9 @@ describe('AdminDecanosComponent: interacciones de la plantilla', () => {
   it('Desactivar alterna el estado del decano y Corregir datos abre y cierra el modal', () => {
     arrancar();
     css('[data-accion="alternar-estado"]').nativeElement.click();
+    // Pruebas finales 2026-12-15: desactivar pide confirmación antes de llamar al backend
+    expect(component.decanoADesactivar()?.id).toBe(decano.id);
+    component.confirmarDesactivacion();
     const patch = http.expectOne((r) => r.method !== 'GET' && r.url.includes('/admin/decanos/dec-1'));
     patch.flush({ exitoso: true, datos: { ...decano, estado: 'INACTIVO' }, mensajeUsuario: 'Hecho' });
     expect(toast.success).toHaveBeenCalledWith('Hecho');

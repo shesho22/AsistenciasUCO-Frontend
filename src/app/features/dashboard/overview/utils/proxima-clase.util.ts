@@ -219,6 +219,8 @@ export function calcularProximaClaseDesdeItems(
   let tiempoDetalleBadge: string;
 
   const cleanDia = sanitizeDayName(elegido.item.dia);
+  // La hora del horario puede llegar como HH:mm:ss: el texto muestra solo HH:mm.
+  const hora = /^\d{1,2}:\d{2}/.exec(elegido.item.horaInicio)?.[0] ?? elegido.item.horaInicio;
 
   if (elegido.enCurso) {
     const minsParaTerminar = Math.max(
@@ -237,15 +239,15 @@ export function calcularProximaClaseDesdeItems(
     const minsStr = mins > 0 ? ` ${mins}m` : '';
     if (elegido.startDate.getDate() === now.getDate()) {
       tiempoRestanteTexto = `Hoy en ${horas}h${minsStr}`;
-      tiempoDetalleBadge = `Hoy a las ${elegido.item.horaInicio}`;
+      tiempoDetalleBadge = `Hoy a las ${hora}`;
     } else {
       tiempoRestanteTexto = `Mañana en ${horas}h${minsStr}`;
-      tiempoDetalleBadge = `Mañana ${elegido.item.horaInicio}`;
+      tiempoDetalleBadge = `Mañana ${hora}`;
     }
   } else {
     const dias = Math.floor(diffMinutos / 1440);
     tiempoRestanteTexto = `En ${dias} día${dias > 1 ? 's' : ''}`;
-    tiempoDetalleBadge = `${cleanDia} ${elegido.item.horaInicio}`;
+    tiempoDetalleBadge = `${cleanDia} ${hora}`;
   }
 
   return {

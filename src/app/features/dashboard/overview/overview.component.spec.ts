@@ -322,7 +322,8 @@ describe('OverviewComponent', () => {
         expect(component).toBeTruthy();
         expect(claimServiceSpy.getHorarioDocente).toHaveBeenCalled();
         // PAG-SERVIDOR lote 1: la tabla del inicio pide la página 1 de 15 al servidor.
-        expect(courseServiceSpy.getTeacherCoursesPage).toHaveBeenCalledWith({ pagina: 1, tamano: 15 });
+        // N-04: "Asignaturas a cargo" cuenta solo el periodo vigente (lo filtra el servidor)
+        expect(courseServiceSpy.getTeacherCoursesPage).toHaveBeenCalledWith({ soloPeriodoVigente: true, pagina: 1, tamano: 15 });
         expect(vi.mocked(claimServiceSpy.getReclamosDocente).mock.lastCall as unknown[]).toEqual([{ estado: 'P', pagina: 1, tamano: 1 }]);
         expect(component.pendingClaimsCount()).toBe(7);
         // CIERRE-W3I: el total sale del servidor (31), no de sumar enrolledStudentsCount de los cursos cargados (25).
@@ -616,9 +617,9 @@ describe('OverviewComponent', () => {
             const panel = fixture.debugElement.query(By.directive(OverviewTeacherComponent));
             courseServiceSpy.getTeacherCoursesPage.mockClear();
             panel.triggerEventHandler('paginaChange', 2);
-            expect(courseServiceSpy.getTeacherCoursesPage).toHaveBeenLastCalledWith({ pagina: 2, tamano: 15 });
+            expect(courseServiceSpy.getTeacherCoursesPage).toHaveBeenLastCalledWith({ soloPeriodoVigente: true, pagina: 2, tamano: 15 });
             panel.triggerEventHandler('tamanoPaginaChange', 30);
-            expect(courseServiceSpy.getTeacherCoursesPage).toHaveBeenLastCalledWith({ pagina: 1, tamano: 30 });
+            expect(courseServiceSpy.getTeacherCoursesPage).toHaveBeenLastCalledWith({ soloPeriodoVigente: true, pagina: 1, tamano: 30 });
         });
 
         it('DOCENTE: cada minuto recalcula la próxima clase con el horario ya cargado', async () => {

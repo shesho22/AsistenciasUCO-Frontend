@@ -51,7 +51,7 @@ describe('DeanGrupoDetalleComponent', () => {
         };
     }) => req.url === url && req.params.get('idGrupo') === 'crs-1';
 
-    function crear(): void {
+    function crear(extra: Record<string, unknown> = {}): void {
         fixture = TestBed.createComponent(DeanGrupoDetalleComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
@@ -70,6 +70,7 @@ describe('DeanGrupoDetalleComponent', () => {
                 grupoHabilitado: true,
                 fechaInicioPeriodoAcademico: '2026-01-15',
                 fechaFinPeriodoAcademico: '2026-06-15',
+                ...extra,
             },
         });
     }
@@ -124,6 +125,13 @@ describe('DeanGrupoDetalleComponent', () => {
         expect(component.sessions().map((s) => s.id)).toEqual(['s1', 's3']);
         expect(component.errorSesiones()).toBeNull();
         expect(fixture.nativeElement.textContent).toContain('2 sesiones');
+    });
+
+    it('N-07: el horario regular del grupo se arma con las franjas que entrega el backend', () => {
+        crear({ franjas: [{ codigoDia: 'JU', nombreDia: 'Jueves', horaInicio: '09:00', horaFin: '11:00' }] });
+        http.match(peticionSesiones).forEach((r) => r.flush({ exitoso: true, elementos: [], numeroPagina: 1, tamanoPagina: 20, totalElementos: 0, totalPaginas: 0 }));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Jueves 09:00-11:00');
     });
 
     it('H-78: la etiqueta del cupo queda encima del número y dice que es matriculados sobre cupo máximo', () => {

@@ -303,6 +303,26 @@ describe('AdminDecanosComponent', () => {
         expect(component.decanos().find((d) => d.id === 'dec-1')?.estado).toBe('ACTIVO');
     });
 
+    it('PF-20261215 el toggle conserva correo y documento cuando la respuesta trae el decano incompleto', () => {
+        fixture.detectChanges();
+        satisfyInitRequests();
+        const antes = component.decanos().find((d) => d.id === 'dec-1')!;
+
+        component.toggleEstado(antes);
+        http.expectOne(`${environment.apiUrl}/admin/decanos/dec-1/toggle`).flush({
+            exitoso: true,
+            datos: { id: 'dec-1', estaActivoDecano: false },
+            mensajeUsuario: 'Estado actualizado.',
+        });
+
+        const despues = component.decanos().find((d) => d.id === 'dec-1')!;
+        expect(despues.estado).toBe('INACTIVO');
+        expect(despues.correo).toBe(antes.correo);
+        expect(despues.numeroIdentificacion).toBe(antes.numeroIdentificacion);
+        expect(despues.tipoIdentificacion).toBe(antes.tipoIdentificacion);
+        expect(despues.nombreCompleto).toBe(antes.nombreCompleto);
+    });
+
     it('A2-F-03 un 409 al desactivar muestra el message del backend y no cambia la tarjeta', () => {
         fixture.detectChanges();
         satisfyInitRequests();
@@ -638,6 +658,39 @@ describe('AdminDecanosComponent', () => {
             expect('password' in component.formData).toBe(false);
             expect(toastService.info).toHaveBeenCalled();
         });
+
+        it('PF-20261215 con el formulario ya abierto, la persona elegida se ve en los campos (no la anterior)', async () => {
+            const persona = (id: string, documento: string, nombre: string): UserPickerItem => ({
+                id,
+                numeroIdentificacion: documento,
+                primerNombre: nombre,
+                primerApellido: 'Prueba',
+                nombres: nombre,
+                apellidos: 'Prueba',
+                nombreCompleto: `${nombre} Prueba`,
+                correo: `${nombre.toLowerCase()}@uco.edu.co`,
+                tipoIdentificacion: 'CC',
+            });
+            const campoDocumento = () => fixture.nativeElement.querySelector('input[placeholder="Ej. 1017000000"]') as HTMLInputElement;
+            const pintar = async () => {
+                fixture.detectChanges();
+                await fixture.whenStable();
+                fixture.detectChanges();
+            };
+
+            component.abrirFormularioRegistro();
+            await pintar();
+
+            component.onDecanoSeleccionadoDelDirectorio(persona('usr-a', '1099000001', 'Gloria'));
+            responderDecanos([]);
+            await pintar();
+            expect(campoDocumento().value).toBe('1099000001');
+
+            component.onDecanoSeleccionadoDelDirectorio(persona('usr-b', '1099000002', 'Beatriz'));
+            responderDecanos([]);
+            await pintar();
+            expect(campoDocumento().value).toBe('1099000002');
+        });
     });
 
     it("CIERRE-W1B: identidadDe toma los cuatro campos del backend y no parte nombres ni apellidos agrupados", () => {
@@ -739,9 +792,32 @@ describe('AdminDecanosComponent', () => {
             expect(acciones(1)).toEqual(['Reactivar', 'Corregir datos']);
         });
 
-        it('los botones de la fila alternan el estado y abren la corrección de identidad', () => {
+        it('Desactivar pide confirmación antes de llamar al servidor; cancelar no cambia nada', () => {
             cargar();
             (filas()[0].querySelector('[data-accion="alternar-estado"]') as HTMLButtonElement).click();
+            fixture.detectChanges();
+            http.expectNone(`${environment.apiUrl}/admin/decanos/dec-1/toggle`);
+            const dialogo = el().querySelector('[role="alertdialog"]') as HTMLElement | null;
+            expect(dialogo).not.toBeNull();
+            expect(dialogo!.textContent).toContain('Desactivar');
+
+            (el().querySelector('[data-accion="cancelar"]') as HTMLButtonElement).click();
+            fixture.detectChanges();
+            http.expectNone(`${environment.apiUrl}/admin/decanos/dec-1/toggle`);
+            expect(el().querySelector('[role="alertdialog"]')).toBeNull();
+        });
+
+        it('Reactivar no pide confirmación', () => {
+            cargar();
+            (filas()[1].querySelector('[data-accion="alternar-estado"]') as HTMLButtonElement).click();
+            http.expectOne(`${environment.apiUrl}/admin/decanos/dec-2/toggle`).flush({ exitoso: true, datos: { ...mockDecanos[1], estado: 'ACTIVO', estaActivoDecano: true } });
+        });
+
+        it('los botones de la fila alternan el estado (con confirmación) y abren la corrección de identidad', () => {
+            cargar();
+            (filas()[0].querySelector('[data-accion="alternar-estado"]') as HTMLButtonElement).click();
+            fixture.detectChanges();
+            (el().querySelector('[data-accion="confirmar"]') as HTMLButtonElement).click();
             const req = http.expectOne(`${environment.apiUrl}/admin/decanos/dec-1/toggle`);
             req.flush({ exitoso: true, datos: { ...mockDecanos[0], estado: 'INACTIVO', estaActivoDecano: false } });
             (filas()[1].querySelector('[data-accion="corregir-identidad"]') as HTMLButtonElement).click();
