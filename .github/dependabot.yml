@@ -10,6 +10,10 @@ updates:
       day: monday
       timezone: America/Bogota
     open-pull-requests-limit: 5
+    # El proyecto corre en Node 22 (CI y Dockerfile): @types/node debe seguir la version mayor del runtime.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
