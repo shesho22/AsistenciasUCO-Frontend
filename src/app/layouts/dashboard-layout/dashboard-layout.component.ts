@@ -29,6 +29,11 @@ interface NavItem {
   externo?: ComponenteExterno;
 }
 
+/** Cosmeticos 2026-12-20: acceso directo del estudiante al registro con PIN (la misma pantalla que abre el QR). */
+const ENTRADA_REGISTRAR_ASISTENCIA_ESTUDIANTE: NavItem = {
+  label: 'Registrar Asistencia', route: '/app/asistencia/pin', roles: ['ESTUDIANTE'], icon: 'asistencia',
+};
+
 @Component({
     selector: 'app-dashboard-layout',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -600,13 +605,7 @@ export class DashboardLayoutComponent {
       roles: ['DOCENTE'],
       icon: 'horarios',
     },
-    {
-      // Cosmeticos 2026-12-20: acceso directo al registro con PIN (la misma pantalla que abre el QR).
-      label: 'Registrar Asistencia',
-      route: '/app/asistencia/pin',
-      roles: ['ESTUDIANTE'],
-      icon: 'asistencia',
-    },
+    ENTRADA_REGISTRAR_ASISTENCIA_ESTUDIANTE,
     {
       label: 'Mis Materias',
       route: '/app/estudiante/mis-materias',
