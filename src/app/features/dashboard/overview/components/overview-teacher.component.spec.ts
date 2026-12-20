@@ -147,4 +147,18 @@ describe('OverviewTeacherComponent (F-DOC-S02)', () => {
     const enlace = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).find((a) => (a.textContent ?? '').includes('Tomar Asistencia'));
     expect(enlace?.getAttribute('href')).toBe('/app/asistencia?courseId=g-9&accion=tomar');
   });
+  it('cosmeticos 2026-12-20: el aviso de reclamos usa singular con 1 y plural con varios', () => {
+    TestBed.configureTestingModule({ imports: [OverviewTeacherComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(OverviewTeacherComponent);
+    ponerCursos(fixture, []);
+    const aviso = (): string => (fixture.nativeElement as HTMLElement).querySelector('h3.text-warning-900')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    fixture.componentRef.setInput('pendingClaimsCount', 1);
+    fixture.detectChanges();
+    expect(aviso()).toBe('Tienes 1 reclamo de asistencia pendiente');
+
+    fixture.componentRef.setInput('pendingClaimsCount', 3);
+    fixture.detectChanges();
+    expect(aviso()).toBe('Tienes 3 reclamos de asistencia pendientes');
+  });
 });

@@ -90,7 +90,7 @@ import { ProximaClaseInfo } from '../utils/proxima-clase.util';
               </svg>
             </div>
             <div>
-              <h3 class="font-bold text-warning-900 text-sm">Tienes {{ pendingClaimsCount() }} reclamos de asistencia pendientes</h3>
+              <h3 class="font-bold text-warning-900 text-sm">Tienes {{ pendingClaimsCount() }} {{ pendingClaimsCount() === 1 ? 'reclamo de asistencia pendiente' : 'reclamos de asistencia pendientes' }}</h3>
               <p class="text-xs text-warning-700">Revisa las solicitudes radicadas por estudiantes antes de que expiren los plazos de corte.</p>
             </div>
           </div>
