@@ -118,6 +118,16 @@ describe('DashboardLayoutComponent menu simplificado (CULM-001 UX)', () => {
         expect(etiquetas(c)).toContain('Mis Materias');
     });
 
+    it('cosmeticos 2026-12-20: el estudiante tiene acceso directo a Registrar Asistencia; los demas roles no', () => {
+        const c = crear('ESTUDIANTE');
+        expect(rutas(c)).toContain('/app/asistencia/pin');
+        expect(etiquetas(c)).toContain('Registrar Asistencia');
+        for (const role of ['DOCENTE', 'COORDINADOR', 'DECANO', 'ADMINISTRADOR'] as UserRole[]) {
+            TestBed.resetTestingModule();
+            expect(rutas(crear(role))).not.toContain('/app/asistencia/pin');
+        }
+    });
+
     it('coordinador: Indicadores tiene su propia entrada de menu', () => {
         const c = crear('COORDINADOR');
         expect(rutas(c)).toContain('/app/coordinador/indicadores');

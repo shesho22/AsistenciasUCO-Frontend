@@ -601,6 +601,13 @@ export class DashboardLayoutComponent {
       icon: 'horarios',
     },
     {
+      // Cosmeticos 2026-12-20: acceso directo al registro con PIN (la misma pantalla que abre el QR).
+      label: 'Registrar Asistencia',
+      route: '/app/asistencia/pin',
+      roles: ['ESTUDIANTE'],
+      icon: 'asistencia',
+    },
+    {
       label: 'Mis Materias',
       route: '/app/estudiante/mis-materias',
       roles: ['ESTUDIANTE'],
