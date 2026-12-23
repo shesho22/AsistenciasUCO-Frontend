@@ -21,11 +21,7 @@ import { UserRole } from '../../../../core/models/user.model';
 
       <div class="relative z-10 max-w-3xl space-y-3">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-accent-300 text-xs font-bold uppercase tracking-wider backdrop-blur-md border border-white/10">
-            <span class="w-2 h-2 rounded-full bg-accent-400 animate-pulse"></span>
-            Semestre Académico 2026-II
-          </span>
-          <span class="text-xs text-white font-medium">| {{ institutionName() }}</span>
+          <span class="text-xs text-white font-medium">{{ institutionName() }}</span>
           <span class="text-xs bg-primary-900/60 text-primary-100 px-2.5 py-0.5 rounded-md font-semibold border border-primary-700/50">
             Rol: {{ userRole() }}
           </span>

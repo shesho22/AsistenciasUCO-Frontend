@@ -19,7 +19,6 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
       <app-page-header
         [enTarjeta]="true"
         etiqueta="Portal Docente & Oferta Horaria"
-        contexto="Período Académico 2026-2"
         titulo="Gestión Integral de Grupos y Sesiones"
         descripcion="Crea tus grupos con su horario inicial (los cambios posteriores los aprueba el coordinador), programa sesiones y toma asistencia."
       >
