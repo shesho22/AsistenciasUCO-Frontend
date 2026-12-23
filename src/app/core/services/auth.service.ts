@@ -26,6 +26,7 @@ import {
   withBaselineTimeout,
 } from '../security/baseline-oidc';
 import { BrowserNavigator } from '../security/browser-navigator';
+import { SILENT_RETURN_PATH, SilentAuthFrame } from '../security/silent-auth-frame';
 import { CambiosSinGuardarService } from './cambios-sin-guardar.service';
 import { esCodigoMensajeUi, mensajeUi } from '../messages/mensajes-ui';
 import { quitarBarrasFinales } from '../utils/barras-finales.util';
@@ -45,6 +46,9 @@ const LEGACY_STORAGE_KEYS = [
 
 /** Canal BroadcastChannel para sincronización de sesión entre pestañas sin transmitir datos sensibles. */
 const AUTH_BROADCAST_CHANNEL = 'uco_auth_bus';
+
+/** Tras un fallo del marco oculto no se reintenta de inmediato (varias peticiones seguidas esperarían cada una). */
+const SILENT_FRAME_RETRY_MS = 10_000;
 
 const API_RESOURCE_CLIENT_ID = 'asistencias-api';
 
@@ -198,11 +202,15 @@ export class AuthService implements OnDestroy {
    */
   private refreshInFlight: Promise<boolean> | null = null;
   private baselineRenewalStarted = false;
+  /** Renovación en el marco oculto en vuelo (PB-11): las peticiones simultáneas comparten una sola. */
+  private silentRenewalInFlight: Promise<boolean> | null = null;
+  private silentRenewalFailedAt = 0;
   /** Shared only by the app initializer and authGuard for this document's startup restoration. */
   private startupSessionPromise: Promise<boolean> | null = null;
   /** True while a silent OIDC full-page navigation is taking the browser to the identity provider. */
   private authenticationRedirectPending = false;
   private readonly navigator = inject(BrowserNavigator);
+  private readonly silentFrame = inject(SilentAuthFrame);
   private readonly cambiosSinGuardar = inject(CambiosSinGuardarService);
 
   // ── BroadcastChannel multi-pestaña ────────────────────────────────────────
@@ -715,10 +723,18 @@ export class AuthService implements OnDestroy {
     }
 
     if (this.isBaselineMode()) {
+      // PB-11: primero en un marco oculto, sin recargar la página. La redirección completa queda como respaldo.
+      if (await this.renewInSilentFrame()) {
+        return this.token();
+      }
+      // La sesión se cerró o cambió mientras se esperaba al marco: no hay nada que renovar.
+      if (this.token() !== currentToken) {
+        return this.token();
+      }
       // E2E ola 3 F-03: la renovación es una redirección completa; con cambios sin guardar (marcas de asistencia) y el
       // token aún sin vencer se difiere: la petición sale con el token vigente (p. ej. el guardado) y la renovación se
       // hace cuando ya no hay nada por perder. Con el token vencido no hay alternativa a renovar.
-      if (payload?.exp && payload.exp > nowSeconds && this.cambiosSinGuardar.hayCambios()) {
+      if (payload?.exp && payload.exp > Math.floor(Date.now() / 1000) && this.cambiosSinGuardar.hayCambios()) {
         return currentToken;
       }
       // Sin refresh token en JavaScript: el access token por expirar se renueva con una re-autenticación silenciosa
@@ -737,6 +753,62 @@ export class AuthService implements OnDestroy {
 
     const refreshed = await this.refreshAccessToken();
     return refreshed ? this.token() : null;
+  }
+
+  /** Renueva el access token en el marco oculto; `false` si no se pudo y corresponde la redirección completa. */
+  private renewInSilentFrame(): Promise<boolean> {
+    if (this.silentRenewalInFlight) return this.silentRenewalInFlight;
+    if (this.baselineRenewalStarted || Date.now() - this.silentRenewalFailedAt < SILENT_FRAME_RETRY_MS) {
+      return Promise.resolve(false);
+    }
+    this.silentRenewalInFlight = this.runSilentRenewal()
+      .catch(() => false)
+      .then((renewed) => {
+        this.silentRenewalFailedAt = renewed ? 0 : Date.now();
+        this.silentRenewalInFlight = null;
+        return renewed;
+      });
+    return this.silentRenewalInFlight;
+  }
+
+  private async runSilentRenewal(): Promise<boolean> {
+    const previousToken = this.token();
+    const previousUser = this.currentUser();
+    const previousSubject = parseJwt(previousToken ?? '')?.sub;
+    if (!previousUser || !previousSubject) return false;
+
+    // El estado PKCE del marco vive solo en memoria: no toca el de la redirección completa.
+    const config: BaselineOidcConfig = {
+      ...this.baselineConfig(),
+      redirectUri: `${window.location.origin}${SILENT_RETURN_PATH}`,
+    };
+    const state = randomUrlSafe(16);
+    const verifier = randomUrlSafe(48);
+    const challenge = await pkceChallenge(verifier);
+    const callback = await this.silentFrame.authorize(buildAuthorizeUrl(config, { state, challenge, silent: true }));
+    if (!callback.code || callback.state !== state) return false;
+
+    const { accessToken } = await exchangeCode(config, callback.code, verifier);
+    // Otra persona pudo iniciar sesión en el mismo navegador: su token nunca se mezcla con la pantalla actual.
+    if (parseJwt(accessToken)?.sub !== previousSubject) return false;
+
+    // Igual que en la redirección completa, el backend confirma identidad y roles. Si cambiaron se recarga la sesión; si
+    // el backend no responde se conserva la identidad ya resuelta (el backend autoriza cada petición de todos modos).
+    const resolution = await this.fetchInstitutionalIdentity(accessToken);
+    if (resolution.status === 'resolved') {
+      const { idUsuario, roles } = resolution.identity;
+      const previousRoles = previousUser.roles ?? [previousUser.role];
+      if (idUsuario !== previousUser.id || roles.length !== previousRoles.length || !roles.every((r) => previousRoles.includes(r))) {
+        return false;
+      }
+    } else if (resolution.status !== 'unavailable') {
+      return false;
+    }
+
+    // Se cerró la sesión mientras tanto: no se revive.
+    if (this.token() !== previousToken || this.cerrandoSesion()) return false;
+    this.token.set(accessToken);
+    return true;
   }
 
   loginAsMockUser(role: UserRole, navigateToApp: boolean = true): void {
