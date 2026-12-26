@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { environment } from '../../../environments/environment';
 import { BrowserNavigator } from '../security/browser-navigator';
+import { SilentAuthFrame } from '../security/silent-auth-frame';
 import { CambiosSinGuardarService } from './cambios-sin-guardar.service';
 import { BASELINE_HTTP_TIMEOUT_MS, loadPending, savePending } from '../security/baseline-oidc';
 import { guardarRetornoQr, QR_RETORNO_STORAGE_KEY } from '../utils/qr-return-url.util';
@@ -67,6 +68,7 @@ describe('AuthService', () => {
     let service: AuthService;
     let routerSpy: MockedObject<Router>;
     let navigatorSpy: MockedObject<BrowserNavigator>;
+    let frameSpy: MockedObject<SilentAuthFrame>;
     let fetchSpy: Mock;
 
     beforeEach(() => {
@@ -80,11 +82,16 @@ describe('AuthService', () => {
         navigatorSpy = {
             assign: vi.fn().mockName("BrowserNavigator.assign")
         };
+        // Por defecto el marco oculto no está disponible: se ejerce la redirección completa de respaldo.
+        frameSpy = {
+            authorize: vi.fn().mockName("SilentAuthFrame.authorize").mockRejectedValue(new Error('sin marco'))
+        } as unknown as MockedObject<SilentAuthFrame>;
 
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: routerSpy },
                 { provide: BrowserNavigator, useValue: navigatorSpy },
+                { provide: SilentAuthFrame, useValue: frameSpy },
             ],
         });
 
@@ -748,6 +755,131 @@ describe('AuthService', () => {
             });
             expect(await service.getValidAccessToken(30)).toBeNull();
             await waitUntil(() => vi.mocked(navigatorSpy.assign).mock.calls.length === 2);
+        });
+
+        describe('PB-11: renovación en un marco oculto, sin recargar la página', () => {
+            const porExpirar = () => Math.floor(Date.now() / 1000) + 5;
+
+            async function sesionPorExpirar(exp = porExpirar()): Promise<string> {
+                tokenEndpointResponse(basePayload({ exp }));
+                expect(await completeCallback()).toBe(true);
+                fetchSpy.mockClear();
+                return service.token()!;
+            }
+
+            /** El IdP responde en el marco con el mismo `state` que recibió. */
+            function marcoResponde(respuesta: { code?: string; error?: string } = { code: 'code-2' }): void {
+                frameSpy.authorize.mockImplementation((url: string) =>
+                    Promise.resolve({ ...respuesta, state: new URL(url).searchParams.get('state')! }));
+            }
+
+            it('devuelve el token nuevo, conserva el usuario y no redirige', async () => {
+                const anterior = await sesionPorExpirar();
+                const usuario = service.currentUser()?.id;
+                marcoResponde();
+                tokenEndpointResponse(basePayload());
+
+                const token = await service.getValidAccessToken(30);
+
+                expect(token).not.toBe(anterior);
+                expect(token).toBe(service.token());
+                expect(service.currentUser()?.id).toBe(usuario);
+                expect(navigatorSpy.assign).not.toHaveBeenCalled();
+                const url = new URL(frameSpy.authorize.mock.lastCall![0]);
+                expect(url.searchParams.get('prompt')).toBe('none');
+                expect(url.searchParams.get('redirect_uri')).toBe(`${window.location.origin}/assets/silent-check-sso.html`);
+                const body = new URLSearchParams(String((fetchSpy.mock.calls[0] as [string, RequestInit])[1].body));
+                expect(body.get('redirect_uri')).toBe(url.searchParams.get('redirect_uri'));
+                expect(dumpStorage(sessionStorage) + dumpStorage(localStorage)).not.toContain(token!);
+                expect(loadPending()).toBeNull();
+            });
+
+            it('también renueva un token ya vencido', async () => {
+                await sesionPorExpirar(Math.floor(Date.now() / 1000) - 5);
+                marcoResponde();
+                tokenEndpointResponse(basePayload());
+
+                expect(await service.getValidAccessToken(30)).toBe(service.token());
+                expect(navigatorSpy.assign).not.toHaveBeenCalled();
+            });
+
+            it('las peticiones simultáneas comparten una sola renovación', async () => {
+                await sesionPorExpirar();
+                marcoResponde();
+                tokenEndpointResponse(basePayload());
+
+                const tokens = await Promise.all([service.getValidAccessToken(30), service.getValidAccessToken(30)]);
+
+                expect(tokens[0]).toBe(tokens[1]);
+                expect(frameSpy.authorize).toHaveBeenCalledTimes(1);
+            });
+
+            async function esperarRespaldo(anterior: string): Promise<void> {
+                expect(await service.getValidAccessToken(30)).toBeNull();
+                expect(service.token()).toBe(anterior);
+                await waitUntil(() => vi.mocked(navigatorSpy.assign).mock.calls.length === 1);
+            }
+
+            it('sin sesión SSO (login_required) usa la redirección completa', async () => {
+                const anterior = await sesionPorExpirar();
+                marcoResponde({ error: 'login_required' });
+                await esperarRespaldo(anterior);
+            });
+
+            it('un state distinto se rechaza sin intercambiar el código', async () => {
+                const anterior = await sesionPorExpirar();
+                frameSpy.authorize.mockResolvedValue({ code: 'code-2', state: 'otro' });
+                await esperarRespaldo(anterior);
+                expect(fetchSpy).not.toHaveBeenCalled();
+            });
+
+            it('nunca adopta el token de otra persona', async () => {
+                const anterior = await sesionPorExpirar();
+                marcoResponde();
+                tokenEndpointResponse(basePayload({ sub: 'keycloak-sub-2' }));
+                await esperarRespaldo(anterior);
+            });
+
+            it.each([
+                ['cambian los roles', { status: 200, datos: { idUsuario: VALID_UUID, roles: ['COORDINADOR'] } }],
+                ['el backend rechaza la cuenta', { status: 403 }],
+            ] as [string, IdentityReply][])('si %s recarga la sesión completa', async (_caso, identidad) => {
+                const anterior = await sesionPorExpirar();
+                marcoResponde();
+                tokenEndpointResponse(basePayload(), identidad);
+                await esperarRespaldo(anterior);
+            });
+
+            it('si el backend no responde al confirmar la identidad conserva la ya resuelta', async () => {
+                await sesionPorExpirar();
+                marcoResponde();
+                tokenEndpointResponse(basePayload(), 'network-error');
+
+                expect(await service.getValidAccessToken(30)).toBe(service.token());
+                expect(navigatorSpy.assign).not.toHaveBeenCalled();
+            });
+
+            it('si la sesión se cierra mientras tanto no la revive ni redirige a renovar', async () => {
+                await sesionPorExpirar();
+                tokenEndpointResponse(basePayload());
+                frameSpy.authorize.mockImplementation((url: string) => {
+                    service.clearSession();
+                    return Promise.resolve({ code: 'code-2', state: new URL(url).searchParams.get('state')! });
+                });
+
+                expect(await service.getValidAccessToken(30)).toBeNull();
+                expect(service.isAuthenticated()).toBe(false);
+                expect(navigatorSpy.assign).not.toHaveBeenCalled();
+            });
+
+            it('tras un fallo no vuelve a esperar al marco en cada petición', async () => {
+                const token = await sesionPorExpirar();
+                TestBed.inject(CambiosSinGuardarService).registrar('toma-1', 1);
+
+                expect(await service.getValidAccessToken(30)).toBe(token);
+                expect(await service.getValidAccessToken(30)).toBe(token);
+                expect(frameSpy.authorize).toHaveBeenCalledTimes(1);
+            });
         });
 
         it('login interactivo: delega en el BFF del PDP con return_to a la SPA y limpia PKCE abandonado', () => {

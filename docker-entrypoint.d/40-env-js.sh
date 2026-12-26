@@ -71,12 +71,18 @@ for raw in "${SECURITY_BASELINE_UI_URL:-}" "${CATALOGO_PARAMETROS_UI_URL:-}" ${C
 done
 csp_connect="$csp_connect$csp_remotos"
 
-# Origenes de los que el SPA navega o embebe (silent-check-sso usa iframe del propio origen).
+# Origenes que la SPA embebe: la renovacion silenciosa (PB-11) carga el emisor en un marco oculto, que vuelve a
+# /assets/silent-check-sso.html de este mismo origen. Solo en modo baseline.
+csp_frame="'self'"
+if [ "${SECURITY_PROVIDER:-baseline}" = "baseline" ]; then
+  o="$(origin_of "${SECURITY_BASELINE_ISSUER_URL:-}")"
+  [ -n "$o" ] && csp_frame="$csp_frame $o"
+fi
 # VAL CF-04 (2026-11-14): sin JavaScript en linea. `inlineCritical` esta apagado en angular.json, asi que el index ya no
 # lleva el `onload` del CSS critico y script-src-attr queda en 'none'. style-src conserva 'unsafe-inline' solo porque los
 # micro frontends externos (Security UI y minifront-mensajes) inyectan <style> en su shadow DOM sin soporte de nonce; con
 # un nonce el navegador ignoraria 'unsafe-inline' y los romperia. Quitarlo depende de esos equipos (ver VALIDATION.md).
-csp_policy="default-src 'self'; script-src 'self'$csp_remotos; script-src-attr 'none'; style-src 'self' 'unsafe-inline'$csp_remotos; font-src 'self' data:; img-src 'self' data: blob:; connect-src $csp_connect; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+csp_policy="default-src 'self'; script-src 'self'$csp_remotos; script-src-attr 'none'; style-src 'self' 'unsafe-inline'$csp_remotos; font-src 'self' data:; img-src 'self' data: blob:; connect-src $csp_connect; frame-src $csp_frame; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 {
   printf 'add_header Content-Security-Policy "%s" always;\n' "$csp_policy"

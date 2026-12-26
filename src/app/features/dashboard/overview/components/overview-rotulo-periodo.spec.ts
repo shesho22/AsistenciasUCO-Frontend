@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { OverviewStudentComponent } from './overview-student.component';
+import { OverviewHeroComponent } from './overview-hero.component';
+import { TeacherGruposListComponent } from '../../../teacher/teacher-grupos/components/teacher-grupos-list.component';
 import { OverviewTeacherComponent } from './overview-teacher.component';
 import { MENSAJES_UI, CodigoMensajeUi } from '../../../../core/messages/mensajes-ui';
 import { registrarTextoCatalogo, reiniciarCatalogoMensajesUi } from '../../../../core/messages/catalogo-mensajes-ui';
@@ -60,4 +62,30 @@ describe('DEUDA-001 P4a TD-113: rótulo del período en los tableros', () => {
             });
         });
     }
+});
+
+/** PB-01: sin periodo vigente (o en el siguiente) un semestre escrito a mano en la cabecera sería falso. */
+describe('PB-01: las cabeceras no llevan un semestre escrito a mano', () => {
+    const SEMESTRE_FIJO = /20\d{2}\s*-\s*(?:I{1,2}|[12])\b/;
+
+    it('bienvenida del panel principal', () => {
+        TestBed.configureTestingModule({ imports: [OverviewHeroComponent], providers: [provideRouter([])] });
+        const fixture = TestBed.createComponent(OverviewHeroComponent);
+        fixture.componentRef.setInput('userName', 'Ana');
+        fixture.componentRef.setInput('userRole', 'DOCENTE');
+        fixture.componentRef.setInput('institutionName', 'UCO');
+        fixture.detectChanges();
+
+        expect((fixture.nativeElement as HTMLElement).textContent).not.toMatch(SEMESTRE_FIJO);
+    });
+
+    it('listado de grupos del docente', () => {
+        TestBed.configureTestingModule({ imports: [TeacherGruposListComponent] });
+        const fixture = TestBed.createComponent(TeacherGruposListComponent);
+        fixture.componentRef.setInput('courses', []);
+        fixture.componentRef.setInput('totalGrupos', 0);
+        fixture.detectChanges();
+
+        expect((fixture.nativeElement as HTMLElement).textContent).not.toMatch(SEMESTRE_FIJO);
+    });
 });
