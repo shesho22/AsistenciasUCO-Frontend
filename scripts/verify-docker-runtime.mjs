@@ -111,6 +111,12 @@ try {
   for (const nombre of ['script-src', 'connect-src', 'style-src']) {
     assert(origenesDe(nombre).has(origenSecurityUi), `CSP: ${nombre} no incluye el origen de Security UI (${origenSecurityUi}).`);
   }
+  // PB-11: el marco oculto de la renovación solo puede cargar este origen y el emisor.
+  const origenEmisor = new URL(values.SECURITY_BASELINE_ISSUER_URL).origin;
+  assert(
+    (directivas.get('frame-src') ?? []).join(' ') === `'self' ${origenEmisor}`,
+    `CSP: frame-src debe ser 'self' y el emisor (${origenEmisor}).`,
+  );
   // Caché: index.html se revalida siempre, env.js no se guarda y los archivos con hash son inmutables.
   const cabeceras = (ruta) =>
     runDocker(['exec', container, 'sh', '-c', `wget -S -q -O /dev/null "http://127.0.0.1:8080${ruta}" 2>&1`]);
@@ -127,6 +133,12 @@ try {
   );
   assert(!/immutable/.test(cacheControl('/favicon.svg')), 'Caché: un archivo sin hash no debe ser inmutable.');
   assert(/X-Content-Type-Options:\s*nosniff/i.test(cabeceras(`/${hasheado}`)), 'Caché: el archivo con hash perdió las cabeceras de seguridad.');
+
+  // PB-11: solo la página de retorno se puede embeber, y solo desde el mismo origen; el resto sigue en DENY.
+  const retorno = cabeceras('/assets/silent-check-sso.html');
+  assert(/X-Frame-Options:\s*SAMEORIGIN/i.test(retorno) && !/DENY/.test(retorno), 'Retorno silencioso: X-Frame-Options debe ser SAMEORIGIN.');
+  assert(/frame-ancestors 'self'/.test(retorno) && !/frame-ancestors 'none'/.test(retorno), "Retorno silencioso: frame-ancestors debe ser 'self'.");
+  assert(/X-Frame-Options:\s*DENY/i.test(cabeceras('/')), 'La SPA debe conservar X-Frame-Options: DENY.');
 
   const index = runDocker(['exec', container, 'cat', '/usr/share/nginx/html/index.html']);
   assert(!/<[^>]+\son[a-z]+\s*=/i.test(index), 'index.html trae un manejador de evento en linea (onload/onclick).');
