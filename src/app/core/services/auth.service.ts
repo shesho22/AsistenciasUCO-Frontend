@@ -723,6 +723,12 @@ export class AuthService implements OnDestroy {
     }
 
     if (this.isBaselineMode()) {
+      // Con cambios sin guardar y el token aún vigente la petición (p. ej. el guardado) sale ya: esperar al marco podría
+      // agotar la vigencia y acabar en una recarga que borra lo escrito. La renovación sigue en segundo plano.
+      if (payload?.exp && payload.exp > nowSeconds && this.cambiosSinGuardar.hayCambios()) {
+        void this.renewInSilentFrame();
+        return currentToken;
+      }
       // PB-11: primero en un marco oculto, sin recargar la página. La redirección completa queda como respaldo.
       if (await this.renewInSilentFrame()) {
         return this.token();

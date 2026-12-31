@@ -872,12 +872,39 @@ describe('AuthService', () => {
                 expect(navigatorSpy.assign).not.toHaveBeenCalled();
             });
 
+            it('con cambios sin guardar y el token vigente no espera al marco: guarda ya y renueva en segundo plano', async () => {
+                const anterior = await sesionPorExpirar();
+                TestBed.inject(CambiosSinGuardarService).registrar('toma-1', 3);
+                tokenEndpointResponse(basePayload());
+                let responder!: () => void;
+                frameSpy.authorize.mockImplementation((url: string) => new Promise((resolve) => {
+                    responder = () => resolve({ code: 'code-2', state: new URL(url).searchParams.get('state')! });
+                }));
+
+                // El IdP aún no contesta: el guardado no puede quedar detenido hasta que el token venza.
+                const sinEsperar = new Promise<string>((resolve) => setTimeout(() => resolve('esperó al marco'), 200));
+                expect(await Promise.race([service.getValidAccessToken(30), sinEsperar])).toBe(anterior);
+                expect(navigatorSpy.assign).not.toHaveBeenCalled();
+
+                await waitUntil(() => vi.mocked(frameSpy.authorize).mock.calls.length === 1);
+                responder();
+                await waitUntil(() => service.token() !== anterior);
+                expect(await service.getValidAccessToken(30)).toBe(service.token());
+                expect(navigatorSpy.assign).not.toHaveBeenCalled();
+            });
+
             it('tras un fallo no vuelve a esperar al marco en cada petición', async () => {
                 const token = await sesionPorExpirar();
                 TestBed.inject(CambiosSinGuardarService).registrar('toma-1', 1);
 
+                const dejarTerminar = () => new Promise((resolve) => setTimeout(resolve, 20));
+
                 expect(await service.getValidAccessToken(30)).toBe(token);
+                // La renovación corre en segundo plano: se espera a que falle antes de la siguiente petición.
+                await waitUntil(() => vi.mocked(frameSpy.authorize).mock.calls.length === 1);
+                await dejarTerminar();
                 expect(await service.getValidAccessToken(30)).toBe(token);
+                await dejarTerminar();
                 expect(frameSpy.authorize).toHaveBeenCalledTimes(1);
             });
         });
